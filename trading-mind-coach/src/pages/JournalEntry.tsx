@@ -34,6 +34,7 @@ import {
   postMarketQuizQuestions,
   postSessionReflectionQuestions,
   reconcileDeterministicMissions,
+  refreshScreenshotUrls,
   removeScreenshot,
   replaceJournalFundingAccounts,
   replaceOperations,
@@ -351,7 +352,11 @@ function JournalEntry() {
               entry_date: resolvedEntry.entry_date,
               custom_fields: { ...resolvedEntry.custom_fields, ...draft.entry.custom_fields },
             };
-            opsToUse = draft.operations;
+            // Las URLs firmadas guardadas en el borrador local también vencen.
+            entryToUse = { ...entryToUse, screenshots: await refreshScreenshotUrls(entryToUse.screenshots) };
+            opsToUse = await Promise.all(
+              draft.operations.map(async (op) => ({ ...op, screenshots: await refreshScreenshotUrls(op.screenshots) })),
+            );
             fundingIdsToUse = draft.selectedFundingAccountIds;
           }
         }

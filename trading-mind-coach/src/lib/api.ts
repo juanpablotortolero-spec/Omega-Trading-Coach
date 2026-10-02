@@ -638,7 +638,7 @@ export async function getJournalEntryByDate(userId: string, date: string): Promi
       phase2_sealed_at: data.custom_fields?.phase2_sealed_at ?? null,
       sealed_at: data.custom_fields?.sealed_at ?? null,
     },
-    screenshots: (data.screenshots ?? []) as ScreenshotItem[],
+    screenshots: await refreshScreenshotUrls((data.screenshots ?? []) as ScreenshotItem[]),
     post_market_analysis: data.post_market_analysis,
     scenario_id: data.scenario_id,
     followed_scenario: data.followed_scenario,
@@ -789,34 +789,38 @@ export async function getOperations(journalEntryId: string): Promise<OperationIt
 
   if (error) throw error;
 
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    symbol: row.symbol,
-    direction: row.direction as Direction,
-    model: row.model ?? '',
-    quality: row.quality as OperationQuality | null,
-    session: row.session as ExecutionWindow | null,
-    entryPrice: row.entry_price?.toString() ?? '',
-    stopLoss: row.stop_loss?.toString() ?? '',
-    takeProfit: row.take_profit?.toString() ?? '',
-    riskReward: row.risk_reward ?? '',
-    pnl: row.pnl?.toString() ?? '',
-    outcome: row.outcome as OperationOutcome | null,
-    lesson: row.lesson ?? '',
-    brokePlan: row.broke_plan,
-    screenshots: Array.isArray(row.screenshots) ? (row.screenshots as ScreenshotItem[]) : [],
-    lotSize: row.lot_size?.toString() ?? '',
-    entryTime: row.entry_time,
-    exitTime: row.exit_time,
-    brokerSource: row.broker_source,
-    isAutoSynced: Boolean(row.is_auto_synced),
-    accountLabel: row.account_label,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    fundingAccountIds: ((row as any).operation_funding_accounts ?? []).map(
+  return Promise.all(
+    (data ?? []).map(async (row) => ({
+      id: row.id,
+      symbol: row.symbol,
+      direction: row.direction as Direction,
+      model: row.model ?? '',
+      quality: row.quality as OperationQuality | null,
+      session: row.session as ExecutionWindow | null,
+      entryPrice: row.entry_price?.toString() ?? '',
+      stopLoss: row.stop_loss?.toString() ?? '',
+      takeProfit: row.take_profit?.toString() ?? '',
+      riskReward: row.risk_reward ?? '',
+      pnl: row.pnl?.toString() ?? '',
+      outcome: row.outcome as OperationOutcome | null,
+      lesson: row.lesson ?? '',
+      brokePlan: row.broke_plan,
+      screenshots: await refreshScreenshotUrls(
+        Array.isArray(row.screenshots) ? (row.screenshots as ScreenshotItem[]) : [],
+      ),
+      lotSize: row.lot_size?.toString() ?? '',
+      entryTime: row.entry_time,
+      exitTime: row.exit_time,
+      brokerSource: row.broker_source,
+      isAutoSynced: Boolean(row.is_auto_synced),
+      accountLabel: row.account_label,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (link: any) => link.funding_account_id as string,
-    ),
-  }));
+      fundingAccountIds: ((row as any).operation_funding_accounts ?? []).map(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (link: any) => link.funding_account_id as string,
+      ),
+    })),
+  );
 }
 
 function toNumberOrNull(value: string): number | null {
@@ -1174,6 +1178,29 @@ export async function uploadScreenshot(
   if (signError) throw signError;
 
   return { path, url: data.signedUrl };
+}
+
+/**
+ * La URL firmada guardada junto a cada captura vence (TTL de 7 días) — el
+ * `path` en cambio es permanente, así que al LEER se vuelve a firmar. Si el
+ * firmado falla (ej. captura de un journal compartido sin permiso de
+ * storage) se conserva la URL guardada en vez de romper la carga.
+ */
+export async function refreshScreenshotUrls(items: ScreenshotItem[]): Promise<ScreenshotItem[]> {
+  if (items.length === 0) return items;
+  const { data, error } = await supabase.storage
+    .from(SCREENSHOTS_BUCKET)
+    .createSignedUrls(
+      items.map((item) => item.path),
+      SIGNED_URL_TTL_SECONDS,
+    );
+  if (error || !data) return items;
+
+  const urlByPath = new Map<string, string>();
+  data.forEach((row) => {
+    if (row.path && row.signedUrl && !row.error) urlByPath.set(row.path, row.signedUrl);
+  });
+  return items.map((item) => ({ ...item, url: urlByPath.get(item.path) ?? item.url }));
 }
 
 export async function removeScreenshot(path: string): Promise<void> {
@@ -2860,7 +2887,7 @@ export async function getJournalEntryById(entryId: string): Promise<(JournalEntr
       phase2_sealed_at: data.custom_fields?.phase2_sealed_at ?? null,
       sealed_at: data.custom_fields?.sealed_at ?? null,
     },
-    screenshots: (data.screenshots ?? []) as ScreenshotItem[],
+    screenshots: await refreshScreenshotUrls((data.screenshots ?? []) as ScreenshotItem[]),
     post_market_analysis: data.post_market_analysis,
     scenario_id: data.scenario_id,
     followed_scenario: data.followed_scenario,
