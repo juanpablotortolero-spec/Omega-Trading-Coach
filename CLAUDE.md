@@ -297,6 +297,17 @@ Los dos están haciendo cambios **en paralelo**, así que `desarrollo` cambia se
 
 Cualquiera de los dos puede pedir la opinión del otro en un PR, pero no es obligatorio. No mergees PRs del otro salvo que él lo pida.
 
+### Merge hecho por Claude
+
+Claude **puede hacer el merge** de un PR a `desarrollo` (en sesión local o en un hilo de Proyectos) cuando quien le habla se lo pide en la conversación ("mergea", "fusiona", "haz el merge"). Esa petición es la autorización. Antes de mergear comprueba, y lo dice en su respuesta:
+
+1. Que el PR va contra `desarrollo`, lo abrió quien le habla (o su Claude) y no es un PR del otro (salvo que el otro lo pida).
+2. Que la rama está al día con `desarrollo` (`git fetch origin` y `git merge origin/desarrollo` si hace falta) y sin conflictos.
+3. Que `npm run build` pasó en el último commit (o que el PR es solo de documentación o configuración y no toca la app) y que el check de Vercel no está en rojo.
+4. Que la revisión de la sección 13 está hecha y, si el PR trae `.sql`, que quien le habla confirmó que ya está aplicado.
+
+Merge con squash y borrando la rama: `gh pr merge <número> --squash --delete-branch` (o la API de GitHub con `merge_method=squash`). Si algo de la lista falla, no mergea y explica qué falta. **Nunca** mergea a `main` sin que quien le habla lo pida explícitamente para ese PR y confirme que avisó al otro.
+
 ### Cómo no pisarse trabajando en paralelo
 
 - **Una tarea = una rama = un PR.** Ramas cortas: idealmente se mergean en 1 a 3 días.
