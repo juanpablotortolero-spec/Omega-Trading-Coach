@@ -222,9 +222,19 @@ Al empezar una sesión, revisa quién está trabajando con `git config user.emai
 
 ## 10. Flujo de trabajo en equipo
 
+### Traer siempre los cambios del otro (obligatorio)
+
+Los dos están haciendo cambios **en paralelo**, así que `main` cambia seguido sin que tú lo sepas. Tu copia local puede estar vieja aunque la hayas actualizado ayer. Por eso, **siempre** que vayas a hacer algo, primero revisa si hay cambios nuevos del otro y tráelos:
+
+1. **Al empezar cada sesión y antes de cada tarea**: corre `git fetch origin` y compara tu `main` con el remoto (`git log --oneline main..origin/main`). Si hay commits nuevos, tráelos con `git checkout main && git pull origin main` antes de crear tu rama.
+2. **Cuéntale a quien te habla qué cambió**: haz un resumen corto (en español simple si es el dueño) de los PRs que el otro mergeó desde la última vez (`gh pr list --state merged --limit 10`), para que nadie trabaje sobre algo que ya cambió o que ya está hecho.
+3. **Antes de abrir un PR y antes de mergear**: vuelve a correr `git fetch origin`. Si `main` avanzó, trae esos cambios a tu rama con `git merge origin/main`, vuelve a correr `npm run build` y, si algo del otro cambió cómo funciona tu parte, avisa.
+4. **Si tienes cambios sin guardar** cuando aparecen cambios nuevos, primero haz commit en tu rama y después trae `main`. Nunca descartes trabajo local para poder actualizar.
+5. **Si el otro cambió algo de la base de datos** (un `.sql` nuevo en `supabase/sql/`), avisa a quien te habla: puede que la app necesite ese SQL aplicado para funcionar.
+
 ### Ciclo de cada tarea
 
-1. **Sincronizar antes de empezar** (siempre, sin excepción):
+1. **Sincronizar antes de empezar** (siempre, sin excepción; ver la sección anterior):
    ```bash
    git checkout main
    git pull origin main
