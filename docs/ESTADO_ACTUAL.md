@@ -10,8 +10,17 @@
 
 - **Ramas.** `main` es Production (Vercel). `desarrollo` es la rama de integración: cada trabajo va en su propia rama desde `desarrollo` y vuelve por PR; `desarrollo` pasa a `main` por PR ([flujo](FLUJO_DE_RAMAS.md)).
 - **Base de datos.** Un solo proyecto de Supabase (producción). Los cambios de esquema se escriben en `trading-mind-coach/supabase/sql/` y se aplican a mano. **[P]** No hay registro aquí de qué scripts de `supabase/sql/` ya están aplicados: anotarlo en cada bloque desde ahora.
-- **Verificación.** Solo `npm run build`; no hay tests, ESLint ni CI.
-- **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[H]** `trading-mind-coach/.claude/settings.local.json` está en Git aunque CLAUDE.md dice que no se sube.
+- **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
+- **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
+
+## CI, lint, permisos compartidos, primeros tests y operaciones (7 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-yu18w9` desde `desarrollo` (`ce6a19b`), PR contra `desarrollo`)
+
+- **[C] Objetivo.** Traer de Mi bella dama los puntos 1 a 5 que Ricardo aprobó: CI, typecheck + ESLint + Prettier, permisos compartidos de Claude, primeros tests y documento de operaciones. La copia de seguridad de Supabase (punto 6) quedó descartada.
+- **[C] Cambios.** `.github/workflows/ci.yml` (Node 24: `npm ci`, typecheck, lint, test, build); `eslint.config.js`, `.prettierrc`, `.prettierignore` y scripts `typecheck`, `lint`, `test`, `format` en `package.json` (dependencias de desarrollo nuevas: eslint 10, @eslint/js, typescript-eslint, eslint-plugin-react-hooks, eslint-plugin-react-refresh, globals, prettier; `engines.node >= 22.18`); `.claude/settings.json` (permisos compartidos: bloquea force-push, reset --hard, leer `.env*`, CLI de Supabase y Vercel, SQL por MCP; pregunta antes de push, merge, `npm install` y `npm run dev`); `trading-mind-coach/.claude/settings.local.json` sale de Git y queda en `.gitignore`; 4 archivos de tests en `src/lib/`; `docs/TESTING.md`, `docs/OPERACIONES.md`; CLAUDE.md, REVIEW.md y la skill `verify` actualizados.
+- **[C] Pruebas (nube, Node 22.23.5 / npm 10.9.9).** `npm test` 23/23; `npm run lint` 0 errores, 11 avisos (código previo); `npm run typecheck` sin errores; `npm run build` correcto.
+- **[P] No ejecutado.** El CI en GitHub: se verá en el PR. Prettier no se aplicó al código existente (51 archivos con otro formato) para no generar conflictos.
+- **[P] Riesgo.** Al traer este cambio, Git borra la copia local de `trading-mind-coach/.claude/settings.local.json` del dueño: Claude volverá a pedirle permisos que ya había dado. Antes de hacer pull puede copiarlo a otro lado y devolverlo después (ya no se sube).
+- **Siguiente paso.** CI en verde, Ricardo revisa y mergea a `desarrollo`.
 
 ## Adoptar el flujo de trabajo de equipo (7 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-yu18w9` desde `main` (`85b8a6a`), PR contra `main`)
 

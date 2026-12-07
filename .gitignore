@@ -1,0 +1,6 @@
+# Configuración personal de Claude Code de cada colaborador (no se comparte).
+.claude/settings.local.json
+**/.claude/settings.local.json
+.env
+.env.*
+node_modules/

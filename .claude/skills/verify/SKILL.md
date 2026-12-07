@@ -10,10 +10,11 @@ description: Cómo verificar Omega Trading Coach (build, revisión de código, r
 Informa siempre en español y separa: **ejecutado y resultado real**, **no ejecutado y por qué**. Nunca simules un resultado.
 
 ## 1. Preparar
-Desde `trading-mind-coach/`: si falta `node_modules`, `npm ci`.
+Desde `trading-mind-coach/`: `node -v` (22.18 o más nuevo) y, si falta `node_modules`, `npm ci`.
 
-## 2. Build
-`npm run build` (tipos con `tsc -b` y compilación). 0 errores. Si falla, lee el error, corrige y vuelve a correrlo; no lo reintentes sin cambiar nada.
+## 2. Comprobaciones (las mismas del CI)
+`npm run typecheck`, `npm run lint` (0 errores; hay 11 avisos previos), `npm test` y `npm run build`. Si algo falla, lee el error, corrige y vuelve a correr solo lo que falló; no lo reintentes sin cambiar nada.
+Si cambiaste lógica en `src/lib/`, agrega o ajusta su `*.test.ts` ([docs/TESTING.md](../../../docs/TESTING.md)).
 
 ## 3. Revisión
 `/code-review` sobre el diff del PR, con las reglas de [REVIEW.md](../../../REVIEW.md). Hallazgos corregidos o anotados en la sección «Revisión» del cuerpo del PR.
