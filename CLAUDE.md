@@ -31,7 +31,7 @@ Qué puede hacer hoy un usuario:
 | Datos y auth | Supabase (`@supabase/supabase-js` v2): Postgres, Auth, Storage, Realtime, Edge Functions |
 | Otras librerías | `papaparse` (lectura de CSV) |
 | Estilos | CSS plano en un solo archivo global: `src/styles.css` con variables CSS. **No hay Tailwind ni librería de componentes.** |
-| Hosting | Vercel (SPA con rewrite a `index.html` en `vercel.json`). Cada PR genera un Preview Deployment. |
+| Hosting | Vercel (SPA con rewrite a `index.html` en `vercel.json`). `main` es Production; `desarrollo` y cada PR generan un Preview Deployment. |
 | Tests / lint | No hay tests ni ESLint configurados. La verificación mínima es `npm run build`. |
 
 ## 3. Estructura del repositorio
@@ -41,6 +41,9 @@ La app **no** está en la raíz: está en `trading-mind-coach/`. Todos los coman
 ```
 /                               ← raíz del repo
 ├── CLAUDE.md                   ← este archivo
+├── REVIEW.md                   ← reglas para revisar PRs (sección 13)
+├── .claude/                    ← subagentes y skill `verify` (sección 14)
+├── docs/                       ← ESTADO_ACTUAL.md y FLUJO_DE_RAMAS.md
 ├── *.jpg                       ← imágenes de referencia del diseño (no se usan en la app)
 └── trading-mind-coach/         ← la aplicación
     ├── package.json
@@ -208,10 +211,10 @@ Al empezar una sesión, revisa quién está trabajando con `git config user.emai
 ### Cómo comportarte con el dueño (no técnico)
 
 - Habla en **español simple, sin jerga**. Si tienes que usar una palabra técnica, explícala en una frase.
-- **Encárgate tú de todo Git**: actualizar `main`, crear la rama, commits, push, abrir el PR y hacer el merge cuando él lo pida. Nunca le pidas que ejecute comandos, que resuelva conflictos ni que lea código.
+- **Encárgate tú de todo Git**: actualizar `desarrollo`, crear la rama, commits, push, abrir el PR y hacer el merge cuando él lo pida. Nunca le pidas que ejecute comandos, que resuelva conflictos ni que lea código.
 - Antes de programar, cuéntale en 2 o 3 frases qué vas a hacer y cómo se va a ver, y espera su "ok".
 - Al terminar, dale: el link del PR, el link del Preview de Vercel (aparece en el PR unos minutos después) y una lista corta de **qué probar y cómo**, paso a paso.
-- **Merge**: cuando él diga que el Preview se ve bien y pida mergear, hazlo tú (`gh pr merge <número> --squash --delete-branch`), siempre que `npm run build` haya pasado y la rama esté al día con `main`.
+- **Merge**: cuando él diga que el Preview se ve bien y pida mergear, hazlo tú: a `desarrollo` con squash (`gh pr merge <número> --squash --delete-branch`), siempre que `npm run build` haya pasado y la rama esté al día con `desarrollo`. Para publicar en producción (`desarrollo` → `main`), explícale que eso publica también el trabajo de Ricardo y sugiérele avisarle antes (sección 10).
 - Si la tarea toca la base de datos, la autenticación o borra algo, explícale el riesgo en palabras simples y sugiérele avisar a Ricardo antes de mergear.
 
 ### Cómo comportarte con Ricardo
@@ -222,61 +225,84 @@ Al empezar una sesión, revisa quién está trabajando con `git config user.emai
 
 ## 10. Flujo de trabajo en equipo
 
+### Ramas: `desarrollo` → `main`
+
+El detalle y los casos especiales están en [`docs/FLUJO_DE_RAMAS.md`](docs/FLUJO_DE_RAMAS.md). En resumen:
+
+| Rama | Para qué | Vercel |
+|---|---|---|
+| `main` | Lo que usan los usuarios. Solo recibe PRs desde `desarrollo` (o un `hotfix/`). | **Production** |
+| `desarrollo` | Integración: aquí se juntan los trabajos terminados de los dos y se prueban juntos. | Preview con URL fija de la rama |
+| `feature/…`, `fix/…`, `docs/…`, `db/…` (local) o `claude/…` (hilos de Proyectos) | **Una rama por trabajo**, creada desde `desarrollo`. | Preview propio del PR |
+| `hotfix/…` | Arreglo urgente de algo roto en producción. Se crea desde `main`. | Preview propio del PR |
+
+Por qué: `main` es producción y Vercel la publica en cuanto avanza. Con `desarrollo` en medio, los cambios de los dos se prueban juntos antes de llegar a los usuarios.
+
 ### Traer siempre los cambios del otro (obligatorio)
 
-Los dos están haciendo cambios **en paralelo**, así que `main` cambia seguido sin que tú lo sepas. Tu copia local puede estar vieja aunque la hayas actualizado ayer. Por eso, **siempre** que vayas a hacer algo, primero revisa si hay cambios nuevos del otro y tráelos:
+Los dos están haciendo cambios **en paralelo**, así que `desarrollo` cambia seguido sin que tú lo sepas. Por eso, **siempre** que vayas a hacer algo, primero trae lo nuevo:
 
-1. **Al empezar cada sesión y antes de cada tarea**: corre `git fetch origin` y compara tu `main` con el remoto (`git log --oneline main..origin/main`). Si hay commits nuevos, tráelos con `git checkout main && git pull origin main` antes de crear tu rama.
-2. **Cuéntale a quien te habla qué cambió**: haz un resumen corto (en español simple si es el dueño) de los PRs que el otro mergeó desde la última vez (`gh pr list --state merged --limit 10`), para que nadie trabaje sobre algo que ya cambió o que ya está hecho.
-3. **Antes de abrir un PR y antes de mergear**: vuelve a correr `git fetch origin`. Si `main` avanzó, trae esos cambios a tu rama con `git merge origin/main`, vuelve a correr `npm run build` y, si algo del otro cambió cómo funciona tu parte, avisa.
-4. **Si tienes cambios sin guardar** cuando aparecen cambios nuevos, primero haz commit en tu rama y después trae `main`. Nunca descartes trabajo local para poder actualizar.
+1. **Al empezar cada sesión y antes de cada tarea**: `git fetch origin` y compara (`git log --oneline desarrollo..origin/desarrollo`). Si hay commits nuevos: `git checkout desarrollo && git pull origin desarrollo` antes de crear tu rama.
+2. **Cuéntale a quien te habla qué cambió**: resumen corto (en español simple si es el dueño) de los PRs que el otro mergeó desde la última vez, para que nadie trabaje sobre algo que ya cambió o que ya está hecho.
+3. **Antes de abrir un PR y antes de mergear**: vuelve a `git fetch origin`. Si `desarrollo` avanzó, tráelo a tu rama con `git merge origin/desarrollo`, vuelve a correr `npm run build` y, si algo del otro cambió cómo funciona tu parte, avisa.
+4. **Si tienes cambios sin guardar** cuando aparecen cambios nuevos, primero haz commit en tu rama y después trae `desarrollo`. Nunca descartes trabajo local para poder actualizar.
 5. **Si el otro cambió algo de la base de datos** (un `.sql` nuevo en `supabase/sql/`), avisa a quien te habla: puede que la app necesite ese SQL aplicado para funcionar.
 
 ### Ciclo de cada tarea
 
-1. **Sincronizar antes de empezar** (siempre, sin excepción; ver la sección anterior):
-   ```bash
-   git checkout main
-   git pull origin main
-   ```
-2. **Crear una rama nueva desde `main`** con nombre descriptivo en minúsculas y con guiones:
+1. **Leer el estado**: el resumen y el último bloque de [`docs/ESTADO_ACTUAL.md`](docs/ESTADO_ACTUAL.md).
+2. **Sincronizar** (siempre, ver arriba) y **crear una rama nueva desde `desarrollo`**, en minúsculas y con guiones:
    - `feature/<descripcion>` para funcionalidades nuevas (ej. `feature/filtro-por-simbolo`)
    - `fix/<descripcion>` para corregir errores (ej. `fix/capturas-journal`)
    - `docs/<descripcion>` para documentación
    - `db/<descripcion>` si el cambio es solo SQL
-3. **Trabajar con commits pequeños** y mensajes claros en español, en infinitivo (ej. "Agregar filtro por símbolo en Historial"), igual que el historial actual.
-4. **Verificar**: `npm run build` desde `trading-mind-coach/`.
-5. **Push y PR**: `git push -u origin <rama>` y `gh pr create` hacia `main`. La descripción, en español simple, debe contar:
+   - En los hilos de Proyectos de Claude la rama la asigna el sistema (`claude/…`): úsala, pero créala igual desde `origin/desarrollo`.
+3. **Trabajar con commits pequeños** y mensajes claros en español, en infinitivo (ej. "Agregar filtro por símbolo en Historial").
+4. **Verificar** (sección 13): `npm run build` desde `trading-mind-coach/`.
+5. **Push y PR contra `desarrollo`**, abierto como **borrador** hasta que la verificación pase. Cuerpo del PR en español (simple si es el dueño):
    - **Qué cambió**, visto desde el usuario
    - **Cómo probarlo** en el Preview de Vercel, paso a paso
    - **Toca la base de datos:** sí/no (si es sí, qué archivo SQL y cuándo aplicarlo)
-6. **Probar el Preview**: quien abrió el PR prueba el Preview de Vercel. Si el cambio afecta algo que el otro está trabajando, avísale para que también lo mire.
-7. **Merge**: lo hace **quien abrió el PR** (o su Claude, cuando lo pida), con "Squash and merge", cuando el Preview funciona y la rama está al día con `main`. Después se borra la rama del PR.
+   - **Comandos ejecutados** y su resultado real
+   - **No ejecutado** y por qué (nunca simular un resultado)
+   - **Riesgos** y **Revisión** (hallazgos de la revisión de la sección 13)
+6. **Revisar y pasar a "listo"**: revisión de código según [`REVIEW.md`](REVIEW.md); con hallazgos corregidos o anotados, el PR pasa de borrador a listo.
+7. **Probar el Preview** del PR: lo prueba quien lo abrió. Si afecta algo que el otro está trabajando, avísale.
+8. **Merge a `desarrollo`**: lo hace **quien abrió el PR** (o su Claude, cuando lo pida), con "Squash and merge", con la rama al día con `desarrollo`. Después se borra la rama.
+9. **Actualizar el estado**: el bloque de la tarea en `docs/ESTADO_ACTUAL.md` va **en el mismo PR** (sección 15).
+
+### Publicar en producción (`desarrollo` → `main`)
+
+1. Cuando `desarrollo` tiene un conjunto de cambios listo, cualquiera de los dos abre un PR **de `desarrollo` a `main`**. Su descripción lista los PRs que incluye y los `.sql` que necesitan estar aplicados.
+2. Se prueba el Preview de `desarrollo` (o del PR) con una cuenta de prueba. **Avisar al otro antes de mergear**: ese merge publica también su trabajo.
+3. Merge con **"Create a merge commit"** (no squash), para que `desarrollo` y `main` sigan compartiendo historia. **No se borra `desarrollo`.**
+4. Si algo sale mal en producción: rollback desde Vercel al despliegue anterior y un `hotfix/` (ver `docs/FLUJO_DE_RAMAS.md`).
 
 ### Quién hace qué
 
 | Tipo de cambio | Prueba el Preview | Revisa el código | Hace merge |
 |---|---|---|---|
-| Visual o funcional | Quien abrió el PR | Claude, antes de abrir el PR | Quien abrió el PR |
-| Base de datos (SQL), auth o borrado de datos | Quien abrió el PR | Claude, con especial cuidado; recomendable que el otro también lo mire | Quien abrió el PR, después de aplicar el SQL |
-| Solo documentación | No hace falta | Claude | Quien abrió el PR |
+| Visual o funcional | Quien abrió el PR | Claude (revisión de la sección 13) antes de pasar a listo | Quien abrió el PR, a `desarrollo` |
+| Base de datos (SQL), auth o borrado de datos | Quien abrió el PR | Claude con el subagente **revisor** (obligatorio); recomendable que el otro también lo mire | Quien abrió el PR, después de aplicar el SQL |
+| Solo documentación | No hace falta | Claude | Quien abrió el PR, a `desarrollo` |
+| Publicar `desarrollo` → `main` | Quien abre ese PR | Claude revisa que no falte ningún SQL | Quien abrió el PR, después de avisar al otro |
 
 Cualquiera de los dos puede pedir la opinión del otro en un PR, pero no es obligatorio. No mergees PRs del otro salvo que él lo pida.
 
 ### Cómo no pisarse trabajando en paralelo
 
 - **Una tarea = una rama = un PR.** Ramas cortas: idealmente se mergean en 1 a 3 días.
-- **Nunca trabajes en la rama del otro.** No hagas commit, push, rebase ni borres ramas que no creaste en esta sesión. Si necesitas algo de otra rama, espera a que se mergee a `main`.
-- **Avisar antes de tocar archivos "calientes".** Estos archivos los tocan casi todas las tareas y generan conflictos: `src/lib/api.ts`, `src/styles.css`, `src/App.tsx`, `src/components/MainLayout.tsx`, `src/lib/database.types.ts`, `package.json` / `package-lock.json`. Antes de empezar, revisa si hay PRs abiertos que los toquen (`gh pr list` y `gh pr diff <número>`). Si los hay, avisa a quien te habla.
+- **Nunca trabajes en la rama del otro.** No hagas commit, push, rebase ni borres ramas que no creaste en esta sesión. Si necesitas algo de otra rama, espera a que se mergee a `desarrollo`.
+- **Avisar antes de tocar archivos "calientes".** Estos archivos los tocan casi todas las tareas y generan conflictos: `src/lib/api.ts`, `src/styles.css`, `src/App.tsx`, `src/components/MainLayout.tsx`, `src/lib/database.types.ts`, `package.json` / `package-lock.json`, `docs/ESTADO_ACTUAL.md`. Antes de empezar, revisa si hay PRs abiertos que los toquen. Si los hay, avisa a quien te habla.
 - **Agregar en vez de reescribir.** En `api.ts` y `styles.css` agrega funciones o clases nuevas al final de su sección en vez de reordenar o reformatear lo que ya existe. No hagas cambios de formato masivos.
-- **Mantener la rama al día.** Antes de mergear, y si `main` cambió mientras trabajabas, trae los cambios con `git fetch origin && git merge origin/main` (no rebase) y vuelve a correr `npm run build`.
+- **Mantener la rama al día** con `git fetch origin && git merge origin/desarrollo` (no rebase) y vuelve a correr `npm run build`.
 - **Dependencias nuevas**: solo una persona a la vez cambia `package.json`; si dos PRs lo tocan, se mergea uno y el otro se actualiza.
 
 ## 11. Reglas de Git (obligatorias)
 
-1. **Nunca** hagas commit ni push directo a `main`. Todo entra por PR.
-2. **Prohibido** salvo que quien te habla lo pida explícitamente después de que le expliques el riesgo: `git push --force`, `git reset --hard`, `git rebase` sobre ramas compartidas, borrar ramas que no sean tuyas, reescribir historial.
-3. Si hay conflictos con `main`, **no los resuelvas a ciegas**. Si el conflicto es con un cambio del otro y no está claro qué versión conservar, pregunta antes. Con el dueño: no le muestres el código del conflicto; explícale en palabras simples qué choca y qué propones, y sugiérele consultar a Ricardo si el choque es con su trabajo. Con Ricardo: muéstrale el conflicto y propón una solución.
+1. **Nunca** hagas commit ni push directo a `main` ni a `desarrollo`. Todo entra por PR: los trabajos a `desarrollo`; a `main` solo PRs desde `desarrollo` o desde un `hotfix/`.
+2. **Prohibido** salvo que quien te habla lo pida explícitamente después de que le expliques el riesgo: `git push --force`, `git reset --hard`, `git rebase` sobre ramas compartidas, borrar ramas que no sean tuyas (nunca `desarrollo` ni `main`), reescribir historial.
+3. Si hay conflictos, **no los resuelvas a ciegas**. Si el conflicto es con un cambio del otro y no está claro qué versión conservar, pregunta antes. Con el dueño: no le muestres el código del conflicto; explícale en palabras simples qué choca y qué propones, y sugiérele consultar a Ricardo si el choque es con su trabajo. Con Ricardo: muéstrale el conflicto y propón una solución.
 4. Antes de hacer commit, revisa con `git status` que no se cuelen archivos que no tienen que ver con la tarea (imágenes, `.env*`, `supabase/.temp/`, `.claude/settings.local.json`).
 
 ## 12. Cuándo preguntar antes de actuar
@@ -289,3 +315,48 @@ Detente y pide confirmación si la tarea:
 - Implica borrar código, archivos o datos existentes
 - Cambia la lógica de puntos Virtus, rangos, medallas o el cálculo de P&L (afecta datos históricos de los usuarios)
 - Vuelve a agregar IA o servicios externos de pago
+
+## 13. Verificación y revisión antes de pasar un PR a "listo"
+
+Mismo orden que la skill [`verify`](.claude/skills/verify/SKILL.md). Está escrito aquí porque los hilos de Proyectos de Claude **no cargan** `.claude/agents/` ni `.claude/skills/`.
+
+1. **Preparar**: desde `trading-mind-coach/`, si falta `node_modules`, `npm ci`.
+2. **Build**: `npm run build` (revisa tipos con `tsc -b` y compila). Tiene que terminar sin errores. Hoy es la única comprobación automática que existe.
+3. **Revisión de código** del diff del PR con las reglas de [`REVIEW.md`](REVIEW.md) (en Claude Code, `/code-review`). Los hallazgos se corrigen o se anotan en la sección "Revisión" del cuerpo del PR.
+4. **Revisor obligatorio** (subagente `revisor`, Opus) si el cambio toca SQL, políticas RLS, Storage, Edge Functions, autenticación, puntos Virtus/medallas o el cálculo de P&L.
+5. **Ver la app** si el cambio es visual: `npm run dev` usa la base de **producción**; hazlo solo con una cuenta de prueba y sin crear datos reales, o deja la prueba para el Preview.
+
+**Nunca simular resultados.** Lo que no se pudo ejecutar se escribe como **no ejecutado** con el motivo. Un fallo se lee y se corrige; no se reintenta hasta que pase.
+
+## 14. Subagentes y selección de modelos
+
+### Subagentes
+
+Definidos en `.claude/agents/` (se cargan en sesiones locales). En un hilo de Proyectos, reproducirlos con la herramienta Agent (`general-purpose`), indicando el modelo y copiando en el encargo las reglas del archivo.
+
+| Rol | Modelo | Reglas | Uso |
+|---|---|---|---|
+| explorador | `haiku` | `.claude/agents/explorador.md` | Buscar y leer código o logs. Solo lectura. |
+| implementador | `sonnet` | `.claude/agents/implementador.md` | Cambios mecánicos ya diseñados, verificados con `npm run build`. |
+| revisor | `opus` | `.claude/agents/revisor.md` | Revisión de solo lectura antes de pasar el PR a listo (obligatorio en los casos del paso 4 de la sección 13). |
+
+No delegar lo que cabe en dos o tres lecturas directas. El juicio y las ediciones importantes quedan en la sesión principal.
+
+### Selección de modelos
+
+| Trabajo | Modelo y esfuerzo |
+|---|---|
+| Documentación, correcciones acotadas, solo ejecutar comandos | Sonnet `medium` (`low` si solo se ejecutan comandos) |
+| Por defecto | Opus `medium` |
+| SQL, RLS, auth, Edge Functions, refactorizaciones grandes, Virtus o P&L | Opus `high` |
+
+- Escalar de a un nivel y solo después de dar al modelo una forma de verificar (el build). Volver a `medium` al terminar la parte difícil.
+- **Una tarea, una sesión**: cerrar al terminar y abrir otra con un plan corto.
+
+## 15. Estado del proyecto y documentación
+
+- [`docs/ESTADO_ACTUAL.md`](docs/ESTADO_ACTUAL.md) es el **único estado vivo**: un resumen vigente y un bloque corto por PR, el más nuevo arriba.
+- Al empezar: leer el resumen y el último bloque. Al cerrar una tarea: agregar su bloque **en el mismo PR** con fecha, quién (dueño o Ricardo), rama, qué cambió, qué se comprobó **[C]**, qué quedó pendiente o no se ejecutó **[P]**, riesgos y el siguiente paso. Si dos PRs chocan en ese archivo, se conservan los dos bloques.
+- Cuando haya más de unos ocho bloques, mover los más viejos, sin cambiarlos, a `docs/historial/ESTADO_ACTUAL_HISTORIAL.md`.
+- `REVIEW.md` crece solo con reglas que salieron de errores reales repetidos en dos o más PRs.
+- La memoria de Claude guarda preferencias de trabajo, nunca estado técnico del proyecto: eso va en `docs/ESTADO_ACTUAL.md`.

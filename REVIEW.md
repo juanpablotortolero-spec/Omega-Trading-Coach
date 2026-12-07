@@ -1,0 +1,26 @@
+# REVIEW.md — reglas solo para revisar cambios
+
+Las leen la revisión de código (`/code-review`) y el subagente `revisor` antes de pasar un PR a "listo". Las reglas generales del proyecto están en [CLAUDE.md](CLAUDE.md) y no se repiten aquí.
+
+**Cómo crece este archivo.** Una regla nueva entra solo si el mismo problema apareció en **dos o más** PRs o revisiones; al añadirla se anotan sus casos (número de PR). Las reglas de abajo son el punto de partida (diciembre de 2026): salen de los riesgos que ya fija CLAUDE.md, todavía sin casos registrados.
+
+## Qué mirar siempre (por orden de gravedad)
+
+1. **Cada usuario ve y escribe solo lo suyo.** Toda tabla nueva con datos de usuario tiene RLS activado y políticas con `user_id = auth.uid()` para `select`, `insert`, `update` y `delete` según lo que use el cliente. Una consulta nueva en `api.ts` no confía en filtros del navegador para separar usuarios. En Social y Ágoras, comprobar que un no miembro no lee mensajes ni archivos (`is_agora_member`).
+2. **SQL seguro de aplicar a mano.** Archivo nuevo en `trading-mind-coach/supabase/sql/AAAA-MM-DD-descripcion.sql`, comentario inicial en español, se puede correr dos veces (`if not exists` / `if exists`), no borra tablas ni columnas con datos. El PR dice "Toca la base de datos: sí" y en qué orden se aplica.
+3. **Secretos.** Ninguna llave en el código; la `service_role` solo dentro de Edge Functions; nada de `.env*` en el diff.
+4. **Datos históricos.** Cambios en puntos Virtus, rangos, medallas, misiones o cálculo de P&L (`virtus.ts`, `medals.ts`, `missionCatalog.ts`, `disciplineScore.ts`, `tradeMetrics.ts`, `apply_funding_account_pnl`) cambian lo que el usuario ya ganó: el PR lo explica y fue aprobado antes de programarlo.
+5. **Esquema real, no el tipo viejo.** No usar tablas que `database.types.ts` lista pero ya no existen (`omega_audits`, `virtus_ai_events`, `psychological_growth_events`, `ai_session_verdicts`, `goal_progress_events`).
+6. **Sin IA de vuelta.** Nada de llamadas a la API de Anthropic ni a otra IA sin pedido expreso del dueño.
+7. **Errores visibles.** Los errores de Supabase y de Edge Functions se muestran al usuario en español (`readFunctionErrorMessage`) y no se tragan en silencio.
+8. **Interfaz.** Textos en español; colores con las variables de `:root`; sin `<select>` genérico; estados de carga y vacíos.
+
+## Qué no marcar
+
+- Código heredado que el cambio no toca: anotarlo como pendiente, no como hallazgo del PR.
+- `database.types.ts` desactualizado en sí mismo (ya conocido): solo marcar si el cambio usa una tabla borrada.
+- Scripts `.sql` sueltos de `supabase/` ya aplicados (históricos): no se editan.
+
+## Cómo informar
+
+Cada hallazgo: `ruta:línea`, escenario concreto de fallo y gravedad (alta, media, baja). Sin hallazgos, decirlo. Español, sin relleno.
