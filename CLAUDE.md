@@ -141,7 +141,7 @@ Cada colaborador necesita su propio `trading-mind-coach/.env.local` con las dos 
 - **Funciones RPC:** `apply_funding_account_pnl`, `apply_mission_progress`, `is_agora_member`, `is_agora_owner`, `search_agoras`, `get_friend_virtus_stage`, `get_agora_member_virtus_stage`, `match_trades`, entre otras.
 - **Storage (buckets):** `journal-screenshots` y `agora-files`.
 
-Ojo: `src/lib/database.types.ts` está **desactualizado**. Todavía lista tablas que se borraron al quitar la IA (`omega_audits`, `virtus_ai_events`, `psychological_growth_events`, `ai_session_verdicts`, `goal_progress_events`). No las uses. Si necesitas saber el esquema real, pregúntale a Ricardo.
+Ojo: `src/lib/database.types.ts` está **desactualizado**. Todavía lista tablas que se borraron al quitar la IA (`omega_audits`, `virtus_ai_events`, `psychological_growth_events`, `ai_session_verdicts`, `goal_progress_events`). No las uses. Si necesitas saber el esquema real, pídele a quien te habla que lo confirme en el dashboard de Supabase.
 
 ### Edge Functions (`trading-mind-coach/supabase/functions/`)
 
@@ -157,9 +157,9 @@ Hoy **no** hay carpeta `supabase/migrations/` ni entorno de desarrollo separado:
 2. Todo cambio de esquema (tablas, columnas, políticas RLS, funciones, triggers, buckets) se escribe como un archivo nuevo en `trading-mind-coach/supabase/sql/` con el nombre `AAAA-MM-DD-descripcion.sql`, con un comentario al inicio que explique en español qué hace y por qué.
 3. El SQL debe poder correrse más de una vez sin romper nada cuando sea posible (`if not exists`, `if exists`).
 4. El PR que trae un `.sql` lo dice claramente en la descripción ("**Toca la base de datos: sí**") y explica en qué orden se aplica respecto del merge.
-5. Ricardo revisa el SQL. Solo después de su aprobación lo corre el dueño o Ricardo en el SQL Editor. Un PR cuyo código depende de un SQL no se mergea hasta que ese SQL esté aplicado.
+5. Claude revisa el SQL con cuidado y se recomienda que el otro colaborador también lo mire. Lo aplica en el SQL Editor quien abrió el PR (nunca Claude). Un PR cuyo código depende de un SQL no se mergea hasta que ese SQL esté aplicado.
 6. Toda tabla con datos de usuario tiene RLS activado y políticas que limitan cada fila a su dueño (`user_id = auth.uid()`). Si el cliente necesita escribir en una tabla, la política de `insert`/`update` tiene que existir (ver `supabase/fix_briefing_rls.sql` como ejemplo).
-7. Nunca borres tablas ni columnas con datos sin que el dueño lo apruebe por escrito; prefiere renombrar o dejar de usar.
+7. Nunca borres tablas ni columnas con datos sin que el dueño del proyecto lo apruebe por escrito; prefiere renombrar o dejar de usar.
 8. Los Previews de Vercel probablemente usan la **misma base de producción**. Probar un Preview escribe datos reales: usa una cuenta de prueba.
 
 ## 7. Seguridad
@@ -196,10 +196,10 @@ La guía completa está en `trading-mind-coach/.claude/CLAUDE_INSTRUCTIONS.md`. 
 
 | Persona | GitHub | Rol |
 |---|---|---|
-| **Dueño del proyecto** (mantenedor principal) | `juanpablotortolero-spec` | No es técnico. Decide qué necesita la plataforma, pide cambios y **aprueba probando el Preview de Vercel**. |
-| **Ricardo** (colaborador) | `ricarditodev` | Revisor técnico. **Revisa el código de todos los PRs y hace el merge.** También desarrolla. |
+| **Dueño del proyecto** (mantenedor principal) | `juanpablotortolero-spec` | No es técnico. Desarrolla apoyándose en Claude: pide cambios, abre PRs, prueba el Preview de Vercel y hace merge. |
+| **Ricardo** (colaborador) | `ricarditodev` | Desarrollador con base técnica. Desarrolla apoyándose en Claude: abre PRs, revisa código y hace merge. |
 
-Los dos usan Claude Code, cada uno en su copia local del repo.
+Los dos usan Claude Code, cada uno en su copia local del repo, y **los dos tienen los mismos permisos**: cada uno puede hacer los cambios que crea convenientes, abrir PRs y hacer merge de sus PRs. No hay un único aprobador.
 
 ### Cómo saber con quién hablas
 
@@ -208,17 +208,17 @@ Al empezar una sesión, revisa quién está trabajando con `git config user.emai
 ### Cómo comportarte con el dueño (no técnico)
 
 - Habla en **español simple, sin jerga**. Si tienes que usar una palabra técnica, explícala en una frase.
-- **Encárgate tú de todo Git**: actualizar `main`, crear la rama, commits, push y abrir el PR. Nunca le pidas que ejecute comandos, que resuelva conflictos ni que lea código.
+- **Encárgate tú de todo Git**: actualizar `main`, crear la rama, commits, push, abrir el PR y hacer el merge cuando él lo pida. Nunca le pidas que ejecute comandos, que resuelva conflictos ni que lea código.
 - Antes de programar, cuéntale en 2 o 3 frases qué vas a hacer y cómo se va a ver, y espera su "ok".
 - Al terminar, dale: el link del PR, el link del Preview de Vercel (aparece en el PR unos minutos después) y una lista corta de **qué probar y cómo**, paso a paso.
-- Si la tarea toca la base de datos, la autenticación o borra algo, explícale el riesgo en palabras simples y dile que Ricardo lo va a revisar antes.
-- Nunca hagas merge por él. Cuando él diga que el Preview se ve bien, recuérdale que Ricardo revisa y mergea.
+- **Merge**: cuando él diga que el Preview se ve bien y pida mergear, hazlo tú (`gh pr merge <número> --squash --delete-branch`), siempre que `npm run build` haya pasado y la rama esté al día con `main`.
+- Si la tarea toca la base de datos, la autenticación o borra algo, explícale el riesgo en palabras simples y sugiérele avisar a Ricardo antes de mergear.
 
 ### Cómo comportarte con Ricardo
 
 - Puedes hablar en términos técnicos, pero Ricardo está aprendiendo: cuando expliques algo nuevo, explica el porqué.
 - Si Ricardo pide ayuda con un ejercicio o para aprender, dale pistas, pseudocódigo o algoritmos en vez de la solución completa. Si pide que implementes una tarea del proyecto, impleméntala.
-- Ricardo puede pedirte que revises PRs del dueño: revisa código, SQL, seguridad (RLS, llaves) y que `npm run build` pase.
+- Ricardo puede pedirte que revises PRs (suyos o del dueño): revisa código, SQL, seguridad (RLS, llaves) y que `npm run build` pase.
 
 ## 10. Flujo de trabajo en equipo
 
@@ -240,17 +240,18 @@ Al empezar una sesión, revisa quién está trabajando con `git config user.emai
    - **Qué cambió**, visto desde el usuario
    - **Cómo probarlo** en el Preview de Vercel, paso a paso
    - **Toca la base de datos:** sí/no (si es sí, qué archivo SQL y cuándo aplicarlo)
-6. **Revisión**: el dueño prueba el Preview y comenta si se ve bien. Ricardo revisa el código.
-7. **Merge**: lo hace **Ricardo**, con "Squash and merge", cuando el dueño aprobó el Preview y el código está bien. Después se borra la rama del PR.
+6. **Probar el Preview**: quien abrió el PR prueba el Preview de Vercel. Si el cambio afecta algo que el otro está trabajando, avísale para que también lo mire.
+7. **Merge**: lo hace **quien abrió el PR** (o su Claude, cuando lo pida), con "Squash and merge", cuando el Preview funciona y la rama está al día con `main`. Después se borra la rama del PR.
 
-### Quién aprueba qué
+### Quién hace qué
 
 | Tipo de cambio | Prueba el Preview | Revisa el código | Hace merge |
 |---|---|---|---|
-| Visual o funcional | Dueño | Ricardo | Ricardo |
-| Base de datos (SQL) | Dueño (si hay algo visible) | Ricardo, con especial cuidado | Ricardo, después de aplicar el SQL |
-| Solo documentación | No hace falta | Ricardo | Ricardo |
-| PR abierto por Ricardo | Dueño | Claude puede hacer una revisión previa; Ricardo decide | Ricardo, después de que el dueño apruebe el Preview |
+| Visual o funcional | Quien abrió el PR | Claude, antes de abrir el PR | Quien abrió el PR |
+| Base de datos (SQL), auth o borrado de datos | Quien abrió el PR | Claude, con especial cuidado; recomendable que el otro también lo mire | Quien abrió el PR, después de aplicar el SQL |
+| Solo documentación | No hace falta | Claude | Quien abrió el PR |
+
+Cualquiera de los dos puede pedir la opinión del otro en un PR, pero no es obligatorio. No mergees PRs del otro salvo que él lo pida.
 
 ### Cómo no pisarse trabajando en paralelo
 
@@ -258,14 +259,14 @@ Al empezar una sesión, revisa quién está trabajando con `git config user.emai
 - **Nunca trabajes en la rama del otro.** No hagas commit, push, rebase ni borres ramas que no creaste en esta sesión. Si necesitas algo de otra rama, espera a que se mergee a `main`.
 - **Avisar antes de tocar archivos "calientes".** Estos archivos los tocan casi todas las tareas y generan conflictos: `src/lib/api.ts`, `src/styles.css`, `src/App.tsx`, `src/components/MainLayout.tsx`, `src/lib/database.types.ts`, `package.json` / `package-lock.json`. Antes de empezar, revisa si hay PRs abiertos que los toquen (`gh pr list` y `gh pr diff <número>`). Si los hay, avisa a quien te habla.
 - **Agregar en vez de reescribir.** En `api.ts` y `styles.css` agrega funciones o clases nuevas al final de su sección en vez de reordenar o reformatear lo que ya existe. No hagas cambios de formato masivos.
-- **Mantener la rama al día.** Si `main` cambió mientras trabajabas, trae los cambios con `git fetch origin && git merge origin/main` (no rebase) y vuelve a correr `npm run build`.
+- **Mantener la rama al día.** Antes de mergear, y si `main` cambió mientras trabajabas, trae los cambios con `git fetch origin && git merge origin/main` (no rebase) y vuelve a correr `npm run build`.
 - **Dependencias nuevas**: solo una persona a la vez cambia `package.json`; si dos PRs lo tocan, se mergea uno y el otro se actualiza.
 
 ## 11. Reglas de Git (obligatorias)
 
-1. **Nunca** hagas commit ni push directo a `main`.
-2. **Prohibido** sin autorización explícita de Ricardo: `git push --force`, `git reset --hard`, `git rebase` sobre ramas compartidas, borrar ramas que no sean tuyas, reescribir historial.
-3. Si hay conflictos con `main`, **no los resuelvas a ciegas**. Explica qué choca, en lenguaje simple, y pide revisión a Ricardo. Con el dueño: no le muestres el conflicto; dile que hay un choque con otro cambio y que Ricardo lo va a resolver.
+1. **Nunca** hagas commit ni push directo a `main`. Todo entra por PR.
+2. **Prohibido** salvo que quien te habla lo pida explícitamente después de que le expliques el riesgo: `git push --force`, `git reset --hard`, `git rebase` sobre ramas compartidas, borrar ramas que no sean tuyas, reescribir historial.
+3. Si hay conflictos con `main`, **no los resuelvas a ciegas**. Si el conflicto es con un cambio del otro y no está claro qué versión conservar, pregunta antes. Con el dueño: no le muestres el código del conflicto; explícale en palabras simples qué choca y qué propones, y sugiérele consultar a Ricardo si el choque es con su trabajo. Con Ricardo: muéstrale el conflicto y propón una solución.
 4. Antes de hacer commit, revisa con `git status` que no se cuelen archivos que no tienen que ver con la tarea (imágenes, `.env*`, `supabase/.temp/`, `.claude/settings.local.json`).
 
 ## 12. Cuándo preguntar antes de actuar
