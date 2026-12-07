@@ -43,7 +43,8 @@ La app **no** está en la raíz: está en `trading-mind-coach/`. Todos los coman
 ├── CLAUDE.md                   ← este archivo
 ├── REVIEW.md                   ← reglas para revisar PRs (sección 13)
 ├── .claude/                    ← subagentes y skill `verify` (sección 14)
-├── docs/                       ← ESTADO_ACTUAL.md y FLUJO_DE_RAMAS.md
+├── .mcp.json                   ← servidor `supabase-omega` (solo lectura, sección 5)
+├── docs/                       ← ESTADO_ACTUAL.md, FLUJO_DE_RAMAS.md y CONEXIONES_MCP.md
 ├── *.jpg                       ← imágenes de referencia del diseño (no se usan en la app)
 └── trading-mind-coach/         ← la aplicación
     ├── package.json
@@ -152,11 +153,18 @@ Ojo: `src/lib/database.types.ts` está **desactualizado**. Todavía lista tablas
 - `tradovate-connect`: conecta la cuenta de Tradovate del usuario.
 - `tradovate-sync`: trae las operaciones cerradas de hoy desde Tradovate. No escribe en la base; el navegador las guarda con la misma lógica que el CSV.
 
+### Consultar Supabase y Vercel desde Claude Code
+
+- En Claude Code local, Supabase se consulta con el servidor `supabase-omega` de `.mcp.json` (raíz del repo): fijado al proyecto de Omega con `project_ref`, en **solo lectura** y con inicio de sesión OAuth, sin tokens en el repo. Así no se mezcla con los Supabase de otros proyectos de la misma computadora.
+- Vercel no usa MCP en Omega: el Preview y el estado del build están en el PR. Para logs, CLI con `--token "$OMEGA_VERCEL_TOKEN"` y `--scope personal-assistant-trader`, nunca `vercel login`.
+- Los conectores de claude.ai (Supabase, Vercel) pueden apuntar a otra cuenta: en la carpeta de Omega se desactivan desde `/mcp`.
+- Pasos, reglas y problemas comunes: [`docs/CONEXIONES_MCP.md`](docs/CONEXIONES_MCP.md).
+
 ## 6. Base de datos: reglas
 
 Hoy **no** hay carpeta `supabase/migrations/` ni entorno de desarrollo separado: existe un solo proyecto de Supabase, que es **producción**, y los cambios de esquema se aplican a mano en el SQL Editor de Supabase. Por eso:
 
-1. **Claude nunca ejecuta SQL, nunca usa el MCP de Supabase para escribir, nunca despliega Edge Functions y nunca cambia nada en el dashboard de Supabase.** Solo escribe archivos.
+1. **Claude nunca ejecuta SQL que escriba, nunca usa el MCP de Supabase para escribir, nunca despliega Edge Functions y nunca cambia nada en el dashboard de Supabase.** Para cambios, solo escribe archivos. Sí puede **consultar** producción en solo lectura con el servidor `supabase-omega` (ver «Consultar Supabase y Vercel desde Claude Code» en la sección 5).
 2. Todo cambio de esquema (tablas, columnas, políticas RLS, funciones, triggers, buckets) se escribe como un archivo nuevo en `trading-mind-coach/supabase/sql/` con el nombre `AAAA-MM-DD-descripcion.sql`, con un comentario al inicio que explique en español qué hace y por qué.
 3. El SQL debe poder correrse más de una vez sin romper nada cuando sea posible (`if not exists`, `if exists`).
 4. El PR que trae un `.sql` lo dice claramente en la descripción ("**Toca la base de datos: sí**") y explica en qué orden se aplica respecto del merge.
@@ -288,6 +296,17 @@ Los dos están haciendo cambios **en paralelo**, así que `desarrollo` cambia se
 | Publicar `desarrollo` → `main` | Quien abre ese PR | Claude revisa que no falte ningún SQL | Quien abrió el PR, después de avisar al otro |
 
 Cualquiera de los dos puede pedir la opinión del otro en un PR, pero no es obligatorio. No mergees PRs del otro salvo que él lo pida.
+
+### Merge hecho por Claude
+
+Claude **puede hacer el merge** de un PR a `desarrollo` (en sesión local o en un hilo de Proyectos) cuando quien le habla se lo pide en la conversación ("mergea", "fusiona", "haz el merge"). Esa petición es la autorización. Antes de mergear comprueba, y lo dice en su respuesta:
+
+1. Que el PR va contra `desarrollo`, lo abrió quien le habla (o su Claude) y no es un PR del otro (salvo que el otro lo pida).
+2. Que la rama está al día con `desarrollo` (`git fetch origin` y `git merge origin/desarrollo` si hace falta) y sin conflictos.
+3. Que `npm run build` pasó en el último commit (o que el PR es solo de documentación o configuración y no toca la app) y que el check de Vercel no está en rojo.
+4. Que la revisión de la sección 13 está hecha y, si el PR trae `.sql`, que quien le habla confirmó que ya está aplicado.
+
+Merge con squash y borrando la rama: `gh pr merge <número> --squash --delete-branch` (o la API de GitHub con `merge_method=squash`). Si algo de la lista falla, no mergea y explica qué falta. **Nunca** mergea a `main` sin que quien le habla lo pida explícitamente para ese PR y confirme que avisó al otro.
 
 ### Cómo no pisarse trabajando en paralelo
 
