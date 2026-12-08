@@ -386,3 +386,29 @@ No delegar lo que cabe en dos o tres lecturas directas. El juicio y las edicione
 - Cuando haya más de unos ocho bloques, mover los más viejos, sin cambiarlos, a `docs/historial/ESTADO_ACTUAL_HISTORIAL.md`.
 - `REVIEW.md` crece solo con reglas que salieron de errores reales repetidos en dos o más PRs.
 - La memoria de Claude guarda preferencias de trabajo, nunca estado técnico del proyecto: eso va en `docs/ESTADO_ACTUAL.md`.
+
+## 16. Código limpio y patrones de diseño
+
+Rige para código **nuevo o tocado**. Modelos a imitar: `src/lib/tradeMetrics.ts`, `src/lib/risk.ts`, `src/lib/disciplineScore.ts` (funciones puras, nombres claros, comentario del porqué, con tests).
+
+- **Una responsabilidad por módulo y por función; nombres que explican la intención.** Si una función necesita un comentario para explicar *qué* hace, extraerla y nombrarla. El comentario queda para el *porqué*.
+- **Separar lógica de datos y de pantalla.** Reglas puras (cálculos, validaciones, transformaciones) en `src/lib/<tema>-rules.ts` o en el módulo de su tema, sin importar `supabaseClient`; acceso a Supabase en `api.ts` (o en un archivo `src/lib/<tema>Api.ts` cuando se separe una parte); los componentes solo muestran y llaman. Así la lógica se prueba con `node --test` sin red.
+- **Sin números ni textos mágicos:** constantes con nombre (como `RISK_LOCK_DANGER_PCT`). Si un valor está duplicado entre el navegador y una Edge Function, comentarlo en los dos lados.
+- **Errores explícitos:** validar los datos al entrar (CSV, respuestas de Tradovate, formularios); mensajes al usuario en español y sin detalles internos; no tragar errores de Supabase con un `catch` vacío sin un comentario que diga por qué es seguro.
+- **Toda lógica nueva o corregida lleva su test** (`docs/TESTING.md`). Un arreglo de bug empieza por un test que falla.
+- **Sin duplicación ni abstracción prematura:** reutilizar lo que existe; un patrón se usa por un problema concreto, no por su nombre.
+
+### Patrones que sí usamos (y dónde)
+
+| Patrón | Problema que resuelve | Dónde en Omega |
+|---|---|---|
+| **Strategy** (estrategia) | Varias formas de hacer lo mismo que hoy se eligen con cadenas de `if`. | Un lector por broker en la importación de CSV (Tradovate, NinjaTrader, TradingView, Lucid), todos con la misma firma. |
+| **Adapter** (adaptador) | Que el resto del código dependa de una interfaz propia y no del servicio externo. | API de Tradovate (`tradovateApi.ts`, `_shared/tradovate.ts`) y calendario económico; en tests se cambia por uno falso. |
+| **Inyección de dependencias** | Probar sin servicios reales. | Pasar el reloj (`now`), el cliente o el adaptador como parámetro a la lógica que los necesita, en vez de importarlos adentro. |
+| **Funciones puras + datos de entrada** | Cálculos repetidos en varias pantallas que se desincronizan. | Métricas, puntaje de disciplina, Virtus: una sola función en `src/lib/` usada por todas las pantallas. |
+
+### Código heredado
+
+- No reordenarlo ni reformatearlo por estética ni como parte de otra tarea: mejorarlo solo cuando una tarea lo toca, con cambios pequeños y su test.
+- `api.ts`, `JournalEntry.tsx` y `Estadisticas.tsx` son grandes y "calientes" (sección 10): separarlos por partes, una parte por PR y avisando al otro, nunca de una vez.
+- El plan de pruebas y rendimiento está en [`docs/PIRAMIDE_TESTING.md`](docs/PIRAMIDE_TESTING.md).

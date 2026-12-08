@@ -44,6 +44,8 @@ jobs:
           cache: npm
           cache-dependency-path: trading-mind-coach/package-lock.json
       - run: npm ci
+      # Solo dependencias que llegan al navegador; falla con avisos high o critical.
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
