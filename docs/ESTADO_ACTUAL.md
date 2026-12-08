@@ -22,6 +22,16 @@
 - **[P] Riesgo.** Al traer este cambio, Git borra la copia local de `trading-mind-coach/.claude/settings.local.json` del dueño: Claude volverá a pedirle permisos que ya había dado. Antes de hacer pull puede copiarlo a otro lado y devolverlo después (ya no se sube).
 - **Siguiente paso.** CI en verde, Ricardo revisa y mergea a `desarrollo`.
 
+## Separar Supabase y Vercel por proyecto en Claude Code (7 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-u61is6` desde `desarrollo` (`ce6a19b`), PR contra `desarrollo`)
+
+- **[C] Objetivo.** Que Claude Code local consulte el Supabase de Omega sin mezclarlo con el de otros proyectos de la misma computadora ni cambiar configuración al pasar de uno a otro.
+- **[C] Cambios.** `.mcp.json` nuevo con el servidor `supabase-omega` (`project_ref` de Omega, `read_only=true`, `features` limitadas, OAuth, sin secretos); `docs/CONEXIONES_MCP.md` con los pasos; `CLAUDE.md` sección 5 (subsección nueva), regla 1 de la sección 6 (permite consultas de solo lectura) y estructura. Pedido de Ricardo en el mismo hilo: `CLAUDE.md` sección 10, subsección «Merge hecho por Claude» (Claude puede mergear a `desarrollo` cuando se le pide, con comprobaciones previas).
+- **[C] Fuentes revisadas.** Documentación de Supabase MCP (parámetros `project_ref`, `read_only`, `features`), de Claude Code (OAuth guardado por URL del servidor, toggle por proyecto de los conectores de claude.ai) y de Vercel MCP (URL única, sin modo solo lectura: por eso Vercel queda por CLI con token propio).
+- **[P] No ejecutado.** `npm run build`: el cambio no toca la app. No se probó el inicio de sesión OAuth de `supabase-omega` (lo hace cada persona en su computadora).
+- **Riesgos.** Si alguien inicia sesión con una cuenta de Supabase distinta, el servidor no verá el proyecto: `claude mcp logout supabase-omega` y volver a entrar.
+- **[C] Verificado en la PC de Ricardo.** `supabase-omega` conectado y `list_tables` devolvió las 31 tablas de Omega, todas con RLS.
+- **Siguiente paso.** Ricardo clona el repo (su carpeta local era un ZIP), aprueba `supabase-omega`, inicia sesión con la cuenta de Omega y desactiva los conectores de claude.ai en esa carpeta.
+
 ## Adoptar el flujo de trabajo de equipo (7 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-yu18w9` desde `main` (`85b8a6a`), PR contra `main`)
 
 - **[C] Objetivo.** Trabajar Omega con la misma estructura que Ricardo usa en otro proyecto: rama `desarrollo` de integración, una rama por trabajo, PR en borrador, revisión con `REVIEW.md`, subagentes, skill `verify` y este archivo de estado.
