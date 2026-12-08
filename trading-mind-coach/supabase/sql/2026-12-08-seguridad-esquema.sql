@@ -12,7 +12,8 @@
 --   2. Pasa el bucket `journal-screenshots` a privado. Era público: con la
 --      ruta cualquiera veía una captura sin iniciar sesión. La app ya usa
 --      URL firmadas (createSignedUrl), así que no cambia nada para el
---      usuario. Se le pone límite de 10 MB y solo imágenes.
+--      usuario. Se le pone límite de 10 MB y solo imágenes (sin SVG,
+--      que puede llevar scripts).
 --   3. Deja que quien recibe un journal compartido pueda firmar sus
 --      capturas (antes solo funcionaba mientras duraba la URL guardada).
 --   4. Agrega la política `delete` que le faltaba a
@@ -23,8 +24,11 @@
 --      sin poder leer la tabla `profiles` completa (se cierra en el
 --      archivo 2026-12-08-limitar-lectura-profiles.sql).
 --
--- Se puede correr más de una vez.
+-- Se puede correr más de una vez. Va en una transacción: si algo falla,
+-- no queda nada a medias.
 -- ============================================================
+
+begin;
 
 -- 1) Triggers con la llave service_role ----------------------------------
 drop trigger if exists "Filtro_Omega_Reglas" on public.operations;
@@ -35,7 +39,7 @@ drop trigger if exists "Omega_Coach_Evaluador" on public.operations;
 update storage.buckets
 set public = false,
     file_size_limit = 10485760, -- 10 MB
-    allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp', 'image/gif']
+    allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/heic', 'image/heif', 'image/avif']
 where id = 'journal-screenshots';
 
 -- 3) Quien recibe un journal compartido puede leer sus capturas ----------
@@ -78,3 +82,5 @@ $$;
 
 revoke all on function public.find_profile_by_email(text) from public, anon;
 grant execute on function public.find_profile_by_email(text) to authenticated;
+
+commit;
