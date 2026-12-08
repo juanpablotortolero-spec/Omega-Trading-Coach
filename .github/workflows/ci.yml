@@ -1,0 +1,52 @@
+# CI de Omega Trading Coach.
+# Por qué: que un build roto, un error de tipos o un test fallido se vea en el
+# PR antes de llegar a `desarrollo` o a `main` (Production en Vercel).
+# No usa secretos ni toca Supabase: solo compila y prueba el código.
+name: CI
+
+on:
+  pull_request:
+    branches: [desarrollo, main]
+    paths-ignore:
+      - '*.md'
+      - 'docs/**'
+      - '*.jpg'
+  push:
+    branches: [desarrollo, main]
+    paths-ignore:
+      - '*.md'
+      - 'docs/**'
+      - '*.jpg'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  verificar:
+    name: Typecheck, lint, tests y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: trading-mind-coach
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: trading-mind-coach/package-lock.json
+      - run: npm ci
+      # Solo dependencias que llegan al navegador; falla con avisos high o critical.
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

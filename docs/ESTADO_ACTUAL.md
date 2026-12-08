@@ -10,8 +10,70 @@
 
 - **Ramas.** `main` es Production (Vercel). `desarrollo` es la rama de integración: cada trabajo va en su propia rama desde `desarrollo` y vuelve por PR; `desarrollo` pasa a `main` por PR ([flujo](FLUJO_DE_RAMAS.md)).
 - **Base de datos.** Un solo proyecto de Supabase (producción). Los cambios de esquema se escriben en `trading-mind-coach/supabase/sql/` y se aplican a mano. **[P]** No hay registro aquí de qué scripts de `supabase/sql/` ya están aplicados: anotarlo en cada bloque desde ahora.
-- **Verificación.** Solo `npm run build`; no hay tests, ESLint ni CI.
-- **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[H]** `trading-mind-coach/.claude/settings.local.json` está en Git aunque CLAUDE.md dice que no se sube.
+- **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
+- **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
+
+## Seguridad del esquema (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/seguridad-esquema-1796746829` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Corregir lo urgente que mostró el esquema real exportado (PR #9): la llave `service_role` escrita en tres triggers, el bucket de capturas público, la búsqueda de amigos que obligaba a exponer todos los correos y la política `delete` que faltaba en `core_mission_completions`.
+- **[C] Cambios.** `supabase/sql/2026-12-08-seguridad-esquema.sql` (quita los triggers `Filtro_Omega_Reglas`, `Memoria_Omega`, `Omega_Coach_Evaluador`; `journal-screenshots` privado, 10 MB, solo imágenes sin SVG; quien recibe un journal compartido puede firmar sus capturas; `delete` propio en `core_mission_completions`; RPC `find_profile_by_email`). `supabase/sql/2026-12-08-limitar-lectura-profiles.sql` (cada uno solo lee perfiles con los que tiene relación: solicitud de amistad pendiente o aceptada, mismo Ágora vía `is_agora_member`, o solicitud a un Ágora propia). `searchProfileByEmail` usa la RPC con correo exacto. OPERACIONES §7: rotar la llave.
+- **[C] Pruebas (nube, Node 22).** Los dos `.sql` corridos dos veces seguidas contra un Postgres 16 local con tablas de ejemplo: sin errores. `typecheck` y `build` correctos; `lint` 0 errores (11 avisos previos); `npm test` 23/23.
+- **[C] Revisión.** Subagente revisor (Opus): corregidos la rama de Ágoras de la política de `profiles` (no veía a otros miembros), los tipos de imagen (HEIC/HEIF/AVIF), las solicitudes rechazadas, transacción en los dos `.sql` y el aviso sobre `economic-calendar` en OPERACIONES §7.
+- **[P] No ejecutado.** Nada contra producción. Falta: aplicar el primer `.sql`, mergear, publicar en `main`, aplicar el segundo `.sql` y rotar la llave (OPERACIONES §7).
+- **[P] Riesgo.** El segundo `.sql` antes de publicar el código en `main` rompe la búsqueda de amigos por correo. Rotar la llave con el navegador todavía en la `anon` heredada deja la app sin conexión.
+- **Siguiente paso.** Ricardo aplica el primer `.sql` y prueba el Preview.
+## Versionar el esquema de producción (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo` (`6f6d273`), PR contra `desarrollo`)
+
+- **[C] Objetivo.** Paso 1 de la auditoría del backend: que el esquema real (RLS, RPC, índices, buckets) se pueda revisar en el repo. Hasta hoy solo existía en producción (hallazgo C2).
+- **[C] Cambios.** `supabase/diagnostico/exportar-esquema.sql` (consulta de solo lectura sobre el catálogo que devuelve todo el esquema en un JSON y tapa los JWT y encabezados `*secret` de funciones y triggers), `supabase/esquema/esquema-produccion.json` (foto del 8/12/2026, 16:14 UTC, Postgres 17.11), `supabase/esquema/README.md` y OPERACIONES §6.
+- **[C] Cómo se exportó.** Claude por Remote Control en la PC de Ricardo, con su autorización, una sola vez con `supabase-omega` (solo lectura). 30 tablas (todas con RLS), 83 políticas, 13 funciones, 4 triggers, 43 índices, 2 buckets.
+- **[C] Hallazgo nuevo grave.** Tres triggers de `operations` (`Filtro_Omega_Reglas`, `Memoria_Omega`, `Omega_Coach_Evaluador`) llaman por HTTP a Edge Functions de la IA ya quitada y tienen escrita la llave `service_role` (y un `x-webhook-secret`). En el JSON del repo aparecen tapadas. Se corrigen en un PR aparte.
+- **[P] No ejecutado.** `permisos_tablas` salió vacío en esta foto (la versión anterior de la consulta leía `information_schema`); la consulta ya está corregida para leer `pg_class.relacl` y se completa en la próxima exportación. Solo SQL de lectura y documentación: no se corrió el build.
+- **Siguiente paso.** PR de seguridad: quitar los tres triggers, rotar la llave `service_role`, pasar `journal-screenshots` a privado y limitar `profiles`.
+
+## Aplicado: quitar `broker_connections` (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/broker-aplicado-1796745784` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] SQL aplicado.** Ricardo corrió en el SQL Editor el diagnóstico y después el borrado de `supabase/sql/2026-12-08-quitar-broker-connections.sql`: «Success». Antes del borrado, el diagnóstico mostró que la tabla existía y estaba **vacía** (0 filas: nunca se guardaron credenciales), que solo `has_broker_connection(text)` la mencionaba y que no había vistas, llaves foráneas ni políticas RLS que dependieran de ella. Como no tenía datos, no hizo falta la aprobación del dueño (CLAUDE.md §6.7).
+- **[C] Cambios.** CLAUDE.md §5, OPERACIONES §4 y el pendiente del bloque anterior, marcados como hechos.
+- **[P] No ejecutado.** `database.types.ts` sigue listando la tabla y la función (archivo ya marcado como desactualizado; se regenera aparte). Solo documentación: no se corrió el build.
+- **Siguiente paso.** Ninguno para brokers.
+
+## Quitar la conexión con brokers (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/quitar-brokers-1796744400` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Decisión de Ricardo.** No se usará conexión con brokers (Tradovate por API ni importación por CSV/tabla pegada): las operaciones se cargan a mano y Conexiones queda solo para crear a mano la réplica de cada cuenta de fondeo. Motivo técnico: Tradovate no da acceso por API a cuentas de prop firm ni de evaluación.
+- **[C] Estado previo.** La importación ya no tenía pantalla desde `5dbd3c4` (26/8/2026); el código seguía en el repo sin uso.
+- **[C] Cambios.** Borrados `src/lib/csvSync.ts`, `src/lib/tradovateApi.ts`, `src/components/TradovateConnectModal.tsx`, `insertSyncedOperations`, `SyncedTradeInput` y `ensureJournalEntryForDate` (solo los usaba la importación) de `api.ts`, las Edge Functions `tradovate-connect`, `tradovate-sync` y `_shared/tradovate.ts`, 18 reglas CSS sin uso y la dependencia `papaparse` (+ `@types/papaparse`). Se conservan la lectura de `broker_source` e `is_auto_synced` y la etiqueta «Sincronizado» del journal, para las operaciones viejas importadas. CLAUDE.md, OPERACIONES y PIRAMIDE_TESTING actualizados.
+- **[C] Pruebas (nube, Node 22.23.5).** `typecheck` y `build` correctos; `lint` 0 errores; `npm test` 23/23.
+- **[C] Hecho después (ver bloque de arriba).** Las Edge Functions desplegadas las borró Ricardo (8/12) y el SQL ya está aplicado. Texto original: faltaba aplicar `supabase/sql/2026-12-08-quitar-broker-connections.sql` (borra `broker_connections` y `has_broker_connection`), con aprobación escrita del dueño. No se pudo consultar producción desde el hilo de Proyectos (la conexión a Supabase está bloqueada ahí): las filas de la tabla **no se contaron**. La app no depende de ese SQL, así que el PR se puede mergear antes o después.
+- **Siguiente paso.** Ricardo prueba Conexiones y el journal en el Preview y mergea.
+
+## Plan de pirámide de testing, código limpio y auditoría de dependencias (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/piramide-clean-code-1796742844` desde la rama del PR #4, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Llevar a Omega el enfoque de robustez de Mi bella dama: pirámide de testing con plan por pasos, rendimiento medible y reglas de código limpio y patrones.
+- **[C] Cambios.** `docs/PIRAMIDE_TESTING.md` (estado por capa y plan de 9 pasos); CLAUDE.md sección 16 «Código limpio y patrones de diseño»; regla 9 en REVIEW.md; `npm audit --omit=dev --audit-level=high` en CI; cobertura medida una vez y auditoría de dependencias en TESTING.md; `react-router` 7.18.2 → 7.18.7 y `source-map-js` por `npm audit fix` (solo `package-lock.json`).
+- **[C] Pruebas (nube, Node 22.23.5).** `npm audit --omit=dev --audit-level=high` 0 avisos; `npm test` 23/23; `lint` 0 errores; `typecheck` y `build` correctos.
+- **[P] No ejecutado.** Lighthouse y medición de consultas (pasos del plan); el CI en GitHub se ve en el PR.
+- **[P] Riesgo.** Depende del PR #4 (usa su CI): mergear el #4 primero. Subida de parche de `react-router`: probar en el Preview la navegación entre pantallas.
+- **Siguiente paso.** Paso 3 del plan: tests y estrategia por broker del lector de CSV.
+
+## CI, lint, permisos compartidos, primeros tests y operaciones (7 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/ci-lint-tests-1796673490` desde `desarrollo` (`ce6a19b`), PR contra `desarrollo`)
+
+- **[C] Objetivo.** Traer de Mi bella dama los puntos 1 a 5 que Ricardo aprobó: CI, typecheck + ESLint + Prettier, permisos compartidos de Claude, primeros tests y documento de operaciones. La copia de seguridad de Supabase (punto 6) quedó descartada.
+- **[C] Cambios.** `.github/workflows/ci.yml` (Node 24: `npm ci`, typecheck, lint, test, build); `eslint.config.js`, `.prettierrc`, `.prettierignore` y scripts `typecheck`, `lint`, `test`, `format` en `package.json` (dependencias de desarrollo nuevas: eslint 10, @eslint/js, typescript-eslint, eslint-plugin-react-hooks, eslint-plugin-react-refresh, globals, prettier; `engines.node >= 22.18`); `.claude/settings.json` (permisos compartidos: bloquea force-push, reset --hard, leer `.env*`, CLI de Supabase y Vercel, SQL por MCP; pregunta antes de push, merge, `npm install` y `npm run dev`); `trading-mind-coach/.claude/settings.local.json` sale de Git y queda en `.gitignore`; 4 archivos de tests en `src/lib/`; `docs/TESTING.md`, `docs/OPERACIONES.md`; CLAUDE.md, REVIEW.md y la skill `verify` actualizados.
+- **[C] Pruebas (nube, Node 22.23.5 / npm 10.9.9).** `npm test` 23/23; `npm run lint` 0 errores, 11 avisos (código previo); `npm run typecheck` sin errores; `npm run build` correcto.
+- **[P] No ejecutado.** El CI en GitHub: se verá en el PR. Prettier no se aplicó al código existente (51 archivos con otro formato) para no generar conflictos.
+- **[P] Riesgo.** Al traer este cambio, Git borra la copia local de `trading-mind-coach/.claude/settings.local.json` del dueño: Claude volverá a pedirle permisos que ya había dado. Antes de hacer pull puede copiarlo a otro lado y devolverlo después (ya no se sube).
+- **Siguiente paso.** CI en verde, Ricardo revisa y mergea a `desarrollo`.
+
+## Separar Supabase y Vercel por proyecto en Claude Code (7 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-u61is6` desde `desarrollo` (`ce6a19b`), PR contra `desarrollo`)
+
+- **[C] Objetivo.** Que Claude Code local consulte el Supabase de Omega sin mezclarlo con el de otros proyectos de la misma computadora ni cambiar configuración al pasar de uno a otro.
+- **[C] Cambios.** `.mcp.json` nuevo con el servidor `supabase-omega` (`project_ref` de Omega, `read_only=true`, `features` limitadas, OAuth, sin secretos); `docs/CONEXIONES_MCP.md` con los pasos; `CLAUDE.md` sección 5 (subsección nueva), regla 1 de la sección 6 (permite consultas de solo lectura) y estructura. Pedido de Ricardo en el mismo hilo: `CLAUDE.md` sección 10, subsección «Merge hecho por Claude» (Claude puede mergear a `desarrollo` cuando se le pide, con comprobaciones previas).
+- **[C] Fuentes revisadas.** Documentación de Supabase MCP (parámetros `project_ref`, `read_only`, `features`), de Claude Code (OAuth guardado por URL del servidor, toggle por proyecto de los conectores de claude.ai) y de Vercel MCP (URL única, sin modo solo lectura: por eso Vercel queda por CLI con token propio).
+- **[P] No ejecutado.** `npm run build`: el cambio no toca la app. No se probó el inicio de sesión OAuth de `supabase-omega` (lo hace cada persona en su computadora).
+- **Riesgos.** Si alguien inicia sesión con una cuenta de Supabase distinta, el servidor no verá el proyecto: `claude mcp logout supabase-omega` y volver a entrar.
+- **[C] Verificado en la PC de Ricardo.** `supabase-omega` conectado y `list_tables` devolvió las 31 tablas de Omega, todas con RLS.
+- **Siguiente paso.** Ricardo clona el repo (su carpeta local era un ZIP), aprueba `supabase-omega`, inicia sesión con la cuenta de Omega y desactiva los conectores de claude.ai en esa carpeta.
 
 ## Adoptar el flujo de trabajo de equipo (7 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-yu18w9` desde `main` (`85b8a6a`), PR contra `main`)
 

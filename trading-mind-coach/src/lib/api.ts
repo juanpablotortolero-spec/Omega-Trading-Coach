@@ -932,102 +932,6 @@ export async function applyOperationsPnlToAccounts(
 }
 
 // ---------------------------------------------------------------------------
-// Trade Sync — importación de operaciones por CSV (Fase 2)
-// ---------------------------------------------------------------------------
-
-/**
- * Busca la entrada del journal de esa fecha; si no existe, crea una vacía con
- * un INSERT simple (nunca upsert) para no arriesgarse a pisar una entrada con
- * contenido real ya guardado.
- */
-export async function ensureJournalEntryForDate(userId: string, date: string): Promise<string> {
-  const existing = await getJournalEntryByDate(userId, date);
-  if (existing?.id) return existing.id;
-
-  const { data, error } = await supabase
-    .from('journal_entries')
-    .insert({ user_id: userId, entry_date: date })
-    .select('id')
-    .single();
-
-  if (error) throw error;
-  return data.id as string;
-}
-
-export type SyncedTradeInput = {
-  ticker: string;
-  direction: Direction | null;
-  lotSize: number | null;
-  entryTime: string | null;
-  exitTime: string | null;
-  netPnl: number | null;
-};
-
-/**
- * A diferencia de replaceOperations (que borra y reinserta TODO), esto solo
- * inserta — así una importación nunca toca operaciones ya existentes de ese
- * día (manuales o sincronizadas de una carga anterior). Evita duplicar si el
- * mismo CSV se sube dos veces comparando símbolo+hora de entrada+P&L contra
- * lo que ya está sincronizado en esa entrada.
- */
-export async function insertSyncedOperations(
-  userId: string,
-  journalEntryId: string,
-  entryDate: string,
-  trades: SyncedTradeInput[],
-  brokerSource: string,
-  accountLabel: string | null = null,
-): Promise<number> {
-  if (trades.length === 0) return 0;
-
-  const { data: existingRows, error: existingError } = await supabase
-    .from('operations')
-    .select('symbol, entry_time, pnl, account_label')
-    .eq('journal_entry_id', journalEntryId)
-    .eq('is_auto_synced', true);
-  if (existingError) throw existingError;
-
-  // Compara por epoch ms (no por string) porque Postgres devuelve los
-  // timestamps en un formato distinto ("+00:00", sin milisegundos) al que
-  // produce el parser (.toISOString(), sufijo "Z") — comparar los strings
-  // crudos nunca matchea aunque sean el mismo instante. La cuenta entra en la
-  // clave para no confundir dos cuentas distintas con un trade "igual" por
-  // coincidencia (mismo símbolo/hora/P&L).
-  const dedupeKey = (symbol: string, entryTime: string | null, pnl: number | null, account: string | null) => {
-    const timeKey = entryTime ? new Date(entryTime).getTime() : null;
-    const pnlKey = pnl === null ? null : Math.round(pnl * 100);
-    return `${symbol.trim().toUpperCase()}|${timeKey}|${pnlKey}|${account ?? ''}`;
-  };
-
-  const existingKeys = new Set(
-    (existingRows ?? []).map((row) => dedupeKey(row.symbol, row.entry_time, row.pnl, row.account_label)),
-  );
-
-  const rows = trades
-    .filter((trade) => !existingKeys.has(dedupeKey(trade.ticker, trade.entryTime, trade.netPnl, accountLabel)))
-    .map((trade) => ({
-      journal_entry_id: journalEntryId,
-      user_id: userId,
-      entry_date: entryDate,
-      symbol: trade.ticker.trim().toUpperCase(),
-      direction: trade.direction,
-      lot_size: trade.lotSize,
-      entry_time: trade.entryTime,
-      exit_time: trade.exitTime,
-      pnl: trade.netPnl,
-      broker_source: brokerSource,
-      is_auto_synced: true,
-      account_label: accountLabel,
-    }));
-
-  if (rows.length === 0) return 0;
-
-  const { error } = await supabase.from('operations').insert(rows);
-  if (error) throw error;
-  return rows.length;
-}
-
-// ---------------------------------------------------------------------------
 // Virtus engine v2 — derived from real journal/operations fields
 // Point values per .claude/CLAUDE_INSTRUCTIONS.md — Sistema de Gamificación,
 // plus two "misiones diarias" reinterpreted as Virtus points.
@@ -2742,16 +2646,20 @@ export async function getDisciplineInputsByDate(userId: string): Promise<Record<
 
 export type ProfileMatch = { id: string; email: string; label: string };
 
+/**
+ * Busca un perfil por correo EXACTO con la RPC `find_profile_by_email`
+ * (supabase/sql/2026-12-08-seguridad-esquema.sql). Antes se leía `profiles`
+ * con `ilike`, lo que obligaba a que cualquiera pudiera leer los correos de
+ * todos los usuarios y además aceptaba comodines como `%@gmail.com`.
+ */
 export async function searchProfileByEmail(email: string): Promise<ProfileMatch | null> {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, email, display_name')
-    .ilike('email', email.trim())
-    .maybeSingle();
+  const { data, error } = await supabase.rpc('find_profile_by_email', { p_email: email.trim() });
 
   if (error) throw error;
-  if (!data) return null;
-  return { id: data.id, email: data.email, label: data.display_name || data.email };
+  const rows = (data ?? []) as { id: string; email: string; display_name: string | null }[];
+  const match = rows[0];
+  if (!match) return null;
+  return { id: match.id, email: match.email, label: match.display_name || match.email };
 }
 
 export type FriendRequestStatus = 'pending' | 'accepted' | 'rejected';

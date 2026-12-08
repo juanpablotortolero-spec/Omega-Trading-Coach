@@ -18,7 +18,7 @@ Qué puede hacer hoy un usuario:
 - **Barra de Ataraxia**: índice de disciplina en vivo (Supabase Realtime) con intervención si el usuario entra en zona de Miedo/Indisciplina.
 - **Omega Coach**: dashboard de coaching con briefings, misiones y recaps semanal/mensual. **Ya no usa IA**: desde septiembre de 2026 todo se genera con reglas y plantillas fijas (`src/lib/omegaCoachTemplates.ts`, `src/lib/disciplineScore.ts`). No vuelvas a agregar llamadas a la API de Anthropic ni a otra IA sin que el dueño lo pida.
 - **Cuentas de fondeo**: cuentas de prop firm, saldo, eventos de balance y payouts.
-- **Conexiones**: importar trades por CSV (Tradovate, NinjaTrader, TradingView, Lucid) o sincronizar con la API de Tradovate.
+- **Conexiones**: crear y administrar a mano las cuentas de fondeo (una réplica de cada cuenta comprada en la prop firm: tipo EVAL/PA, saldo inicial, objetivo, drawdown EOD/trailing/diario). **No hay conexión con brokers**: las operaciones se cargan a mano en el journal (decisión de diciembre de 2026; ver `docs/ESTADO_ACTUAL.md`).
 - **Social**: amigos, compartir entradas del journal, feedback, y **Ágoras** (grupos con mensajes, miembros y archivos).
 - **Buzón**: notificaciones internas. **Perfil** y **Logros**.
 
@@ -29,10 +29,9 @@ Qué puede hacer hoy un usuario:
 | Frontend | React 18 + TypeScript 5 (modo `strict`) + Vite 5 |
 | Rutas | React Router 7 (`react-router-dom`), páginas cargadas con `lazy()` |
 | Datos y auth | Supabase (`@supabase/supabase-js` v2): Postgres, Auth, Storage, Realtime, Edge Functions |
-| Otras librerías | `papaparse` (lectura de CSV) |
 | Estilos | CSS plano en un solo archivo global: `src/styles.css` con variables CSS. **No hay Tailwind ni librería de componentes.** |
 | Hosting | Vercel (SPA con rewrite a `index.html` en `vercel.json`). `main` es Production; `desarrollo` y cada PR generan un Preview Deployment. |
-| Tests / lint | No hay tests ni ESLint configurados. La verificación mínima es `npm run build`. |
+| Tests / lint | `node --test` para la lógica de `src/lib/` (Node 22.18+), ESLint 10, Prettier y CI en GitHub Actions. Detalle en [`docs/TESTING.md`](docs/TESTING.md). |
 
 ## 3. Estructura del repositorio
 
@@ -42,8 +41,10 @@ La app **no** está en la raíz: está en `trading-mind-coach/`. Todos los coman
 /                               ← raíz del repo
 ├── CLAUDE.md                   ← este archivo
 ├── REVIEW.md                   ← reglas para revisar PRs (sección 13)
-├── .claude/                    ← subagentes y skill `verify` (sección 14)
-├── docs/                       ← ESTADO_ACTUAL.md y FLUJO_DE_RAMAS.md
+├── .claude/                    ← subagentes, skill `verify` y permisos compartidos (`settings.json`)
+├── .mcp.json                   ← servidor `supabase-omega` (solo lectura, sección 5)
+├── .github/workflows/ci.yml    ← CI: typecheck, lint, tests y build en cada PR
+├── docs/                       ← ESTADO_ACTUAL, FLUJO_DE_RAMAS, TESTING, OPERACIONES y CONEXIONES_MCP
 ├── *.jpg                       ← imágenes de referencia del diseño (no se usan en la app)
 └── trading-mind-coach/         ← la aplicación
     ├── package.json
@@ -65,15 +66,13 @@ La app **no** está en la raíz: está en `trading-mind-coach/`. Todos los coman
     │       ├── virtus.ts, medals.ts, missionCatalog.ts, disciplineScore.ts
     │       ├── omegaCoachTemplates.ts, omegaRecap.ts
     │       ├── tradeMetrics.ts, risk.ts, calendar.ts
-    │       ├── csvSync.ts, tradovateApi.ts, economicCalendar.ts
+    │       ├── economicCalendar.ts
     │       └── journalExport.ts, presence.ts, desktopNotifications.ts
     ├── supabase/
     │   ├── config.toml
     │   ├── functions/          ← Edge Functions (Deno)
     │   │   ├── economic-calendar/
-    │   │   ├── tradovate-connect/
-    │   │   ├── tradovate-sync/
-    │   │   └── _shared/        ← cors.ts, tradovate.ts
+    │   │   └── _shared/        ← cors.ts
     │   ├── sql/                ← scripts SQL con fecha (ver sección 6)
     │   └── *.sql               ← scripts SQL sueltos ya aplicados (históricos)
     └── .claude/
@@ -109,6 +108,10 @@ npm install        # instalar dependencias (la primera vez o si cambió package-
 npm run dev        # servidor local en http://localhost:5173
 npm run build      # revisa tipos (tsc -b) y genera la build. Debe pasar antes de abrir un PR.
 npm run preview    # sirve la build en http://localhost:4173
+npm run typecheck  # solo revisa tipos
+npm run lint       # ESLint (meta: 0 errores)
+npm test           # tests de src/lib/*.test.ts con node --test
+npm run format -- <archivo>   # Prettier, solo en archivos que tocaste
 ```
 
 ## 5. Supabase: cómo se conecta y modelo de datos
@@ -139,7 +142,7 @@ Cada colaborador necesita su propio `trading-mind-coach/.env.local` con las dos 
 - **Plan:** `trading_plan`, `weekday_playbook`, `user_rule_chunks`.
 - **Virtus y misiones:** `virtus_events` (ledger de puntos), `medal_unlocks`, `weekly_missions`, `ai_missions` (nombre heredado, hoy la usan las misiones por reglas), `core_mission_completions`, `goal_notes` (diario de metas, antes `goal_progress_events`).
 - **Fondeo:** `funding_accounts`, `funding_account_balance_events`, `funding_payouts`, `journal_funding_accounts`, `operation_funding_accounts`.
-- **Conexiones:** `broker_connections`.
+- **Conexiones con brokers:** ya no existen. La tabla `broker_connections` y la función `has_broker_connection` se borraron el 8/12/2026 (`supabase/sql/2026-12-08-quitar-broker-connections.sql`). Las columnas `broker_source` e `is_auto_synced` de `operations` se conservan para las operaciones viejas importadas.
 - **Social:** `profiles`, `friend_requests`, `journal_shares`, `entry_feedback`, `agoras`, `agora_members`, `agora_join_requests`, `agora_messages`, `agora_files`.
 - **Funciones RPC:** `apply_funding_account_pnl`, `apply_mission_progress`, `is_agora_member`, `is_agora_owner`, `search_agoras`, `get_friend_virtus_stage`, `get_agora_member_virtus_stage`, `match_trades`, entre otras.
 - **Storage (buckets):** `journal-screenshots` y `agora-files`.
@@ -149,14 +152,20 @@ Ojo: `src/lib/database.types.ts` está **desactualizado**. Todavía lista tablas
 ### Edge Functions (`trading-mind-coach/supabase/functions/`)
 
 - `economic-calendar`: trae el calendario económico desde el servidor (evita problemas de CORS).
-- `tradovate-connect`: conecta la cuenta de Tradovate del usuario.
-- `tradovate-sync`: trae las operaciones cerradas de hoy desde Tradovate. No escribe en la base; el navegador las guarda con la misma lógica que el CSV.
+- Las funciones `tradovate-connect` y `tradovate-sync` se quitaron del repo en diciembre de 2026 (no hay conexión con brokers). Si siguen desplegadas en Supabase, se borran desde el dashboard (ver `docs/OPERACIONES.md`).
+
+### Consultar Supabase y Vercel desde Claude Code
+
+- En Claude Code local, Supabase se consulta con el servidor `supabase-omega` de `.mcp.json` (raíz del repo): fijado al proyecto de Omega con `project_ref`, en **solo lectura** y con inicio de sesión OAuth, sin tokens en el repo. Así no se mezcla con los Supabase de otros proyectos de la misma computadora.
+- Vercel no usa MCP en Omega: el Preview y el estado del build están en el PR. Para logs, CLI con `--token "$OMEGA_VERCEL_TOKEN"` y `--scope personal-assistant-trader`, nunca `vercel login`.
+- Los conectores de claude.ai (Supabase, Vercel) pueden apuntar a otra cuenta: en la carpeta de Omega se desactivan desde `/mcp`.
+- Pasos, reglas y problemas comunes: [`docs/CONEXIONES_MCP.md`](docs/CONEXIONES_MCP.md).
 
 ## 6. Base de datos: reglas
 
 Hoy **no** hay carpeta `supabase/migrations/` ni entorno de desarrollo separado: existe un solo proyecto de Supabase, que es **producción**, y los cambios de esquema se aplican a mano en el SQL Editor de Supabase. Por eso:
 
-1. **Claude nunca ejecuta SQL, nunca usa el MCP de Supabase para escribir, nunca despliega Edge Functions y nunca cambia nada en el dashboard de Supabase.** Solo escribe archivos.
+1. **Claude nunca ejecuta SQL que escriba, nunca usa el MCP de Supabase para escribir, nunca despliega Edge Functions y nunca cambia nada en el dashboard de Supabase.** Para cambios, solo escribe archivos. Sí puede **consultar** producción en solo lectura con el servidor `supabase-omega` (ver «Consultar Supabase y Vercel desde Claude Code» en la sección 5).
 2. Todo cambio de esquema (tablas, columnas, políticas RLS, funciones, triggers, buckets) se escribe como un archivo nuevo en `trading-mind-coach/supabase/sql/` con el nombre `AAAA-MM-DD-descripcion.sql`, con un comentario al inicio que explique en español qué hace y por qué.
 3. El SQL debe poder correrse más de una vez sin romper nada cuando sea posible (`if not exists`, `if exists`).
 4. El PR que trae un `.sql` lo dice claramente en la descripción ("**Toca la base de datos: sí**") y explica en qué orden se aplica respecto del merge.
@@ -191,7 +200,9 @@ La guía completa está en `trading-mind-coach/.claude/CLAUDE_INSTRUCTIONS.md`. 
 - Estilos: agrega clases en `src/styles.css`. No agregues Tailwind, CSS-in-JS ni librerías de UI sin aprobación.
 - Textos de la interfaz: en **español**. Comentarios del código: en español, explicando el *porqué*.
 - Nuevas páginas: regístralas en `src/App.tsx` con `lazy()` y en el menú de `MainLayout` si corresponde.
-- Antes de abrir un PR, corre `npm run build` desde `trading-mind-coach/` y confirma que pasa sin errores.
+- Antes de abrir un PR, corre `npm run typecheck`, `npm run lint`, `npm test` y `npm run build` desde `trading-mind-coach/` y confirma que pasan sin errores.
+- Toda lógica nueva o corregida en `src/lib/` lleva su test (`docs/TESTING.md`).
+- Prettier se aplica solo a los archivos que tocas (`npm run format -- <archivo>`), nunca a todo el proyecto: generaría conflictos con el trabajo del otro.
 
 ---
 
@@ -258,7 +269,7 @@ Los dos están haciendo cambios **en paralelo**, así que `desarrollo` cambia se
    - `db/<descripcion>` si el cambio es solo SQL
    - En los hilos de Proyectos de Claude la rama la asigna el sistema (`claude/…`): úsala, pero créala igual desde `origin/desarrollo`.
 3. **Trabajar con commits pequeños** y mensajes claros en español, en infinitivo (ej. "Agregar filtro por símbolo en Historial").
-4. **Verificar** (sección 13): `npm run build` desde `trading-mind-coach/`.
+4. **Verificar** (sección 13): typecheck, lint, tests y build desde `trading-mind-coach/`.
 5. **Push y PR contra `desarrollo`**, abierto como **borrador** hasta que la verificación pase. Cuerpo del PR en español (simple si es el dueño):
    - **Qué cambió**, visto desde el usuario
    - **Cómo probarlo** en el Preview de Vercel, paso a paso
@@ -288,6 +299,17 @@ Los dos están haciendo cambios **en paralelo**, así que `desarrollo` cambia se
 | Publicar `desarrollo` → `main` | Quien abre ese PR | Claude revisa que no falte ningún SQL | Quien abrió el PR, después de avisar al otro |
 
 Cualquiera de los dos puede pedir la opinión del otro en un PR, pero no es obligatorio. No mergees PRs del otro salvo que él lo pida.
+
+### Merge hecho por Claude
+
+Claude **puede hacer el merge** de un PR a `desarrollo` (en sesión local o en un hilo de Proyectos) cuando quien le habla se lo pide en la conversación ("mergea", "fusiona", "haz el merge"). Esa petición es la autorización. Antes de mergear comprueba, y lo dice en su respuesta:
+
+1. Que el PR va contra `desarrollo`, lo abrió quien le habla (o su Claude) y no es un PR del otro (salvo que el otro lo pida).
+2. Que la rama está al día con `desarrollo` (`git fetch origin` y `git merge origin/desarrollo` si hace falta) y sin conflictos.
+3. Que `npm run build` pasó en el último commit (o que el PR es solo de documentación o configuración y no toca la app) y que el check de Vercel no está en rojo.
+4. Que la revisión de la sección 13 está hecha y, si el PR trae `.sql`, que quien le habla confirmó que ya está aplicado.
+
+Merge con squash y borrando la rama: `gh pr merge <número> --squash --delete-branch` (o la API de GitHub con `merge_method=squash`). Si algo de la lista falla, no mergea y explica qué falta. **Nunca** mergea a `main` sin que quien le habla lo pida explícitamente para ese PR y confirme que avisó al otro.
 
 ### Cómo no pisarse trabajando en paralelo
 
@@ -320,8 +342,8 @@ Detente y pide confirmación si la tarea:
 
 Mismo orden que la skill [`verify`](.claude/skills/verify/SKILL.md). Está escrito aquí porque los hilos de Proyectos de Claude **no cargan** `.claude/agents/` ni `.claude/skills/`.
 
-1. **Preparar**: desde `trading-mind-coach/`, si falta `node_modules`, `npm ci`.
-2. **Build**: `npm run build` (revisa tipos con `tsc -b` y compila). Tiene que terminar sin errores. Hoy es la única comprobación automática que existe.
+1. **Preparar**: desde `trading-mind-coach/`, comprobar `node -v` (22.18 o más nuevo) y, si falta `node_modules`, `npm ci`.
+2. **Comprobaciones**: `npm run typecheck`, `npm run lint` (0 errores), `npm test` y `npm run build`. Las mismas corre el CI en cada PR; un PR con el CI en rojo no se mergea.
 3. **Revisión de código** del diff del PR con las reglas de [`REVIEW.md`](REVIEW.md) (en Claude Code, `/code-review`). Los hallazgos se corrigen o se anotan en la sección "Revisión" del cuerpo del PR.
 4. **Revisor obligatorio** (subagente `revisor`, Opus) si el cambio toca SQL, políticas RLS, Storage, Edge Functions, autenticación, puntos Virtus/medallas o el cálculo de P&L.
 5. **Ver la app** si el cambio es visual: `npm run dev` usa la base de **producción**; hazlo solo con una cuenta de prueba y sin crear datos reales, o deja la prueba para el Preview.
@@ -360,3 +382,29 @@ No delegar lo que cabe en dos o tres lecturas directas. El juicio y las edicione
 - Cuando haya más de unos ocho bloques, mover los más viejos, sin cambiarlos, a `docs/historial/ESTADO_ACTUAL_HISTORIAL.md`.
 - `REVIEW.md` crece solo con reglas que salieron de errores reales repetidos en dos o más PRs.
 - La memoria de Claude guarda preferencias de trabajo, nunca estado técnico del proyecto: eso va en `docs/ESTADO_ACTUAL.md`.
+
+## 16. Código limpio y patrones de diseño
+
+Rige para código **nuevo o tocado**. Modelos a imitar: `src/lib/tradeMetrics.ts`, `src/lib/risk.ts`, `src/lib/disciplineScore.ts` (funciones puras, nombres claros, comentario del porqué, con tests).
+
+- **Una responsabilidad por módulo y por función; nombres que explican la intención.** Si una función necesita un comentario para explicar *qué* hace, extraerla y nombrarla. El comentario queda para el *porqué*.
+- **Separar lógica de datos y de pantalla.** Reglas puras (cálculos, validaciones, transformaciones) en `src/lib/<tema>-rules.ts` o en el módulo de su tema, sin importar `supabaseClient`; acceso a Supabase en `api.ts` (o en un archivo `src/lib/<tema>Api.ts` cuando se separe una parte); los componentes solo muestran y llaman. Así la lógica se prueba con `node --test` sin red.
+- **Sin números ni textos mágicos:** constantes con nombre (como `RISK_LOCK_DANGER_PCT`). Si un valor está duplicado entre el navegador y una Edge Function, comentarlo en los dos lados.
+- **Errores explícitos:** validar los datos al entrar (formularios, respuestas de servicios externos); mensajes al usuario en español y sin detalles internos; no tragar errores de Supabase con un `catch` vacío sin un comentario que diga por qué es seguro.
+- **Toda lógica nueva o corregida lleva su test** (`docs/TESTING.md`). Un arreglo de bug empieza por un test que falla.
+- **Sin duplicación ni abstracción prematura:** reutilizar lo que existe; un patrón se usa por un problema concreto, no por su nombre.
+
+### Patrones que sí usamos (y dónde)
+
+| Patrón | Problema que resuelve | Dónde en Omega |
+|---|---|---|
+| **Strategy** (estrategia) | Varias formas de hacer lo mismo que hoy se eligen con cadenas de `if`. | Reglas que cambian por tipo: por ejemplo, el drawdown de una cuenta de fondeo (EOD, trailing, diario) como una función por tipo con la misma firma. A veces basta una tabla de datos en vez de clases. |
+| **Adapter** (adaptador) | Que el resto del código dependa de una interfaz propia y no del servicio externo. | Calendario económico (`economicCalendar.ts` y su Edge Function); en tests se cambia por uno falso. |
+| **Inyección de dependencias** | Probar sin servicios reales. | Pasar el reloj (`now`), el cliente o el adaptador como parámetro a la lógica que los necesita, en vez de importarlos adentro. |
+| **Funciones puras + datos de entrada** | Cálculos repetidos en varias pantallas que se desincronizan. | Métricas, puntaje de disciplina, Virtus: una sola función en `src/lib/` usada por todas las pantallas. |
+
+### Código heredado
+
+- No reordenarlo ni reformatearlo por estética ni como parte de otra tarea: mejorarlo solo cuando una tarea lo toca, con cambios pequeños y su test.
+- `api.ts`, `JournalEntry.tsx` y `Estadisticas.tsx` son grandes y "calientes" (sección 10): separarlos por partes, una parte por PR y avisando al otro, nunca de una vez.
+- El plan de pruebas y rendimiento está en [`docs/PIRAMIDE_TESTING.md`](docs/PIRAMIDE_TESTING.md).

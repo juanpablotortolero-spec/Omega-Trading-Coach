@@ -13,13 +13,17 @@ Las leen la revisión de código (`/code-review`) y el subagente `revisor` antes
 5. **Esquema real, no el tipo viejo.** No usar tablas que `database.types.ts` lista pero ya no existen (`omega_audits`, `virtus_ai_events`, `psychological_growth_events`, `ai_session_verdicts`, `goal_progress_events`).
 6. **Sin IA de vuelta.** Nada de llamadas a la API de Anthropic ni a otra IA sin pedido expreso del dueño.
 7. **Errores visibles.** Los errores de Supabase y de Edge Functions se muestran al usuario en español (`readFunctionErrorMessage`) y no se tragan en silencio.
-8. **Interfaz.** Textos en español; colores con las variables de `:root`; sin `<select>` genérico; estados de carga y vacíos.
+8. **Lógica sin test.** Lógica nueva o corregida en `src/lib/` sin su `*.test.ts`, o un test que no ejecuta el código real.
+9. **Código limpio** (CLAUDE.md sección 16): lógica de cálculo dentro de un componente o de `api.ts` que debería estar en `src/lib/`, números mágicos, `catch` vacío sin explicación.
+10. **Interfaz.** Textos en español; colores con las variables de `:root`; sin `<select>` genérico; estados de carga y vacíos.
 
 ## Qué no marcar
 
 - Código heredado que el cambio no toca: anotarlo como pendiente, no como hallazgo del PR.
 - `database.types.ts` desactualizado en sí mismo (ya conocido): solo marcar si el cambio usa una tabla borrada.
 - Scripts `.sql` sueltos de `supabase/` ya aplicados (históricos): no se editan.
+- Los 11 avisos previos de `npm run lint` (7/12/2026); el criterio es 0 errores. Se corrigen solo en archivos que el PR toca.
+- Archivos viejos sin formato de Prettier: no se reformatean en un PR de otra cosa.
 
 ## Cómo informar
 
