@@ -54,6 +54,7 @@ Sirve para que el esquema real (RLS, funciones, índices, buckets) se pueda revi
 Alternativa: en Claude Code local con el servidor `supabase-omega` (solo lectura), pedirle a Claude que corra ese archivo y guarde el resultado en esa ruta.
 
 Repetirlo cada vez que se aplica un `.sql` nuevo, para que la foto no quede vieja.
+
 ## 7. Rotar la llave `service_role` filtrada (diciembre de 2026)
 
 Por qué: hasta el 8/12/2026 la llave `service_role` heredada (un JWT) estaba escrita dentro de tres triggers de `operations`. Quien viera el esquema podía usarla para saltarse RLS y leer o borrar todo. El `.sql` `2026-12-08-seguridad-esquema.sql` quita los triggers; esta sección retira la llave. Guía oficial: [Rotate a leaked API key](https://supabase.com/docs/guides/security/rotate-leaked-api-keys).
