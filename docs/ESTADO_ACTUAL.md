@@ -13,6 +13,13 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Rotación de la llave filtrada (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/verify-jwt-calendario-1796755471` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Hecho por Ricardo en producción (contado por él).** `economic-calendar` desplegada con la clave publishable (PR #12) y el calendario carga al abrir sesión; `VITE_SUPABASE_ANON_KEY` en Vercel es `sb_publishable_`; Edge Functions `evaluador-reglas`, `generar-embeddings` y `omega-coach` borradas; llaves heredadas (`anon` y `service_role`) desactivadas; login, operaciones y calendario probados después.
+- **[C] Cambio.** `supabase/config.toml`: `verify_jwt = false` para `economic-calendar` (valida al usuario en su código; el chequeo de la plataforma no entiende las JWT signing keys). OPERACIONES §7 paso 5 con los pasos de la rotación del JWT secret.
+- **[P] Pendiente.** Migrar a JWT signing keys, desactivar Verify JWT en la función desde el dashboard, rotar, esperar 1 h 15 min y revocar el JWT secret heredado. Hasta entonces la llave filtrada todavía vale en el encabezado `Authorization`. Revisar el `.env.local` de cada uno (`sb_publishable_`).
+- **Siguiente paso.** Terminar OPERACIONES §7 paso 5; después, arreglos A1/A2/A5 de la auditoría (puntos Virtus desde el servidor).
+
 ## Clave publishable en `economic-calendar` (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/calendario-llave-publishable-1796748639` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Contexto.** PRs #10 y #11 publicados en `main`. Ricardo aplicó en producción `2026-12-08-seguridad-esquema.sql` y, después de publicar, `2026-12-08-limitar-lectura-profiles.sql` (ambos «Success»). Falta rotar la llave filtrada (OPERACIONES §7).
