@@ -932,29 +932,6 @@ export async function applyOperationsPnlToAccounts(
 }
 
 // ---------------------------------------------------------------------------
-// Trade Sync — importación de operaciones por CSV (Fase 2)
-// ---------------------------------------------------------------------------
-
-/**
- * Busca la entrada del journal de esa fecha; si no existe, crea una vacía con
- * un INSERT simple (nunca upsert) para no arriesgarse a pisar una entrada con
- * contenido real ya guardado.
- */
-export async function ensureJournalEntryForDate(userId: string, date: string): Promise<string> {
-  const existing = await getJournalEntryByDate(userId, date);
-  if (existing?.id) return existing.id;
-
-  const { data, error } = await supabase
-    .from('journal_entries')
-    .insert({ user_id: userId, entry_date: date })
-    .select('id')
-    .single();
-
-  if (error) throw error;
-  return data.id as string;
-}
-
-// ---------------------------------------------------------------------------
 // Virtus engine v2 — derived from real journal/operations fields
 // Point values per .claude/CLAUDE_INSTRUCTIONS.md — Sistema de Gamificación,
 // plus two "misiones diarias" reinterpreted as Virtus points.
