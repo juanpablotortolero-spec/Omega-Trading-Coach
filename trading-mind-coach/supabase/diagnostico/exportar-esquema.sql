@@ -14,6 +14,8 @@
 --
 -- Es seguro: solo hace SELECT sobre el catálogo. No lee filas de
 -- usuarios ni cambia nada. Se puede correr las veces que haga falta.
+-- Tapa los JWT (eyJ...) y los encabezados *secret que aparezcan dentro
+-- de funciones y triggers, para que el JSON se pueda subir a Git.
 --
 -- Cómo usarlo (ver docs/OPERACIONES.md, «Exportar el esquema»):
 --   1. Pegar este archivo completo en el SQL Editor de Supabase y Run.
@@ -95,7 +97,7 @@ select jsonb_pretty(jsonb_build_object(
       'security_definer', p.prosecdef,
       'config', p.proconfig,
       'permisos', p.proacl::text,
-      'definicion', pg_get_functiondef(f.oid)
+      'definicion', regexp_replace(regexp_replace(pg_get_functiondef(f.oid), 'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+', '<JWT-REDACTADO>', 'g'), '(secret"\s*:\s*")[^"]+', '\1<REDACTADO>', 'gi')
     ) order by f.proname)
     from funciones f
     join pg_proc p on p.oid = f.oid
@@ -105,7 +107,7 @@ select jsonb_pretty(jsonb_build_object(
     select jsonb_agg(jsonb_build_object(
       'tabla', n.nspname || '.' || c.relname,
       'trigger', tg.tgname,
-      'definicion', pg_get_triggerdef(tg.oid)
+      'definicion', regexp_replace(regexp_replace(pg_get_triggerdef(tg.oid), 'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+', '<JWT-REDACTADO>', 'g'), '(secret"\s*:\s*")[^"]+', '\1<REDACTADO>', 'gi')
     ) order by n.nspname, c.relname, tg.tgname)
     from pg_trigger tg
     join pg_class c on c.oid = tg.tgrelid
@@ -147,17 +149,22 @@ select jsonb_pretty(jsonb_build_object(
   ),
 
   'permisos_tablas', (
+    -- Se lee de pg_class.relacl y no de information_schema, porque esa vista
+    -- solo muestra los permisos de los roles a los que pertenece quien consulta.
     select jsonb_agg(jsonb_build_object(
-      'tabla', g.table_name,
-      'rol', g.grantee,
-      'privilegios', g.privilegios
-    ) order by g.table_name, g.grantee)
-    from (
-      select table_name, grantee, string_agg(privilege_type, ', ' order by privilege_type) as privilegios
-      from information_schema.role_table_grants
-      where table_schema = 'public' and grantee in ('anon', 'authenticated')
-      group by table_name, grantee
-    ) g
+      'tabla', c.relname,
+      'rol', acl.grantee::regrole::text,
+      'privilegios', acl.privilegios
+    ) order by c.relname, acl.grantee::regrole::text)
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    cross join lateral (
+      select a.grantee, string_agg(a.privilege_type, ', ' order by a.privilege_type) as privilegios
+      from aclexplode(c.relacl) a
+      where a.grantee in ('anon'::regrole, 'authenticated'::regrole)
+      group by a.grantee
+    ) acl
+    where n.nspname = 'public' and c.relkind in ('r', 'p', 'v')
   ),
 
   'buckets', (

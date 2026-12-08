@@ -16,10 +16,11 @@
 ## Versionar el esquema de producción (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo` (`6f6d273`), PR contra `desarrollo`)
 
 - **[C] Objetivo.** Paso 1 de la auditoría del backend: que el esquema real (RLS, RPC, índices, buckets) se pueda revisar en el repo. Hasta hoy solo existía en producción (hallazgo C2).
-- **[C] Cambios.** `supabase/diagnostico/exportar-esquema.sql` (consulta de solo lectura sobre el catálogo que devuelve todo el esquema en un JSON), `supabase/esquema/README.md` y OPERACIONES §6 con los pasos.
-- **[C] Pruebas (nube).** La consulta se probó contra un Postgres 16 local con objetos de ejemplo (tablas, RLS, política, función `security definer`, trigger en `auth.users`, vista, enum, publicación): devuelve todas las secciones sin error.
-- **[P] No ejecutado.** La consulta no se corrió en producción: la corre Ricardo en el SQL Editor y el resultado (`esquema-produccion.json`) se agrega a este PR. Solo SQL de lectura y documentación: no se corrió el build.
-- **Siguiente paso.** Con el JSON, confirmar o descartar los hallazgos «verificar» de la auditoría (C2, A3, A4, M4, R5).
+- **[C] Cambios.** `supabase/diagnostico/exportar-esquema.sql` (consulta de solo lectura sobre el catálogo que devuelve todo el esquema en un JSON y tapa los JWT y encabezados `*secret` de funciones y triggers), `supabase/esquema/esquema-produccion.json` (foto del 8/12/2026, 16:14 UTC, Postgres 17.11), `supabase/esquema/README.md` y OPERACIONES §6.
+- **[C] Cómo se exportó.** Claude por Remote Control en la PC de Ricardo, con su autorización, una sola vez con `supabase-omega` (solo lectura). 30 tablas (todas con RLS), 83 políticas, 13 funciones, 4 triggers, 43 índices, 2 buckets.
+- **[C] Hallazgo nuevo grave.** Tres triggers de `operations` (`Filtro_Omega_Reglas`, `Memoria_Omega`, `Omega_Coach_Evaluador`) llaman por HTTP a Edge Functions de la IA ya quitada y tienen escrita la llave `service_role` (y un `x-webhook-secret`). En el JSON del repo aparecen tapadas. Se corrigen en un PR aparte.
+- **[P] No ejecutado.** `permisos_tablas` salió vacío en esta foto (la versión anterior de la consulta leía `information_schema`); la consulta ya está corregida para leer `pg_class.relacl` y se completa en la próxima exportación. Solo SQL de lectura y documentación: no se corrió el build.
+- **Siguiente paso.** PR de seguridad: quitar los tres triggers, rotar la llave `service_role`, pasar `journal-screenshots` a privado y limitar `profiles`.
 
 ## Aplicado: quitar `broker_connections` (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/broker-aplicado-1796745784` desde `desarrollo`, PR contra `desarrollo`)
 
