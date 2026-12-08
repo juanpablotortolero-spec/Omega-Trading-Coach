@@ -54,3 +54,16 @@ Sirve para que el esquema real (RLS, funciones, índices, buckets) se pueda revi
 Alternativa: en Claude Code local con el servidor `supabase-omega` (solo lectura), pedirle a Claude que corra ese archivo y guarde el resultado en esa ruta.
 
 Repetirlo cada vez que se aplica un `.sql` nuevo, para que la foto no quede vieja.
+
+## 7. Rotar la llave `service_role` filtrada (diciembre de 2026)
+
+Por qué: hasta el 8/12/2026 la llave `service_role` heredada (un JWT) estaba escrita dentro de tres triggers de `operations`. Quien viera el esquema podía usarla para saltarse RLS y leer o borrar todo. El `.sql` `2026-12-08-seguridad-esquema.sql` quita los triggers; esta sección retira la llave. Guía oficial: [Rotate a leaked API key](https://supabase.com/docs/guides/security/rotate-leaked-api-keys).
+
+Lo hace una persona (el dueño o Ricardo), **después** de aplicar ese `.sql`:
+
+1. **Revisar qué clave usa el navegador.** En Vercel → Settings → Environment Variables, mirar `VITE_SUPABASE_ANON_KEY`. Si empieza con `sb_publishable_` ya es la clave nueva. Si empieza con `eyJ`, es la `anon` heredada: crear una publishable en Supabase → Settings → API Keys, ponerla en Vercel (Production y Preview) y en el `.env.local` de cada uno, y volver a desplegar. Si no, el paso 4 deja la app sin conexión.
+2. **Revisar las Edge Functions.** En Supabase → Edge Functions, borrar `evaluador-reglas`, `generar-embeddings` y `omega-coach` si siguen ahí (eran de la IA). `economic-calendar` crea su cliente con `SUPABASE_ANON_KEY`; si esa variable es la `anon` heredada, el paso 4 la apaga y el calendario responde 401. **Antes del paso 4**, cambiar la función para que use la clave publishable (por ejemplo, la que manda el navegador en el encabezado `apikey`) y desplegarla; pedírselo a Claude en un PR aparte.
+3. **Si hace falta una llave de servidor**, crear una **secret** nueva en Settings → API Keys (hoy ningún código del repo la usa).
+4. **Desactivar las llaves heredadas** en Settings → API Keys (legacy keys → disable). Eso apaga la `service_role` filtrada y también la `anon` heredada. **No volver a activarlas**: reactivarlas revive la llave filtrada.
+5. **Revocar el JWT secret heredado** siguiendo la guía de [JWT Signing Keys](https://supabase.com/docs/guides/auth/signing-keys). Cuidado: si el proyecto todavía firma las sesiones con ese secreto, primero hay que pasar a signing keys o se cierran todas las sesiones. Hacerlo en un horario sin usuarios.
+6. Probar en producción: iniciar sesión, guardar una operación, abrir Social y el calendario económico. Anotar en `docs/ESTADO_ACTUAL.md` qué se hizo y cuándo.
