@@ -21,6 +21,14 @@
 - **[P] No ejecutado.** Nada contra producción. Falta: aplicar el primer `.sql`, mergear, publicar en `main`, aplicar el segundo `.sql` y rotar la llave (OPERACIONES §7).
 - **[P] Riesgo.** El segundo `.sql` antes de publicar el código en `main` rompe la búsqueda de amigos por correo. Rotar la llave con el navegador todavía en la `anon` heredada deja la app sin conexión.
 - **Siguiente paso.** Ricardo aplica el primer `.sql` y prueba el Preview.
+## Versionar el esquema de producción (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo` (`6f6d273`), PR contra `desarrollo`)
+
+- **[C] Objetivo.** Paso 1 de la auditoría del backend: que el esquema real (RLS, RPC, índices, buckets) se pueda revisar en el repo. Hasta hoy solo existía en producción (hallazgo C2).
+- **[C] Cambios.** `supabase/diagnostico/exportar-esquema.sql` (consulta de solo lectura sobre el catálogo que devuelve todo el esquema en un JSON y tapa los JWT y encabezados `*secret` de funciones y triggers), `supabase/esquema/esquema-produccion.json` (foto del 8/12/2026, 16:14 UTC, Postgres 17.11), `supabase/esquema/README.md` y OPERACIONES §6.
+- **[C] Cómo se exportó.** Claude por Remote Control en la PC de Ricardo, con su autorización, una sola vez con `supabase-omega` (solo lectura). 30 tablas (todas con RLS), 83 políticas, 13 funciones, 4 triggers, 43 índices, 2 buckets.
+- **[C] Hallazgo nuevo grave.** Tres triggers de `operations` (`Filtro_Omega_Reglas`, `Memoria_Omega`, `Omega_Coach_Evaluador`) llaman por HTTP a Edge Functions de la IA ya quitada y tienen escrita la llave `service_role` (y un `x-webhook-secret`). En el JSON del repo aparecen tapadas. Se corrigen en un PR aparte.
+- **[P] No ejecutado.** `permisos_tablas` salió vacío en esta foto (la versión anterior de la consulta leía `information_schema`); la consulta ya está corregida para leer `pg_class.relacl` y se completa en la próxima exportación. Solo SQL de lectura y documentación: no se corrió el build.
+- **Siguiente paso.** PR de seguridad: quitar los tres triggers, rotar la llave `service_role`, pasar `journal-screenshots` a privado y limitar `profiles`.
 
 ## Aplicado: quitar `broker_connections` (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/broker-aplicado-1796745784` desde `desarrollo`, PR contra `desarrollo`)
 

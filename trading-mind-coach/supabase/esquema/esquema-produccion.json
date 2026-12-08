@@ -1,0 +1,3731 @@
+{
+    "enums": null,
+    "tablas": [
+        {
+            "rls": true,
+            "tabla": "agora_files",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "agora_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "uploader_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "file_name",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "storage_path",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "bigint",
+                    "columna": "size_bytes",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "title",
+                    "default": null,
+                    "not_null": false
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "agora_files_agora_id_fkey",
+                    "definicion": "FOREIGN KEY (agora_id) REFERENCES agoras(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "agora_files_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "agora_files_uploader_id_fkey",
+                    "definicion": "FOREIGN KEY (uploader_id) REFERENCES profiles(id) ON DELETE CASCADE"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "agora_join_requests",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "agora_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "status",
+                    "default": "'pending'::text",
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "responded_at",
+                    "default": null,
+                    "not_null": false
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "agora_join_requests_agora_id_fkey",
+                    "definicion": "FOREIGN KEY (agora_id) REFERENCES agoras(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "agora_join_requests_agora_id_user_id_key",
+                    "definicion": "UNIQUE (agora_id, user_id)"
+                },
+                {
+                    "nombre": "agora_join_requests_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "agora_join_requests_status_check",
+                    "definicion": "CHECK ((status = ANY (ARRAY['pending'::text, 'accepted'::text, 'rejected'::text])))"
+                },
+                {
+                    "nombre": "agora_join_requests_user_id_fkey",
+                    "definicion": "FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "agora_members",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "agora_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "joined_at",
+                    "default": "now()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "role",
+                    "default": "'member'::text",
+                    "not_null": true
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "agora_members_agora_id_fkey",
+                    "definicion": "FOREIGN KEY (agora_id) REFERENCES agoras(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "agora_members_pkey",
+                    "definicion": "PRIMARY KEY (agora_id, user_id)"
+                },
+                {
+                    "nombre": "agora_members_role_check",
+                    "definicion": "CHECK ((role = ANY (ARRAY['member'::text, 'admin'::text])))"
+                },
+                {
+                    "nombre": "agora_members_user_id_fkey",
+                    "definicion": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "agora_messages",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "agora_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "author_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "message",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "agora_messages_agora_id_fkey",
+                    "definicion": "FOREIGN KEY (agora_id) REFERENCES agoras(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "agora_messages_author_id_fkey",
+                    "definicion": "FOREIGN KEY (author_id) REFERENCES profiles(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "agora_messages_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "agoras",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "name",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "owner_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "agoras_owner_id_fkey",
+                    "definicion": "FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "agoras_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "ai_missions",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "title",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "description",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "integer",
+                    "columna": "reward_xp",
+                    "default": "0",
+                    "not_null": true
+                },
+                {
+                    "tipo": "boolean",
+                    "columna": "completed",
+                    "default": "false",
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "frequency",
+                    "default": "'unica'::text",
+                    "not_null": true
+                },
+                {
+                    "tipo": "boolean",
+                    "columna": "xp_awarded",
+                    "default": "false",
+                    "not_null": true
+                },
+                {
+                    "tipo": "date",
+                    "columna": "audit_date",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "integer",
+                    "columna": "progress_pct",
+                    "default": "0",
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "expires_at",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "boolean",
+                    "columna": "requires_reflection",
+                    "default": "false",
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "reflection_answer",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "reflection_answered_at",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "expired_at",
+                    "default": null,
+                    "not_null": false
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "ai_missions_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "ai_missions_progress_pct_check",
+                    "definicion": "CHECK (((progress_pct >= 0) AND (progress_pct <= 100)))"
+                },
+                {
+                    "nombre": "ai_missions_user_id_fkey",
+                    "definicion": "FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "core_mission_completions",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "mission_key",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "date",
+                    "columna": "entry_date",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "core_mission_completions_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "core_mission_completions_user_id_fkey",
+                    "definicion": "FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "core_mission_completions_user_id_mission_key_entry_date_key",
+                    "definicion": "UNIQUE (user_id, mission_key, entry_date)"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "entry_feedback",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "journal_entry_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "author_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "message",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "now()",
+                    "not_null": false
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "entry_feedback_author_id_fkey",
+                    "definicion": "FOREIGN KEY (author_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "entry_feedback_journal_entry_id_fkey",
+                    "definicion": "FOREIGN KEY (journal_entry_id) REFERENCES journal_entries(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "entry_feedback_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "friend_requests",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "from_user",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "to_user",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "status",
+                    "default": "'pending'::text",
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "now()",
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "responded_at",
+                    "default": null,
+                    "not_null": false
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "friend_requests_from_user_fkey",
+                    "definicion": "FOREIGN KEY (from_user) REFERENCES auth.users(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "friend_requests_from_user_to_user_key",
+                    "definicion": "UNIQUE (from_user, to_user)"
+                },
+                {
+                    "nombre": "friend_requests_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "friend_requests_status_check",
+                    "definicion": "CHECK ((status = ANY (ARRAY['pending'::text, 'accepted'::text, 'declined'::text])))"
+                },
+                {
+                    "nombre": "friend_requests_to_user_fkey",
+                    "definicion": "FOREIGN KEY (to_user) REFERENCES auth.users(id) ON DELETE CASCADE"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "funding_account_balance_events",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "funding_account_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "numeric",
+                    "columna": "delta",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "numeric",
+                    "columna": "balance_after",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "reason",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "journal_entry_id",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "funding_account_balance_events_funding_account_id_fkey",
+                    "definicion": "FOREIGN KEY (funding_account_id) REFERENCES funding_accounts(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "funding_account_balance_events_journal_entry_id_fkey",
+                    "definicion": "FOREIGN KEY (journal_entry_id) REFERENCES journal_entries(id) ON DELETE SET NULL"
+                },
+                {
+                    "nombre": "funding_account_balance_events_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "funding_account_balance_events_user_id_fkey",
+                    "definicion": "FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "funding_accounts",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "account_name",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "numeric",
+                    "columna": "starting_balance",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "numeric",
+                    "columna": "current_balance",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "numeric",
+                    "columna": "profit_target",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "numeric",
+                    "columna": "drawdown_limit",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "updated_at",
+                    "default": "now()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "account_type",
+                    "default": "'PA'::text",
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "account_number",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "status",
+                    "default": "'active'::text",
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "drawdown_type",
+                    "default": "'EOD'::text",
+                    "not_null": true
+                },
+                {
+                    "tipo": "numeric",
+                    "columna": "daily_loss_limit",
+                    "default": null,
+                    "not_null": false
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "funding_accounts_account_type_check",
+                    "definicion": "CHECK ((account_type = ANY (ARRAY['EVAL'::text, 'PA'::text])))"
+                },
+                {
+                    "nombre": "funding_accounts_drawdown_type_check",
+                    "definicion": "CHECK ((drawdown_type = ANY (ARRAY['EOD'::text, 'TRAILING'::text, 'DAILY'::text])))"
+                },
+                {
+                    "nombre": "funding_accounts_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "funding_accounts_status_check",
+                    "definicion": "CHECK ((status = ANY (ARRAY['active'::text, 'breached'::text, 'passed'::text, 'inactive'::text])))"
+                },
+                {
+                    "nombre": "funding_accounts_user_id_fkey",
+                    "definicion": "FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "funding_payouts",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "funding_account_id",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "numeric",
+                    "columna": "amount",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "date",
+                    "columna": "payout_date",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "funding_payouts_funding_account_id_fkey",
+                    "definicion": "FOREIGN KEY (funding_account_id) REFERENCES funding_accounts(id) ON DELETE SET NULL"
+                },
+                {
+                    "nombre": "funding_payouts_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "funding_payouts_user_id_fkey",
+                    "definicion": "FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "goal_notes",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "goal_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "goal_text",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "note",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "goal_progress_events_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "goal_progress_events_user_id_fkey",
+                    "definicion": "FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "journal_entries",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "date",
+                    "columna": "entry_date",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "numeric",
+                    "columna": "ami_winrate",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "numeric",
+                    "columna": "x2c_winrate",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "directriz",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "now()",
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "emotional_state",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "market_context",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "jsonb",
+                    "columna": "top_down",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "jsonb",
+                    "columna": "custom_fields",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "jsonb",
+                    "columna": "screenshots",
+                    "default": "'[]'::jsonb",
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "post_market_analysis",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "scenario_id",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "boolean",
+                    "columna": "followed_scenario",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "discipline_break_reason",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "discipline_break_note",
+                    "default": null,
+                    "not_null": false
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "journal_entries_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "journal_entries_user_id_entry_date_key",
+                    "definicion": "UNIQUE (user_id, entry_date)"
+                },
+                {
+                    "nombre": "journal_entries_user_id_fkey",
+                    "definicion": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "journal_funding_accounts",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "journal_entry_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "funding_account_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "journal_funding_accounts_funding_account_id_fkey",
+                    "definicion": "FOREIGN KEY (funding_account_id) REFERENCES funding_accounts(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "journal_funding_accounts_journal_entry_id_fkey",
+                    "definicion": "FOREIGN KEY (journal_entry_id) REFERENCES journal_entries(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "journal_funding_accounts_journal_entry_id_funding_account_i_key",
+                    "definicion": "UNIQUE (journal_entry_id, funding_account_id)"
+                },
+                {
+                    "nombre": "journal_funding_accounts_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "journal_funding_accounts_user_id_fkey",
+                    "definicion": "FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "journal_shares",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "journal_entry_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "from_user",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "to_user",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "now()",
+                    "not_null": false
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "agora_id",
+                    "default": null,
+                    "not_null": false
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "journal_shares_agora_id_fkey",
+                    "definicion": "FOREIGN KEY (agora_id) REFERENCES agoras(id) ON DELETE SET NULL"
+                },
+                {
+                    "nombre": "journal_shares_from_user_fkey",
+                    "definicion": "FOREIGN KEY (from_user) REFERENCES auth.users(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "journal_shares_journal_entry_id_fkey",
+                    "definicion": "FOREIGN KEY (journal_entry_id) REFERENCES journal_entries(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "journal_shares_journal_entry_id_to_user_key",
+                    "definicion": "UNIQUE (journal_entry_id, to_user)"
+                },
+                {
+                    "nombre": "journal_shares_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "journal_shares_to_user_fkey",
+                    "definicion": "FOREIGN KEY (to_user) REFERENCES auth.users(id) ON DELETE CASCADE"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "journal_templates",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "jsonb",
+                    "columna": "sections",
+                    "default": "'[]'::jsonb",
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "updated_at",
+                    "default": "now()",
+                    "not_null": false
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "journal_templates_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "journal_templates_user_id_fkey",
+                    "definicion": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "journal_templates_user_id_key",
+                    "definicion": "UNIQUE (user_id)"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "medal_unlocks",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "mission_key",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "smallint",
+                    "columna": "tier_index",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "tier_name",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "integer",
+                    "columna": "points",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "unlocked_at",
+                    "default": "now()",
+                    "not_null": true
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "medal_unlocks_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "medal_unlocks_user_id_fkey",
+                    "definicion": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "medal_unlocks_user_id_mission_key_tier_index_key",
+                    "definicion": "UNIQUE (user_id, mission_key, tier_index)"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "omega_briefings",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "date",
+                    "columna": "briefing_date",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "content",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "acknowledged_at",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "omega_briefings_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "omega_briefings_user_id_briefing_date_key",
+                    "definicion": "UNIQUE (user_id, briefing_date)"
+                },
+                {
+                    "nombre": "omega_briefings_user_id_fkey",
+                    "definicion": "FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "operation_funding_accounts",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "operation_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "funding_account_id",
+                    "default": null,
+                    "not_null": true
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "operation_funding_accounts_funding_account_id_fkey",
+                    "definicion": "FOREIGN KEY (funding_account_id) REFERENCES funding_accounts(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "operation_funding_accounts_operation_id_fkey",
+                    "definicion": "FOREIGN KEY (operation_id) REFERENCES operations(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "operation_funding_accounts_pkey",
+                    "definicion": "PRIMARY KEY (operation_id, funding_account_id)"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "operations",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "journal_entry_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "date",
+                    "columna": "entry_date",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "symbol",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "direction",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "model",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "quality",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "session",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "numeric",
+                    "columna": "entry_price",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "numeric",
+                    "columna": "stop_loss",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "numeric",
+                    "columna": "take_profit",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "risk_reward",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "numeric",
+                    "columna": "pnl",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "lesson",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "boolean",
+                    "columna": "broke_plan",
+                    "default": "false",
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "outcome",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "jsonb",
+                    "columna": "screenshots",
+                    "default": "'[]'::jsonb",
+                    "not_null": true
+                },
+                {
+                    "tipo": "numeric",
+                    "columna": "lot_size",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "entry_time",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "exit_time",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "broker_source",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "boolean",
+                    "columna": "is_auto_synced",
+                    "default": "false",
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "account_label",
+                    "default": null,
+                    "not_null": false
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "operations_direction_check",
+                    "definicion": "CHECK ((direction = ANY (ARRAY['long'::text, 'short'::text])))"
+                },
+                {
+                    "nombre": "operations_journal_entry_id_fkey",
+                    "definicion": "FOREIGN KEY (journal_entry_id) REFERENCES journal_entries(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "operations_outcome_check",
+                    "definicion": "CHECK ((outcome = ANY (ARRAY['TP'::text, 'SL'::text, 'BE'::text])))"
+                },
+                {
+                    "nombre": "operations_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "operations_quality_check",
+                    "definicion": "CHECK ((quality = ANY (ARRAY['A+'::text, 'A'::text, 'B'::text])))"
+                },
+                {
+                    "nombre": "operations_session_check",
+                    "definicion": "CHECK ((session = ANY (ARRAY['london_open'::text, 'ny_am'::text, 'ny_pm'::text, 'outside_window'::text])))"
+                },
+                {
+                    "nombre": "operations_user_id_fkey",
+                    "definicion": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "post_session_responses",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "timezone('utc'::text, now())",
+                    "not_null": true
+                },
+                {
+                    "tipo": "boolean",
+                    "columna": "bias_correct",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "boolean",
+                    "columna": "dol_swept",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "integer",
+                    "columna": "price_reading",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "boolean",
+                    "columna": "narrative_followed",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "setup_compliant",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "risk_respected",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "psychology_rating",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text[]",
+                    "columna": "predominant_emotions",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "notes_bias",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "notes_dol",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "notes_price",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "notes_narrative",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "notes_setup",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "notes_risk",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "notes_psychology",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "additional_comments",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "integer",
+                    "columna": "ataraxia_score",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "decision_making",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "process_consistency",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "hardest_moment",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "mental_energy",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "next_morning_plan",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "next_move",
+                    "default": null,
+                    "not_null": false
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "post_session_responses_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "post_session_responses_price_reading_check",
+                    "definicion": "CHECK (((price_reading >= 1) AND (price_reading <= 5)))"
+                },
+                {
+                    "nombre": "post_session_responses_user_id_fkey",
+                    "definicion": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "pre_session_responses",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "timezone('utc'::text, now())",
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "why_trading",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "mindset",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "feeling",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text[]",
+                    "columna": "intentions",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "numeric(3,1)",
+                    "columna": "sleep_hours",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "integer",
+                    "columna": "caffeine_mg",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "boolean",
+                    "columna": "exercised",
+                    "default": "false",
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "life_stressors",
+                    "default": null,
+                    "not_null": false
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "pre_session_responses_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "pre_session_responses_user_id_fkey",
+                    "definicion": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "profiles",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "email",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "display_name",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "now()",
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "last_seen_at",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "integer",
+                    "columna": "peak_virtus_total",
+                    "default": "0",
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "perfil_psicologico_actual",
+                    "default": "'Iniciando registro de patrones psicológicos. Sin datos históricos suficientes todavía.'::text",
+                    "not_null": false
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "profiles_id_fkey",
+                    "definicion": "FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "profiles_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "trade_embeddings",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "operation_id",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "content",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "vector(384)",
+                    "columna": "embedding",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "timezone('utc'::text, now())",
+                    "not_null": true
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "trade_embeddings_operation_id_fkey",
+                    "definicion": "FOREIGN KEY (operation_id) REFERENCES operations(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "trade_embeddings_operation_id_key",
+                    "definicion": "UNIQUE (operation_id)"
+                },
+                {
+                    "nombre": "trade_embeddings_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "trading_plan",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "trader_type",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "session_time",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "schedule_start",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "schedule_end",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "max_trades_per_session",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "no_trade_days",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "jsonb",
+                    "columna": "setups",
+                    "default": "'[]'::jsonb",
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "risk_management",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "position_management",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "max_weekly_drawdown",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "losing_streak_plan",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "macro_event_plan",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "psychological_rules",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "market_analysis_rules",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "capital_preservation_rules",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "payout_plan",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "jsonb",
+                    "columna": "goals",
+                    "default": "'[]'::jsonb",
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "extra_notes",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "boolean",
+                    "columna": "onboarding_completed",
+                    "default": "false",
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "updated_at",
+                    "default": "now()",
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "terms_accepted_at",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "terms_version",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "jsonb",
+                    "columna": "scenarios",
+                    "default": "'[]'::jsonb",
+                    "not_null": true
+                },
+                {
+                    "tipo": "jsonb",
+                    "columna": "quality_tiers",
+                    "default": "'[\"A+\", \"A\", \"B\", \"No ejecuté\"]'::jsonb",
+                    "not_null": true
+                },
+                {
+                    "tipo": "boolean",
+                    "columna": "trades_crypto",
+                    "default": "false",
+                    "not_null": true
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "trading_plan_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "trading_plan_user_id_fkey",
+                    "definicion": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "trading_plan_user_id_key",
+                    "definicion": "UNIQUE (user_id)"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "user_rule_chunks",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "category",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "chunk_text",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "vector",
+                    "columna": "embedding",
+                    "default": null,
+                    "not_null": false
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "user_rule_chunks_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "virtus_events",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "journal_entry_id",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "label",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "integer",
+                    "columna": "points",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "detail",
+                    "default": null,
+                    "not_null": false
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "virtus_events_journal_entry_id_fkey",
+                    "definicion": "FOREIGN KEY (journal_entry_id) REFERENCES journal_entries(id) ON DELETE SET NULL"
+                },
+                {
+                    "nombre": "virtus_events_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "virtus_events_user_id_fkey",
+                    "definicion": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "weekday_playbook",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "smallint",
+                    "columna": "weekday",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "leading_model",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "numeric",
+                    "columna": "ami_target_winrate",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "numeric",
+                    "columna": "x2c_target_winrate",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "ipda_profile",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "directriz_titulo",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "directriz_detalle",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text",
+                    "columna": "nota_secundaria",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "text[]",
+                    "columna": "tags",
+                    "default": null,
+                    "not_null": false
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "updated_at",
+                    "default": "now()",
+                    "not_null": false
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "weekday_playbook_leading_model_check",
+                    "definicion": "CHECK ((leading_model = ANY (ARRAY['A.M.I.'::text, 'X-2C'::text])))"
+                },
+                {
+                    "nombre": "weekday_playbook_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "weekday_playbook_user_id_fkey",
+                    "definicion": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "weekday_playbook_user_id_weekday_key",
+                    "definicion": "UNIQUE (user_id, weekday)"
+                },
+                {
+                    "nombre": "weekday_playbook_weekday_check",
+                    "definicion": "CHECK (((weekday >= 1) AND (weekday <= 5)))"
+                }
+            ]
+        },
+        {
+            "rls": true,
+            "tabla": "weekly_missions",
+            "columnas": [
+                {
+                    "tipo": "uuid",
+                    "columna": "id",
+                    "default": "gen_random_uuid()",
+                    "not_null": true
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "user_id",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "date",
+                    "columna": "week_start",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "text",
+                    "columna": "mission_key",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "integer",
+                    "columna": "points",
+                    "default": null,
+                    "not_null": true
+                },
+                {
+                    "tipo": "timestamp with time zone",
+                    "columna": "created_at",
+                    "default": "now()",
+                    "not_null": true
+                }
+            ],
+            "rls_forzado": false,
+            "restricciones": [
+                {
+                    "nombre": "weekly_missions_pkey",
+                    "definicion": "PRIMARY KEY (id)"
+                },
+                {
+                    "nombre": "weekly_missions_user_id_fkey",
+                    "definicion": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+                },
+                {
+                    "nombre": "weekly_missions_user_id_week_start_mission_key_key",
+                    "definicion": "UNIQUE (user_id, week_start, mission_key)"
+                }
+            ]
+        }
+    ],
+    "vistas": null,
+    "buckets": [
+        {
+            "bucket": "agora-files",
+            "publico": false,
+            "limite_bytes": null,
+            "tipos_permitidos": null
+        },
+        {
+            "bucket": "journal-screenshots",
+            "publico": true,
+            "limite_bytes": null,
+            "tipos_permitidos": null
+        }
+    ],
+    "indices": [
+        {
+            "tabla": "agora_files",
+            "indice": "agora_files_pkey",
+            "definicion": "CREATE UNIQUE INDEX agora_files_pkey ON public.agora_files USING btree (id)"
+        },
+        {
+            "tabla": "agora_join_requests",
+            "indice": "agora_join_requests_agora_id_user_id_key",
+            "definicion": "CREATE UNIQUE INDEX agora_join_requests_agora_id_user_id_key ON public.agora_join_requests USING btree (agora_id, user_id)"
+        },
+        {
+            "tabla": "agora_join_requests",
+            "indice": "agora_join_requests_pkey",
+            "definicion": "CREATE UNIQUE INDEX agora_join_requests_pkey ON public.agora_join_requests USING btree (id)"
+        },
+        {
+            "tabla": "agora_members",
+            "indice": "agora_members_pkey",
+            "definicion": "CREATE UNIQUE INDEX agora_members_pkey ON public.agora_members USING btree (agora_id, user_id)"
+        },
+        {
+            "tabla": "agora_messages",
+            "indice": "agora_messages_pkey",
+            "definicion": "CREATE UNIQUE INDEX agora_messages_pkey ON public.agora_messages USING btree (id)"
+        },
+        {
+            "tabla": "agoras",
+            "indice": "agoras_pkey",
+            "definicion": "CREATE UNIQUE INDEX agoras_pkey ON public.agoras USING btree (id)"
+        },
+        {
+            "tabla": "ai_missions",
+            "indice": "ai_missions_pkey",
+            "definicion": "CREATE UNIQUE INDEX ai_missions_pkey ON public.ai_missions USING btree (id)"
+        },
+        {
+            "tabla": "core_mission_completions",
+            "indice": "core_mission_completions_pkey",
+            "definicion": "CREATE UNIQUE INDEX core_mission_completions_pkey ON public.core_mission_completions USING btree (id)"
+        },
+        {
+            "tabla": "core_mission_completions",
+            "indice": "core_mission_completions_user_id_mission_key_entry_date_key",
+            "definicion": "CREATE UNIQUE INDEX core_mission_completions_user_id_mission_key_entry_date_key ON public.core_mission_completions USING btree (user_id, mission_key, entry_date)"
+        },
+        {
+            "tabla": "entry_feedback",
+            "indice": "entry_feedback_pkey",
+            "definicion": "CREATE UNIQUE INDEX entry_feedback_pkey ON public.entry_feedback USING btree (id)"
+        },
+        {
+            "tabla": "friend_requests",
+            "indice": "friend_requests_from_user_to_user_key",
+            "definicion": "CREATE UNIQUE INDEX friend_requests_from_user_to_user_key ON public.friend_requests USING btree (from_user, to_user)"
+        },
+        {
+            "tabla": "friend_requests",
+            "indice": "friend_requests_pkey",
+            "definicion": "CREATE UNIQUE INDEX friend_requests_pkey ON public.friend_requests USING btree (id)"
+        },
+        {
+            "tabla": "funding_account_balance_events",
+            "indice": "funding_account_balance_events_pkey",
+            "definicion": "CREATE UNIQUE INDEX funding_account_balance_events_pkey ON public.funding_account_balance_events USING btree (id)"
+        },
+        {
+            "tabla": "funding_accounts",
+            "indice": "funding_accounts_pkey",
+            "definicion": "CREATE UNIQUE INDEX funding_accounts_pkey ON public.funding_accounts USING btree (id)"
+        },
+        {
+            "tabla": "funding_payouts",
+            "indice": "funding_payouts_pkey",
+            "definicion": "CREATE UNIQUE INDEX funding_payouts_pkey ON public.funding_payouts USING btree (id)"
+        },
+        {
+            "tabla": "goal_notes",
+            "indice": "goal_progress_events_pkey",
+            "definicion": "CREATE UNIQUE INDEX goal_progress_events_pkey ON public.goal_notes USING btree (id)"
+        },
+        {
+            "tabla": "journal_entries",
+            "indice": "journal_entries_pkey",
+            "definicion": "CREATE UNIQUE INDEX journal_entries_pkey ON public.journal_entries USING btree (id)"
+        },
+        {
+            "tabla": "journal_entries",
+            "indice": "journal_entries_user_id_entry_date_key",
+            "definicion": "CREATE UNIQUE INDEX journal_entries_user_id_entry_date_key ON public.journal_entries USING btree (user_id, entry_date)"
+        },
+        {
+            "tabla": "journal_funding_accounts",
+            "indice": "journal_funding_accounts_journal_entry_id_funding_account_i_key",
+            "definicion": "CREATE UNIQUE INDEX journal_funding_accounts_journal_entry_id_funding_account_i_key ON public.journal_funding_accounts USING btree (journal_entry_id, funding_account_id)"
+        },
+        {
+            "tabla": "journal_funding_accounts",
+            "indice": "journal_funding_accounts_pkey",
+            "definicion": "CREATE UNIQUE INDEX journal_funding_accounts_pkey ON public.journal_funding_accounts USING btree (id)"
+        },
+        {
+            "tabla": "journal_shares",
+            "indice": "journal_shares_journal_entry_id_to_user_key",
+            "definicion": "CREATE UNIQUE INDEX journal_shares_journal_entry_id_to_user_key ON public.journal_shares USING btree (journal_entry_id, to_user)"
+        },
+        {
+            "tabla": "journal_shares",
+            "indice": "journal_shares_pkey",
+            "definicion": "CREATE UNIQUE INDEX journal_shares_pkey ON public.journal_shares USING btree (id)"
+        },
+        {
+            "tabla": "journal_templates",
+            "indice": "journal_templates_pkey",
+            "definicion": "CREATE UNIQUE INDEX journal_templates_pkey ON public.journal_templates USING btree (id)"
+        },
+        {
+            "tabla": "journal_templates",
+            "indice": "journal_templates_user_id_key",
+            "definicion": "CREATE UNIQUE INDEX journal_templates_user_id_key ON public.journal_templates USING btree (user_id)"
+        },
+        {
+            "tabla": "medal_unlocks",
+            "indice": "medal_unlocks_pkey",
+            "definicion": "CREATE UNIQUE INDEX medal_unlocks_pkey ON public.medal_unlocks USING btree (id)"
+        },
+        {
+            "tabla": "medal_unlocks",
+            "indice": "medal_unlocks_user_id_mission_key_tier_index_key",
+            "definicion": "CREATE UNIQUE INDEX medal_unlocks_user_id_mission_key_tier_index_key ON public.medal_unlocks USING btree (user_id, mission_key, tier_index)"
+        },
+        {
+            "tabla": "omega_briefings",
+            "indice": "omega_briefings_pkey",
+            "definicion": "CREATE UNIQUE INDEX omega_briefings_pkey ON public.omega_briefings USING btree (id)"
+        },
+        {
+            "tabla": "omega_briefings",
+            "indice": "omega_briefings_user_id_briefing_date_key",
+            "definicion": "CREATE UNIQUE INDEX omega_briefings_user_id_briefing_date_key ON public.omega_briefings USING btree (user_id, briefing_date)"
+        },
+        {
+            "tabla": "operation_funding_accounts",
+            "indice": "operation_funding_accounts_pkey",
+            "definicion": "CREATE UNIQUE INDEX operation_funding_accounts_pkey ON public.operation_funding_accounts USING btree (operation_id, funding_account_id)"
+        },
+        {
+            "tabla": "operations",
+            "indice": "operations_pkey",
+            "definicion": "CREATE UNIQUE INDEX operations_pkey ON public.operations USING btree (id)"
+        },
+        {
+            "tabla": "post_session_responses",
+            "indice": "post_session_responses_pkey",
+            "definicion": "CREATE UNIQUE INDEX post_session_responses_pkey ON public.post_session_responses USING btree (id)"
+        },
+        {
+            "tabla": "pre_session_responses",
+            "indice": "pre_session_responses_pkey",
+            "definicion": "CREATE UNIQUE INDEX pre_session_responses_pkey ON public.pre_session_responses USING btree (id)"
+        },
+        {
+            "tabla": "profiles",
+            "indice": "profiles_pkey",
+            "definicion": "CREATE UNIQUE INDEX profiles_pkey ON public.profiles USING btree (id)"
+        },
+        {
+            "tabla": "trade_embeddings",
+            "indice": "trade_embeddings_operation_id_key",
+            "definicion": "CREATE UNIQUE INDEX trade_embeddings_operation_id_key ON public.trade_embeddings USING btree (operation_id)"
+        },
+        {
+            "tabla": "trade_embeddings",
+            "indice": "trade_embeddings_pkey",
+            "definicion": "CREATE UNIQUE INDEX trade_embeddings_pkey ON public.trade_embeddings USING btree (id)"
+        },
+        {
+            "tabla": "trading_plan",
+            "indice": "trading_plan_pkey",
+            "definicion": "CREATE UNIQUE INDEX trading_plan_pkey ON public.trading_plan USING btree (id)"
+        },
+        {
+            "tabla": "trading_plan",
+            "indice": "trading_plan_user_id_key",
+            "definicion": "CREATE UNIQUE INDEX trading_plan_user_id_key ON public.trading_plan USING btree (user_id)"
+        },
+        {
+            "tabla": "user_rule_chunks",
+            "indice": "user_rule_chunks_pkey",
+            "definicion": "CREATE UNIQUE INDEX user_rule_chunks_pkey ON public.user_rule_chunks USING btree (id)"
+        },
+        {
+            "tabla": "virtus_events",
+            "indice": "virtus_events_pkey",
+            "definicion": "CREATE UNIQUE INDEX virtus_events_pkey ON public.virtus_events USING btree (id)"
+        },
+        {
+            "tabla": "weekday_playbook",
+            "indice": "weekday_playbook_pkey",
+            "definicion": "CREATE UNIQUE INDEX weekday_playbook_pkey ON public.weekday_playbook USING btree (id)"
+        },
+        {
+            "tabla": "weekday_playbook",
+            "indice": "weekday_playbook_user_id_weekday_key",
+            "definicion": "CREATE UNIQUE INDEX weekday_playbook_user_id_weekday_key ON public.weekday_playbook USING btree (user_id, weekday)"
+        },
+        {
+            "tabla": "weekly_missions",
+            "indice": "weekly_missions_pkey",
+            "definicion": "CREATE UNIQUE INDEX weekly_missions_pkey ON public.weekly_missions USING btree (id)"
+        },
+        {
+            "tabla": "weekly_missions",
+            "indice": "weekly_missions_user_id_week_start_mission_key_key",
+            "definicion": "CREATE UNIQUE INDEX weekly_missions_user_id_week_start_mission_key_key ON public.weekly_missions USING btree (user_id, week_start, mission_key)"
+        }
+    ],
+    "postgres": "17.11",
+    "realtime": [
+        "public.post_session_responses"
+    ],
+    "triggers": [
+        {
+            "tabla": "auth.users",
+            "trigger": "on_auth_user_created",
+            "definicion": "CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION handle_new_user()"
+        },
+        {
+            "tabla": "public.operations",
+            "trigger": "Filtro_Omega_Reglas",
+            "definicion": "CREATE TRIGGER \"Filtro_Omega_Reglas\" AFTER INSERT ON public.operations FOR EACH ROW EXECUTE FUNCTION supabase_functions.http_request('https://sesnlesjsosxfxuzcfng.supabase.co/functions/v1/evaluador-reglas', 'POST', '{\"Content-type\":\"application/json\",\"Authorization\":\"Bearer <JWT-REDACTADO>\"}', '{}', '5000')"
+        },
+        {
+            "tabla": "public.operations",
+            "trigger": "Memoria_Omega",
+            "definicion": "CREATE TRIGGER \"Memoria_Omega\" AFTER INSERT OR UPDATE ON public.operations FOR EACH ROW EXECUTE FUNCTION supabase_functions.http_request('https://sesnlesjsosxfxuzcfng.supabase.co/functions/v1/generar-embeddings', 'POST', '{\"Content-type\":\"application/json\",\"Authorization\":\"Bearer <JWT-REDACTADO>\"}', '{}', '5000')"
+        },
+        {
+            "tabla": "public.operations",
+            "trigger": "Omega_Coach_Evaluador",
+            "definicion": "CREATE TRIGGER \"Omega_Coach_Evaluador\" AFTER INSERT OR UPDATE ON public.operations FOR EACH ROW EXECUTE FUNCTION supabase_functions.http_request('https://sesnlesjsosxfxuzcfng.supabase.co/functions/v1/omega-coach', 'POST', '{\"Content-type\":\"application/json\",\"Authorization\":\"Bearer <JWT-REDACTADO>\",\"x-webhook-secret\":\"<REDACTADO>\"}', '{}', '5000')"
+        }
+    ],
+    "funciones": [
+        {
+            "config": null,
+            "funcion": "apply_funding_account_pnl",
+            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "p_account_id uuid, p_delta numeric, p_user_id uuid, p_reason text, p_journal_entry_id uuid",
+            "definicion": "CREATE OR REPLACE FUNCTION public.apply_funding_account_pnl(p_account_id uuid, p_delta numeric, p_user_id uuid, p_reason text, p_journal_entry_id uuid DEFAULT NULL::uuid)\n RETURNS numeric\n LANGUAGE plpgsql\nAS $function$\r\ndeclare\r\n  v_new_balance numeric;\r\nbegin\r\n  if p_user_id is distinct from auth.uid() then\r\n    raise exception 'No autorizado: p_user_id no coincide con el usuario autenticado';\r\n  end if;\r\n\r\n  update public.funding_accounts\r\n  set current_balance = current_balance + p_delta,\r\n      updated_at = now()\r\n  where id = p_account_id\r\n    and user_id = auth.uid()\r\n  returning current_balance into v_new_balance;\r\n\r\n  if v_new_balance is null then\r\n    raise exception 'Cuenta % no encontrada o no pertenece al usuario', p_account_id;\r\n  end if;\r\n\r\n  insert into public.funding_account_balance_events (\r\n    funding_account_id, user_id, delta, balance_after, reason, journal_entry_id\r\n  ) values (\r\n    p_account_id, auth.uid(), p_delta, v_new_balance, p_reason, p_journal_entry_id\r\n  );\r\n\r\n  return v_new_balance;\r\nend;\r\n$function$\n",
+            "security_definer": false
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "apply_goal_progress_delta",
+            "permisos": "{postgres=X/postgres,service_role=X/postgres}",
+            "argumentos": "p_user_id uuid, p_goal_id text, p_delta integer",
+            "definicion": "CREATE OR REPLACE FUNCTION public.apply_goal_progress_delta(p_user_id uuid, p_goal_id text, p_delta integer)\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_new_pct integer;\r\nbegin\r\n  update public.trading_plan\r\n  set goals = (\r\n    select jsonb_agg(\r\n      case\r\n        when g ->> 'id' = p_goal_id and g ->> 'type' = 'automatic'\r\n          then jsonb_set(\r\n            g,\r\n            '{progressPct}',\r\n            to_jsonb(greatest(0, least(100, coalesce((g ->> 'progressPct')::integer, 0) + p_delta)))\r\n          )\r\n        else g\r\n      end\r\n    )\r\n    from jsonb_array_elements(goals) as g\r\n  )\r\n  where user_id = p_user_id;\r\n\r\n  select (g ->> 'progressPct')::integer\r\n  into v_new_pct\r\n  from public.trading_plan, jsonb_array_elements(goals) as g\r\n  where trading_plan.user_id = p_user_id\r\n    and g ->> 'id' = p_goal_id\r\n    and g ->> 'type' = 'automatic';\r\n\r\n  return v_new_pct;\r\nend;\r\n$function$\n",
+            "security_definer": true
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "apply_mission_progress",
+            "permisos": "{postgres=X/postgres,service_role=X/postgres}",
+            "argumentos": "p_user_id uuid, p_mission_id uuid, p_delta integer",
+            "definicion": "CREATE OR REPLACE FUNCTION public.apply_mission_progress(p_user_id uuid, p_mission_id uuid, p_delta integer)\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_new_pct integer; v_reward_xp integer; v_xp_awarded boolean; v_title text;\r\nbegin\r\n  select reward_xp, xp_awarded, title into v_reward_xp, v_xp_awarded, v_title\r\n    from public.ai_missions where id = p_mission_id and user_id = p_user_id for update;\r\n  if not found then return null; end if;\r\n\r\n  update public.ai_missions\r\n     set progress_pct = greatest(0, least(100, progress_pct + p_delta)),\r\n         completed = (greatest(0, least(100, progress_pct + p_delta)) >= 100)\r\n   where id = p_mission_id\r\n   returning progress_pct into v_new_pct;\r\n\r\n  if v_new_pct >= 100 and not v_xp_awarded then\r\n    insert into public.virtus_ai_events (user_id, points, reason)\r\n      values (p_user_id, v_reward_xp, 'Misión completada: ' || v_title);\r\n    update public.ai_missions set xp_awarded = true where id = p_mission_id;\r\n  end if;\r\n  return v_new_pct;\r\nend;\r\n$function$\n",
+            "security_definer": true
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "get_agora_member_virtus_stage",
+            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "target_user uuid",
+            "definicion": "CREATE OR REPLACE FUNCTION public.get_agora_member_virtus_stage(target_user uuid)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  shares_agora boolean;\r\n  total_points numeric;\r\nbegin\r\n  select exists (\r\n    select 1 from agora_members m1\r\n    join agora_members m2 on m1.agora_id = m2.agora_id\r\n    where m1.user_id = auth.uid() and m2.user_id = target_user\r\n  ) into shares_agora;\r\n\r\n  if not shares_agora then\r\n    return null;\r\n  end if;\r\n\r\n  select coalesce(sum(points), 0) into total_points\r\n  from (\r\n    select points from virtus_events where user_id = target_user\r\n    union all\r\n    select points from weekly_missions where user_id = target_user\r\n  ) combined;\r\n\r\n  return case\r\n    when total_points >= 7000 then 'OMEGA'\r\n    when total_points >= 3501 then 'KAIROS'\r\n    when total_points >= 1501 then 'PRAXIS'\r\n    when total_points >= 501 then 'ETHOS'\r\n    else 'LOGOS'\r\n  end;\r\nend;\r\n$function$\n",
+            "security_definer": true
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "get_friend_gamification",
+            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "friend_id uuid",
+            "definicion": "CREATE OR REPLACE FUNCTION public.get_friend_gamification(friend_id uuid)\n RETURNS json\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  is_friend boolean;\r\n  result json;\r\nbegin\r\n  select exists (\r\n    select 1 from friend_requests\r\n    where status = 'accepted'\r\n      and (\r\n        (from_user = auth.uid() and to_user = friend_id)\r\n        or (to_user = auth.uid() and from_user = friend_id)\r\n      )\r\n  ) into is_friend;\r\n\r\n  if not is_friend then\r\n    return null;\r\n  end if;\r\n\r\n  select json_build_object(\r\n    'entries', (\r\n      select coalesce(json_agg(json_build_object(\r\n        'entry_date', entry_date,\r\n        'has_directriz', (coalesce(directriz, '') <> ''),\r\n        'has_emotion', (coalesce(emotional_state, '') <> ''),\r\n        'screenshot_count', coalesce(jsonb_array_length(screenshots), 0)\r\n      )), '[]'::json)\r\n      from journal_entries where user_id = friend_id\r\n    ),\r\n    'trades', (\r\n      select coalesce(json_agg(json_build_object(\r\n        'pnl', t.pnl,\r\n        'setup_quality', t.setup_quality,\r\n        'setup_model', t.setup_model,\r\n        'has_lesson', (coalesce(t.lesson, '') <> ''),\r\n        'broke_plan', t.broke_plan,\r\n        'entry_date', je.entry_date\r\n      )), '[]'::json)\r\n      from trades t\r\n      left join journal_entries je on je.id = t.journal_entry_id\r\n      where t.user_id = friend_id\r\n    ),\r\n    'setups', (\r\n      select coalesce(\r\n        json_agg(json_build_object(\r\n          'name', elem->>'name',\r\n          'best_days', coalesce(\r\n            (select json_agg((d.value)::int) from jsonb_array_elements(elem->'bestDays') d(value)),\r\n            '[]'::json\r\n          )\r\n        )),\r\n        '[]'::json\r\n      )\r\n      from trading_plan tp, jsonb_array_elements(tp.setups) elem\r\n      where tp.user_id = friend_id\r\n    )\r\n  ) into result;\r\n\r\n  return result;\r\nend;\r\n$function$\n",
+            "security_definer": true
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "get_friend_virtus_stage",
+            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "target_user uuid",
+            "definicion": "CREATE OR REPLACE FUNCTION public.get_friend_virtus_stage(target_user uuid)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  is_friend boolean;\r\n  total_points integer;\r\n  stage text;\r\nbegin\r\n  if target_user = auth.uid() then\r\n    is_friend := true;\r\n  else\r\n    select exists (\r\n      select 1 from friend_requests\r\n      where status = 'accepted'\r\n        and ((from_user = auth.uid() and to_user = target_user)\r\n          or (from_user = target_user and to_user = auth.uid()))\r\n    ) into is_friend;\r\n  end if;\r\n\r\n  if not is_friend then\r\n    return null;\r\n  end if;\r\n\r\n  select coalesce(sum(points), 0) into total_points\r\n  from virtus_events\r\n  where user_id = target_user;\r\n\r\n  stage := case\r\n    when total_points >= 7000 then 'OMEGA'\r\n    when total_points >= 3501 then 'KAIROS'\r\n    when total_points >= 1501 then 'PRAXIS'\r\n    when total_points >= 501 then 'ETHOS'\r\n    else 'LOGOS'\r\n  end;\r\n\r\n  return stage;\r\nend;\r\n$function$\n",
+            "security_definer": true
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "handle_new_user",
+            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "",
+            "definicion": "CREATE OR REPLACE FUNCTION public.handle_new_user()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\nbegin\r\n  insert into public.profiles (id, email, display_name)\r\n  values (new.id, new.email, split_part(new.email, '@', 1))\r\n  on conflict (id) do nothing;\r\n  return new;\r\nend;\r\n$function$\n",
+            "security_definer": true
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "is_agora_member",
+            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "target_agora uuid, target_user uuid",
+            "definicion": "CREATE OR REPLACE FUNCTION public.is_agora_member(target_agora uuid, target_user uuid)\n RETURNS boolean\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  select exists (\r\n    select 1 from public.agora_members m\r\n    where m.agora_id = target_agora and m.user_id = target_user\r\n  );\r\n$function$\n",
+            "security_definer": true
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "is_agora_owner",
+            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "target_agora uuid, target_user uuid",
+            "definicion": "CREATE OR REPLACE FUNCTION public.is_agora_owner(target_agora uuid, target_user uuid)\n RETURNS boolean\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  select exists (\r\n    select 1 from public.agoras a\r\n    where a.id = target_agora and a.owner_id = target_user\r\n  );\r\n$function$\n",
+            "security_definer": true
+        },
+        {
+            "config": null,
+            "funcion": "match_trade_embeddings",
+            "permisos": "{postgres=X/postgres,service_role=X/postgres}",
+            "argumentos": "p_user_id uuid, p_query_embedding vector, p_before_date date, p_match_count integer",
+            "definicion": "CREATE OR REPLACE FUNCTION public.match_trade_embeddings(p_user_id uuid, p_query_embedding vector, p_before_date date, p_match_count integer DEFAULT 3)\n RETURNS TABLE(operation_id uuid, lesson text, entry_date date, model text, symbol text, similarity double precision)\n LANGUAGE sql\n STABLE\nAS $function$\r\n  select\r\n    te.operation_id,\r\n    o.lesson,\r\n    o.created_at::date as entry_date,\r\n    o.model,\r\n    o.symbol,\r\n    1 - (te.embedding <=> p_query_embedding) as similarity\r\n  from public.trade_embeddings te\r\n  join public.operations o on o.id = te.operation_id\r\n  where te.user_id = p_user_id\r\n    and o.created_at::date < p_before_date\r\n    and o.lesson is not null\r\n    and length(trim(o.lesson)) > 0\r\n  order by te.embedding <=> p_query_embedding\r\n  limit greatest(p_match_count, 0);\r\n$function$\n",
+            "security_definer": false
+        },
+        {
+            "config": null,
+            "funcion": "match_trades",
+            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "query_embedding vector, match_threshold double precision, match_count integer, p_user_id uuid",
+            "definicion": "CREATE OR REPLACE FUNCTION public.match_trades(query_embedding vector, match_threshold double precision, match_count integer, p_user_id uuid)\n RETURNS TABLE(id uuid, operation_id uuid, content text, similarity double precision)\n LANGUAGE sql\n STABLE\nAS $function$\r\n  select\r\n    trade_embeddings.id,\r\n    trade_embeddings.operation_id,\r\n    trade_embeddings.content,\r\n    1 - (trade_embeddings.embedding <=> query_embedding) as similarity\r\n  from trade_embeddings\r\n  where trade_embeddings.user_id = p_user_id\r\n    and 1 - (trade_embeddings.embedding <=> query_embedding) > match_threshold\r\n  order by trade_embeddings.embedding <=> query_embedding\r\n  limit match_count;\r\n$function$\n",
+            "security_definer": false
+        },
+        {
+            "config": null,
+            "funcion": "match_user_rule_chunks",
+            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "query_embedding vector, match_threshold double precision, match_count integer, p_user_id uuid",
+            "definicion": "CREATE OR REPLACE FUNCTION public.match_user_rule_chunks(query_embedding vector, match_threshold double precision, match_count integer, p_user_id uuid)\n RETURNS TABLE(id uuid, category text, chunk_text text, similarity double precision)\n LANGUAGE plpgsql\nAS $function$\r\nbegin\r\n  return query\r\n  select\r\n    user_rule_chunks.id,\r\n    user_rule_chunks.category,\r\n    user_rule_chunks.chunk_text,\r\n    1 - (user_rule_chunks.embedding <=> query_embedding) as similarity\r\n  from user_rule_chunks\r\n  where user_rule_chunks.user_id = p_user_id\r\n    and 1 - (user_rule_chunks.embedding <=> query_embedding) > match_threshold\r\n  order by user_rule_chunks.embedding <=> query_embedding\r\n  limit match_count;\r\nend;\r\n$function$\n",
+            "security_definer": false
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "search_agoras",
+            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "query text",
+            "definicion": "CREATE OR REPLACE FUNCTION public.search_agoras(query text)\n RETURNS TABLE(id uuid, name text, member_count bigint)\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  select a.id, a.name, (select count(*) from agora_members m where m.agora_id = a.id) as member_count\r\n  from agoras a\r\n  where a.name ilike '%' || query || '%'\r\n    and a.id not in (select agora_id from agora_members where user_id = auth.uid())\r\n  order by a.name asc\r\n  limit 20;\r\n$function$\n",
+            "security_definer": true
+        }
+    ],
+    "politicas": [
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "agora_files",
+            "using": "(agora_id IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE ((agora_members.user_id = auth.uid()) AND (agora_members.role = 'admin'::text))))",
+            "comando": "DELETE",
+            "esquema": "public",
+            "politica": "agora_files_admin_delete",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "agora_files",
+            "using": "((uploader_id = auth.uid()) OR (agora_id IN ( SELECT agoras.id\n   FROM agoras\n  WHERE (agoras.owner_id = auth.uid()))))",
+            "comando": "DELETE",
+            "esquema": "public",
+            "politica": "agora_files_delete",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "agora_files",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "agora_files_insert",
+            "with_check": "((uploader_id = auth.uid()) AND (agora_id IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE (agora_members.user_id = auth.uid()))))"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "agora_files",
+            "using": "(agora_id IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE (agora_members.user_id = auth.uid())))",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "agora_files_select",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "agora_join_requests",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "agora_join_requests_insert",
+            "with_check": "(user_id = auth.uid())"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "agora_join_requests",
+            "using": "((user_id = auth.uid()) OR (agora_id IN ( SELECT agoras.id\n   FROM agoras\n  WHERE (agoras.owner_id = auth.uid()))))",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "agora_join_requests_select",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "agora_join_requests",
+            "using": "(agora_id IN ( SELECT agoras.id\n   FROM agoras\n  WHERE (agoras.owner_id = auth.uid())))",
+            "comando": "UPDATE",
+            "esquema": "public",
+            "politica": "agora_join_requests_update",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "agora_members",
+            "using": "((agora_id IN ( SELECT agora_members_1.agora_id\n   FROM agora_members agora_members_1\n  WHERE ((agora_members_1.user_id = auth.uid()) AND (agora_members_1.role = 'admin'::text)))) AND (user_id <> ( SELECT agoras.owner_id\n   FROM agoras\n  WHERE (agoras.id = agora_members.agora_id))))",
+            "comando": "DELETE",
+            "esquema": "public",
+            "politica": "agora_members_admin_delete",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "agora_members",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "agora_members_admin_insert",
+            "with_check": "(agora_id IN ( SELECT agora_members_1.agora_id\n   FROM agora_members agora_members_1\n  WHERE ((agora_members_1.user_id = auth.uid()) AND (agora_members_1.role = 'admin'::text))))"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "agora_members",
+            "using": "(agora_id IN ( SELECT agoras.id\n   FROM agoras\n  WHERE (agoras.owner_id = auth.uid())))",
+            "comando": "UPDATE",
+            "esquema": "public",
+            "politica": "agora_members_owner_update_role",
+            "with_check": "(agora_id IN ( SELECT agoras.id\n   FROM agoras\n  WHERE (agoras.owner_id = auth.uid())))"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "agora_members",
+            "using": "((user_id = auth.uid()) OR is_agora_owner(agora_id, auth.uid()))",
+            "comando": "DELETE",
+            "esquema": "public",
+            "politica": "leave or owner removes",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "agora_members",
+            "using": "((user_id = auth.uid()) OR is_agora_owner(agora_id, auth.uid()))",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "members can view membership of their agoras",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "agora_members",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "owner can add members",
+            "with_check": "is_agora_owner(agora_id, auth.uid())"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "agora_messages",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "agora_messages_insert",
+            "with_check": "((author_id = auth.uid()) AND (agora_id IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE (agora_members.user_id = auth.uid()))))"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "agora_messages",
+            "using": "(agora_id IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE (agora_members.user_id = auth.uid())))",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "agora_messages_select",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "agoras",
+            "using": "((owner_id = auth.uid()) OR is_agora_member(id, auth.uid()))",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "members can view their agoras",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "agoras",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "owner can create agoras",
+            "with_check": "(owner_id = auth.uid())"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "agoras",
+            "using": "(owner_id = auth.uid())",
+            "comando": "DELETE",
+            "esquema": "public",
+            "politica": "owner can delete own agoras",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "ai_missions",
+            "using": "(auth.uid() = user_id)",
+            "comando": "UPDATE",
+            "esquema": "public",
+            "politica": "answer own mission reflection",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "ai_missions",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "insert own ai_missions",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "ai_missions",
+            "using": "(auth.uid() = user_id)",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "select own ai_missions",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "ai_missions",
+            "using": "(auth.uid() = user_id)",
+            "comando": "UPDATE",
+            "esquema": "public",
+            "politica": "update own ai_missions",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "core_mission_completions",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "insert own core_mission_completions",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "core_mission_completions",
+            "using": "(auth.uid() = user_id)",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "select own core_mission_completions",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "entry_feedback",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "add feedback on visible entries",
+            "with_check": "((auth.uid() = author_id) AND (EXISTS ( SELECT 1\n   FROM journal_entries je\n  WHERE (je.id = entry_feedback.journal_entry_id))))"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "entry_feedback",
+            "using": "(auth.uid() = author_id)",
+            "comando": "DELETE",
+            "esquema": "public",
+            "politica": "delete own feedback",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "entry_feedback",
+            "using": "(EXISTS ( SELECT 1\n   FROM journal_entries je\n  WHERE (je.id = entry_feedback.journal_entry_id)))",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "view feedback on visible entries",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "friend_requests",
+            "using": "((auth.uid() = from_user) OR (auth.uid() = to_user))",
+            "comando": "DELETE",
+            "esquema": "public",
+            "politica": "delete own friend requests",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "friend_requests",
+            "using": "(auth.uid() = to_user)",
+            "comando": "UPDATE",
+            "esquema": "public",
+            "politica": "respond to friend requests",
+            "with_check": "(auth.uid() = to_user)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "friend_requests",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "send friend requests",
+            "with_check": "((auth.uid() = from_user) AND (from_user <> to_user))"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "friend_requests",
+            "using": "((auth.uid() = from_user) OR (auth.uid() = to_user))",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "view own friend requests",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "funding_account_balance_events",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "insert own funding_account_balance_events",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "funding_account_balance_events",
+            "using": "(auth.uid() = user_id)",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "select own funding_account_balance_events",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "funding_accounts",
+            "using": "(auth.uid() = user_id)",
+            "comando": "DELETE",
+            "esquema": "public",
+            "politica": "delete own funding_accounts",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "funding_accounts",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "insert own funding_accounts",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "funding_accounts",
+            "using": "(auth.uid() = user_id)",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "select own funding_accounts",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "funding_accounts",
+            "using": "(auth.uid() = user_id)",
+            "comando": "UPDATE",
+            "esquema": "public",
+            "politica": "update own funding_accounts",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "funding_payouts",
+            "using": "(auth.uid() = user_id)",
+            "comando": "DELETE",
+            "esquema": "public",
+            "politica": "delete own funding_payouts",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "funding_payouts",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "insert own funding_payouts",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "funding_payouts",
+            "using": "(auth.uid() = user_id)",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "select own funding_payouts",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "goal_notes",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "insert own goal_notes",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "goal_notes",
+            "using": "(auth.uid() = user_id)",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "select own goal_progress_events",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "journal_entries",
+            "using": "(auth.uid() = user_id)",
+            "comando": "DELETE",
+            "esquema": "public",
+            "politica": "delete own journal_entries",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "journal_entries",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "insert own journal_entries",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "journal_entries",
+            "using": "(auth.uid() = user_id)",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "select own journal_entries",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "journal_entries",
+            "using": "(EXISTS ( SELECT 1\n   FROM journal_shares js\n  WHERE ((js.journal_entry_id = journal_entries.id) AND (js.to_user = auth.uid()))))",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "shared entries readable by recipient",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "journal_entries",
+            "using": "(auth.uid() = user_id)",
+            "comando": "UPDATE",
+            "esquema": "public",
+            "politica": "update own journal_entries",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "journal_entries",
+            "using": "(auth.uid() = user_id)",
+            "comando": "ALL",
+            "esquema": "public",
+            "politica": "users manage their own journal entries",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "journal_funding_accounts",
+            "using": "(auth.uid() = user_id)",
+            "comando": "DELETE",
+            "esquema": "public",
+            "politica": "delete own journal_funding_accounts",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "journal_funding_accounts",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "insert own journal_funding_accounts",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "journal_funding_accounts",
+            "using": "(auth.uid() = user_id)",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "select own journal_funding_accounts",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "journal_shares",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "create shares with accepted friends",
+            "with_check": "((auth.uid() = from_user) AND (EXISTS ( SELECT 1\n   FROM journal_entries je\n  WHERE ((je.id = journal_shares.journal_entry_id) AND (je.user_id = auth.uid())))) AND (EXISTS ( SELECT 1\n   FROM friend_requests fr\n  WHERE ((fr.status = 'accepted'::text) AND (((fr.from_user = auth.uid()) AND (fr.to_user = journal_shares.to_user)) OR ((fr.to_user = auth.uid()) AND (fr.from_user = journal_shares.to_user)))))))"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "journal_shares",
+            "using": "(auth.uid() = from_user)",
+            "comando": "DELETE",
+            "esquema": "public",
+            "politica": "delete own shares",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "journal_shares",
+            "using": "((auth.uid() = from_user) OR (auth.uid() = to_user))",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "view own shares",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "journal_templates",
+            "using": "(auth.uid() = user_id)",
+            "comando": "ALL",
+            "esquema": "public",
+            "politica": "users manage their own journal template",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "medal_unlocks",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "insert own medal_unlocks",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "medal_unlocks",
+            "using": "(auth.uid() = user_id)",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "select own medal_unlocks",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "omega_briefings",
+            "using": "(auth.uid() = user_id)",
+            "comando": "UPDATE",
+            "esquema": "public",
+            "politica": "acknowledge own omega_briefings",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "omega_briefings",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "insert own omega_briefings",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "omega_briefings",
+            "using": "(auth.uid() = user_id)",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "select own omega_briefings",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "omega_briefings",
+            "using": "(auth.uid() = user_id)",
+            "comando": "UPDATE",
+            "esquema": "public",
+            "politica": "update own omega_briefings",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "operation_funding_accounts",
+            "using": "(auth.uid() = ( SELECT operations.user_id\n   FROM operations\n  WHERE (operations.id = operation_funding_accounts.operation_id)))",
+            "comando": "ALL",
+            "esquema": "public",
+            "politica": "manage own operation_funding_accounts",
+            "with_check": "(auth.uid() = ( SELECT operations.user_id\n   FROM operations\n  WHERE (operations.id = operation_funding_accounts.operation_id)))"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "operations",
+            "using": "(auth.uid() = user_id)",
+            "comando": "ALL",
+            "esquema": "public",
+            "politica": "own operations",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "operations",
+            "using": "(EXISTS ( SELECT 1\n   FROM journal_shares js\n  WHERE ((js.journal_entry_id = operations.journal_entry_id) AND (js.to_user = auth.uid()))))",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "shared operations readable by recipient",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "post_session_responses",
+            "using": "(auth.uid() = user_id)",
+            "comando": "ALL",
+            "esquema": "public",
+            "politica": "Users can manage their own post_session_responses",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "pre_session_responses",
+            "using": "(auth.uid() = user_id)",
+            "comando": "ALL",
+            "esquema": "public",
+            "politica": "Users can manage their own pre_session_responses",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "profiles",
+            "using": "(auth.role() = 'authenticated'::text)",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "profiles are viewable by any authenticated user",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "profiles",
+            "using": "(auth.uid() = id)",
+            "comando": "UPDATE",
+            "esquema": "public",
+            "politica": "users can update own profile",
+            "with_check": "(auth.uid() = id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "profiles",
+            "using": "(auth.uid() = id)",
+            "comando": "UPDATE",
+            "esquema": "public",
+            "politica": "users manage their own profile",
+            "with_check": "(auth.uid() = id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "trading_plan",
+            "using": "(auth.uid() = user_id)",
+            "comando": "ALL",
+            "esquema": "public",
+            "politica": "users manage their own trading plan",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "virtus_events",
+            "using": "(auth.uid() = user_id)",
+            "comando": "ALL",
+            "esquema": "public",
+            "politica": "own virtus events",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "weekday_playbook",
+            "using": "(auth.uid() = user_id)",
+            "comando": "ALL",
+            "esquema": "public",
+            "politica": "users manage their own playbook",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "weekly_missions",
+            "using": "(auth.uid() = user_id)",
+            "comando": "ALL",
+            "esquema": "public",
+            "politica": "own weekly missions",
+            "with_check": "(auth.uid() = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "objects",
+            "using": "((bucket_id = 'agora-files'::text) AND (((storage.foldername(name))[1])::uuid IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE ((agora_members.user_id = auth.uid()) AND (agora_members.role = 'admin'::text)))))",
+            "comando": "DELETE",
+            "esquema": "storage",
+            "politica": "agora_files_storage_admin_delete",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "objects",
+            "using": "((bucket_id = 'agora-files'::text) AND ((owner = auth.uid()) OR (((storage.foldername(name))[1])::uuid IN ( SELECT agoras.id\n   FROM agoras\n  WHERE (agoras.owner_id = auth.uid())))))",
+            "comando": "DELETE",
+            "esquema": "storage",
+            "politica": "agora_files_storage_delete",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "objects",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "storage",
+            "politica": "agora_files_storage_insert",
+            "with_check": "((bucket_id = 'agora-files'::text) AND (((storage.foldername(name))[1])::uuid IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE (agora_members.user_id = auth.uid()))))"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "objects",
+            "using": "((bucket_id = 'agora-files'::text) AND (((storage.foldername(name))[1])::uuid IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE (agora_members.user_id = auth.uid()))))",
+            "comando": "SELECT",
+            "esquema": "storage",
+            "politica": "agora_files_storage_select",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "objects",
+            "using": "((bucket_id = 'journal-screenshots'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))",
+            "comando": "DELETE",
+            "esquema": "storage",
+            "politica": "own screenshots delete",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "objects",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "storage",
+            "politica": "own screenshots insert",
+            "with_check": "((bucket_id = 'journal-screenshots'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "objects",
+            "using": "((bucket_id = 'journal-screenshots'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))",
+            "comando": "SELECT",
+            "esquema": "storage",
+            "politica": "own screenshots read",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "objects",
+            "using": "((bucket_id = 'journal-screenshots'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))",
+            "comando": "DELETE",
+            "esquema": "storage",
+            "politica": "users delete their own screenshots",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "objects",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "storage",
+            "politica": "users upload their own screenshots",
+            "with_check": "((bucket_id = 'journal-screenshots'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "objects",
+            "using": "((bucket_id = 'journal-screenshots'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))",
+            "comando": "SELECT",
+            "esquema": "storage",
+            "politica": "users view their own screenshots",
+            "with_check": null
+        }
+    ],
+    "extensiones": [
+        {
+            "version": "0.20.4",
+            "extension": "pg_net"
+        },
+        {
+            "version": "1.11",
+            "extension": "pg_stat_statements"
+        },
+        {
+            "version": "1.3",
+            "extension": "pgcrypto"
+        },
+        {
+            "version": "1.0",
+            "extension": "plpgsql"
+        },
+        {
+            "version": "0.3.1",
+            "extension": "supabase_vault"
+        },
+        {
+            "version": "1.1",
+            "extension": "uuid-ossp"
+        },
+        {
+            "version": "0.8.2",
+            "extension": "vector"
+        }
+    ],
+    "exportado_en": "2026-12-08T16:14:11.153798+00:00",
+    "permisos_tablas": null
+}
