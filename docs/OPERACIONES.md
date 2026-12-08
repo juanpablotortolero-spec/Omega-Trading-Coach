@@ -42,3 +42,15 @@ Solo hay una base de Supabase y es **producción**.
 
 - `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` viven en `.env.local` de cada uno y en Vercel (Settings → Environment Variables).
 - Si una llave se filtra (por ejemplo, en un commit): avisar al dueño, rotarla en Supabase, actualizarla en Vercel y en los `.env.local`, y volver a desplegar.
+
+## 6. Exportar el esquema de producción
+
+Sirve para que el esquema real (RLS, funciones, índices, buckets) se pueda revisar en un PR. Solo lee el catálogo de Postgres: no lee datos de usuarios ni cambia nada.
+
+1. Abrir [`trading-mind-coach/supabase/diagnostico/exportar-esquema.sql`](../trading-mind-coach/supabase/diagnostico/exportar-esquema.sql), copiarlo completo y pegarlo en el **SQL Editor** de Supabase. Run.
+2. Devuelve una fila con una columna `esquema`. Copiar el valor completo de esa celda.
+3. Guardarlo como `trading-mind-coach/supabase/esquema/esquema-produccion.json` y subirlo en un PR a `desarrollo`.
+
+Alternativa: en Claude Code local con el servidor `supabase-omega` (solo lectura), pedirle a Claude que corra ese archivo y guarde el resultado en esa ruta.
+
+Repetirlo cada vez que se aplica un `.sql` nuevo, para que la foto no quede vieja.

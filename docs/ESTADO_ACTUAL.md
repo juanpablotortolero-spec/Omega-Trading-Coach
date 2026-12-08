@@ -13,6 +13,14 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Versionar el esquema de producción (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo` (`6f6d273`), PR contra `desarrollo`)
+
+- **[C] Objetivo.** Paso 1 de la auditoría del backend: que el esquema real (RLS, RPC, índices, buckets) se pueda revisar en el repo. Hasta hoy solo existía en producción (hallazgo C2).
+- **[C] Cambios.** `supabase/diagnostico/exportar-esquema.sql` (consulta de solo lectura sobre el catálogo que devuelve todo el esquema en un JSON), `supabase/esquema/README.md` y OPERACIONES §6 con los pasos.
+- **[C] Pruebas (nube).** La consulta se probó contra un Postgres 16 local con objetos de ejemplo (tablas, RLS, política, función `security definer`, trigger en `auth.users`, vista, enum, publicación): devuelve todas las secciones sin error.
+- **[P] No ejecutado.** La consulta no se corrió en producción: la corre Ricardo en el SQL Editor y el resultado (`esquema-produccion.json`) se agrega a este PR. Solo SQL de lectura y documentación: no se corrió el build.
+- **Siguiente paso.** Con el JSON, confirmar o descartar los hallazgos «verificar» de la auditoría (C2, A3, A4, M4, R5).
+
 ## Aplicado: quitar `broker_connections` (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/broker-aplicado-1796745784` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] SQL aplicado.** Ricardo corrió en el SQL Editor el diagnóstico y después el borrado de `supabase/sql/2026-12-08-quitar-broker-connections.sql`: «Success». Antes del borrado, el diagnóstico mostró que la tabla existía y estaba **vacía** (0 filas: nunca se guardaron credenciales), que solo `has_broker_connection(text)` la mencionaba y que no había vistas, llaves foráneas ni políticas RLS que dependieran de ella. Como no tenía datos, no hizo falta la aprobación del dueño (CLAUDE.md §6.7).
