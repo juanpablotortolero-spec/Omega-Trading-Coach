@@ -13,6 +13,13 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Clave publishable en `economic-calendar` (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/calendario-llave-publishable-1796748639` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Contexto.** PRs #10 y #11 publicados en `main`. Ricardo aplicó en producción `2026-12-08-seguridad-esquema.sql` y, después de publicar, `2026-12-08-limitar-lectura-profiles.sql` (ambos «Success»). Falta rotar la llave filtrada (OPERACIONES §7).
+- **[C] Cambio.** `economic-calendar` crea su cliente con la clave publishable de `SUPABASE_PUBLISHABLE_KEYS` (con respaldo en `SUPABASE_ANON_KEY`), para que el calendario siga funcionando al desactivar las claves heredadas. OPERACIONES §7 paso 2 dice cómo desplegarla.
+- **[P] No ejecutado.** La función no se desplegó ni se probó en Deno (no hay Deno en el entorno). Claude no despliega Edge Functions: la despliega una persona antes del paso 4 de OPERACIONES §7.
+- **Siguiente paso.** Desplegar `economic-calendar`, comprobar el calendario y rotar la llave.
+
 ## Seguridad del esquema (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/seguridad-esquema-1796746829` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Objetivo.** Corregir lo urgente que mostró el esquema real exportado (PR #9): la llave `service_role` escrita en tres triggers, el bucket de capturas público, la búsqueda de amigos que obligaba a exponer todos los correos y la política `delete` que faltaba en `core_mission_completions`.
