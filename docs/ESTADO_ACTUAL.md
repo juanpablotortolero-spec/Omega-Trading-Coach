@@ -17,8 +17,9 @@
 
 - **[C] Hecho por Ricardo en producción (contado por él).** `economic-calendar` desplegada con la clave publishable (PR #12) y el calendario carga al abrir sesión; `VITE_SUPABASE_ANON_KEY` en Vercel es `sb_publishable_`; Edge Functions `evaluador-reglas`, `generar-embeddings` y `omega-coach` borradas; llaves heredadas (`anon` y `service_role`) desactivadas; login, operaciones y calendario probados después.
 - **[C] Cambio.** `supabase/config.toml`: `verify_jwt = false` para `economic-calendar` (valida al usuario en su código; el chequeo de la plataforma no entiende las JWT signing keys). OPERACIONES §7 paso 5 con los pasos de la rotación del JWT secret.
-- **[P] Pendiente.** Migrar a JWT signing keys, desactivar Verify JWT en la función desde el dashboard, rotar, esperar 1 h 15 min y revocar el JWT secret heredado. Hasta entonces la llave filtrada todavía vale en el encabezado `Authorization`. Revisar el `.env.local` de cada uno (`sb_publishable_`).
-- **Siguiente paso.** Terminar OPERACIONES §7 paso 5; después, arreglos A1/A2/A5 de la auditoría (puntos Virtus desde el servidor).
+- **[C] JWT secret heredado revocado (contado por Ricardo).** El proyecto ya estaba migrado a JWT signing keys (llave actual ECC). Ricardo desactivó Verify JWT en `economic-calendar`, revocó el secreto heredado (pasó a *Revoked*) y probó login, calendario y operaciones. Con eso la llave `service_role` filtrada ya no sirve ni como `apikey` ni como `Authorization`.
+- **[P] Pendiente.** Revisar el `.env.local` de cada uno (`sb_publishable_`).
+- **Siguiente paso.** Arreglos A1/A2/A5 de la auditoría (puntos Virtus desde el servidor).
 
 ## Clave publishable en `economic-calendar` (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/calendario-llave-publishable-1796748639` desde `desarrollo`, PR contra `desarrollo`)
 
