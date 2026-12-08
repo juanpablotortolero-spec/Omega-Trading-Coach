@@ -32,7 +32,7 @@ Qué puede hacer hoy un usuario:
 | Otras librerías | `papaparse` (lectura de CSV) |
 | Estilos | CSS plano en un solo archivo global: `src/styles.css` con variables CSS. **No hay Tailwind ni librería de componentes.** |
 | Hosting | Vercel (SPA con rewrite a `index.html` en `vercel.json`). `main` es Production; `desarrollo` y cada PR generan un Preview Deployment. |
-| Tests / lint | No hay tests ni ESLint configurados. La verificación mínima es `npm run build`. |
+| Tests / lint | `node --test` para la lógica de `src/lib/` (Node 22.18+), ESLint 10, Prettier y CI en GitHub Actions. Detalle en [`docs/TESTING.md`](docs/TESTING.md). |
 
 ## 3. Estructura del repositorio
 
@@ -42,9 +42,10 @@ La app **no** está en la raíz: está en `trading-mind-coach/`. Todos los coman
 /                               ← raíz del repo
 ├── CLAUDE.md                   ← este archivo
 ├── REVIEW.md                   ← reglas para revisar PRs (sección 13)
-├── .claude/                    ← subagentes y skill `verify` (sección 14)
+├── .claude/                    ← subagentes, skill `verify` y permisos compartidos (`settings.json`)
 ├── .mcp.json                   ← servidor `supabase-omega` (solo lectura, sección 5)
-├── docs/                       ← ESTADO_ACTUAL.md, FLUJO_DE_RAMAS.md y CONEXIONES_MCP.md
+├── .github/workflows/ci.yml    ← CI: typecheck, lint, tests y build en cada PR
+├── docs/                       ← ESTADO_ACTUAL, FLUJO_DE_RAMAS, TESTING, OPERACIONES y CONEXIONES_MCP
 ├── *.jpg                       ← imágenes de referencia del diseño (no se usan en la app)
 └── trading-mind-coach/         ← la aplicación
     ├── package.json
@@ -110,6 +111,10 @@ npm install        # instalar dependencias (la primera vez o si cambió package-
 npm run dev        # servidor local en http://localhost:5173
 npm run build      # revisa tipos (tsc -b) y genera la build. Debe pasar antes de abrir un PR.
 npm run preview    # sirve la build en http://localhost:4173
+npm run typecheck  # solo revisa tipos
+npm run lint       # ESLint (meta: 0 errores)
+npm test           # tests de src/lib/*.test.ts con node --test
+npm run format -- <archivo>   # Prettier, solo en archivos que tocaste
 ```
 
 ## 5. Supabase: cómo se conecta y modelo de datos
@@ -199,7 +204,9 @@ La guía completa está en `trading-mind-coach/.claude/CLAUDE_INSTRUCTIONS.md`. 
 - Estilos: agrega clases en `src/styles.css`. No agregues Tailwind, CSS-in-JS ni librerías de UI sin aprobación.
 - Textos de la interfaz: en **español**. Comentarios del código: en español, explicando el *porqué*.
 - Nuevas páginas: regístralas en `src/App.tsx` con `lazy()` y en el menú de `MainLayout` si corresponde.
-- Antes de abrir un PR, corre `npm run build` desde `trading-mind-coach/` y confirma que pasa sin errores.
+- Antes de abrir un PR, corre `npm run typecheck`, `npm run lint`, `npm test` y `npm run build` desde `trading-mind-coach/` y confirma que pasan sin errores.
+- Toda lógica nueva o corregida en `src/lib/` lleva su test (`docs/TESTING.md`).
+- Prettier se aplica solo a los archivos que tocas (`npm run format -- <archivo>`), nunca a todo el proyecto: generaría conflictos con el trabajo del otro.
 
 ---
 
@@ -266,7 +273,7 @@ Los dos están haciendo cambios **en paralelo**, así que `desarrollo` cambia se
    - `db/<descripcion>` si el cambio es solo SQL
    - En los hilos de Proyectos de Claude la rama la asigna el sistema (`claude/…`): úsala, pero créala igual desde `origin/desarrollo`.
 3. **Trabajar con commits pequeños** y mensajes claros en español, en infinitivo (ej. "Agregar filtro por símbolo en Historial").
-4. **Verificar** (sección 13): `npm run build` desde `trading-mind-coach/`.
+4. **Verificar** (sección 13): typecheck, lint, tests y build desde `trading-mind-coach/`.
 5. **Push y PR contra `desarrollo`**, abierto como **borrador** hasta que la verificación pase. Cuerpo del PR en español (simple si es el dueño):
    - **Qué cambió**, visto desde el usuario
    - **Cómo probarlo** en el Preview de Vercel, paso a paso
@@ -339,8 +346,8 @@ Detente y pide confirmación si la tarea:
 
 Mismo orden que la skill [`verify`](.claude/skills/verify/SKILL.md). Está escrito aquí porque los hilos de Proyectos de Claude **no cargan** `.claude/agents/` ni `.claude/skills/`.
 
-1. **Preparar**: desde `trading-mind-coach/`, si falta `node_modules`, `npm ci`.
-2. **Build**: `npm run build` (revisa tipos con `tsc -b` y compila). Tiene que terminar sin errores. Hoy es la única comprobación automática que existe.
+1. **Preparar**: desde `trading-mind-coach/`, comprobar `node -v` (22.18 o más nuevo) y, si falta `node_modules`, `npm ci`.
+2. **Comprobaciones**: `npm run typecheck`, `npm run lint` (0 errores), `npm test` y `npm run build`. Las mismas corre el CI en cada PR; un PR con el CI en rojo no se mergea.
 3. **Revisión de código** del diff del PR con las reglas de [`REVIEW.md`](REVIEW.md) (en Claude Code, `/code-review`). Los hallazgos se corrigen o se anotan en la sección "Revisión" del cuerpo del PR.
 4. **Revisor obligatorio** (subagente `revisor`, Opus) si el cambio toca SQL, políticas RLS, Storage, Edge Functions, autenticación, puntos Virtus/medallas o el cálculo de P&L.
 5. **Ver la app** si el cambio es visual: `npm run dev` usa la base de **producción**; hazlo solo con una cuenta de prueba y sin crear datos reales, o deja la prueba para el Preview.
