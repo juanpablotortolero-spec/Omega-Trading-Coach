@@ -35,8 +35,8 @@ Solo hay una base de Supabase y es **producción**.
 
 **Limpieza pendiente tras quitar Tradovate (diciembre de 2026), la hace el dueño:**
 
-1. En Supabase → Edge Functions, borrar `tradovate-connect` y `tradovate-sync` si siguen desplegadas (ya no están en el repo).
-2. Revisar si la tabla `broker_connections` tiene filas: guardaba usuario y contraseña de Tradovate. Si tiene, decidir con Ricardo si se vacía o se borra la tabla con un `.sql` revisado (sección 6 de CLAUDE.md). No borrar las columnas `broker_source` e `is_auto_synced` de `operations`: hay operaciones viejas importadas que las usan.
+1. ~~En Supabase → Edge Functions, borrar `tradovate-connect` y `tradovate-sync`.~~ Hecho por Ricardo el 8/12/2026.
+2. Borrar la tabla `broker_connections` (guardaba usuario y contraseña de Tradovate sin cifrar) y la función `has_broker_connection` con `trading-mind-coach/supabase/sql/2026-12-08-quitar-broker-connections.sql`: primero su PASO 1 (solo lectura), después el PASO 2 **solo con la aprobación escrita del dueño** (sección 6 de CLAUDE.md). No borrar las columnas `broker_source` e `is_auto_synced` de `operations`: hay operaciones viejas importadas que las usan.
 
 ## 5. Llaves y variables
 
