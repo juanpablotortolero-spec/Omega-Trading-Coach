@@ -8,12 +8,12 @@ Documento vivo, adaptado del de Mi bella dama. Cada PR que cierra un paso marca 
 
 | Capa | Estado | Evidencia o hueco |
 |---|---|---|
-| Unitarias (`src/lib/`) | **Empezada** | 23 tests en 4 módulos (`virtus`, `tradeMetrics`, `risk`, `disciplineScore`). Sin tests: `csvSync`, `missionCatalog`, `medals`, `omegaCoachTemplates`, `omegaRecap`, `journalExport`, `calendar`, `economicCalendar`, y la lógica que vive dentro de `api.ts` (3.482 líneas) y de las páginas. |
+| Unitarias (`src/lib/`) | **Empezada** | 23 tests en 4 módulos (`virtus`, `tradeMetrics`, `risk`, `disciplineScore`). Sin tests: `missionCatalog`, `medals`, `omegaCoachTemplates`, `omegaRecap`, `journalExport`, `calendar`, `economicCalendar`, y la lógica que vive dentro de `api.ts` (3.482 líneas) y de las páginas. |
 | Tipos y lint | **Hecho** | `typecheck` y `lint` (0 errores) en CI. |
 | Dependencias | **Hecho (paso 1)** | `npm audit --omit=dev --audit-level=high` en CI. |
 | Cobertura | **Medida una vez (paso 2)** | [Informe](TESTING.md#cobertura-medida-una-vez-8-de-diciembre-de-2026). Sin meta de porcentaje. |
 | Base de datos y RLS | **Hueco** | Las políticas solo se revisan a mano. No hay base de pruebas: la única es producción. |
-| Edge Functions (Deno) | **Hueco** | Sin tests de `economic-calendar`, `tradovate-connect`, `tradovate-sync`. |
+| Edge Functions (Deno) | **Hueco** | Sin tests de `economic-calendar` (la única Edge Function desde que se quitó Tradovate). |
 | Componentes React | **Hueco, no prioritario** | Se cubren mejor sacando la lógica a `src/lib/` (ver «Código limpio» en CLAUDE.md). |
 | E2E en navegador | **Hueco** | Ningún recorrido automático. |
 | Rendimiento | **Sin medir** | JS principal ~496 kB sin comprimir (~144 kB gzip) en el build del 7/12; sin presupuesto ni Lighthouse. |
@@ -27,11 +27,11 @@ Un PR pequeño por paso. Los pasos con **(OK)** necesitan el visto bueno de Rica
 |---|---|---|
 | 1 | `npm audit` de dependencias de producción en CI | **Hecho** (este PR) |
 | 2 | Medir la cobertura una vez | **Hecho** (este PR) |
-| 3 | Unitarias del lector de CSV por broker (Tradovate, NinjaTrader, TradingView, Lucid) con archivos de ejemplo ficticios; de paso, separar cada broker en una **estrategia** | Pendiente |
+| 3 | Unitarias de las cuentas de fondeo cargadas a mano: distancia al drawdown por tipo (EOD, trailing, diario), objetivo de ganancia, payouts; separar las reglas a `src/lib/` | Pendiente |
 | 4 | Unitarias de misiones, medallas y plantillas del Coach (`missionCatalog`, `medals`, `omegaCoachTemplates`, `omegaRecap`) | Pendiente |
 | 5 | Sacar lógica pura de `api.ts` y de `JournalEntry`/`Estadisticas` a `src/lib/*-rules.ts`, con tests, **solo cuando una tarea toque esa parte** | Continuo |
 | 6 | Presupuesto de tamaño del build en CI y medición con Lighthouse en local (rendimiento de una persona) | Pendiente |
-| 7 | Tests de las Edge Functions con `deno test` y un adaptador falso de Tradovate (OK: Deno en CI) | Pendiente |
+| 7 | Tests de `economic-calendar` con `deno test` y un proveedor falso (OK: Deno en CI) | Pendiente |
 | 8 | Tests de RLS y de los `.sql` sobre un Postgres desechable en Docker, nunca contra producción (OK: Docker) | Pendiente |
 | 9 | 3 o 4 recorridos E2E con Playwright y Supabase simulado: login, journal del día, quiz post-sesión (OK: dependencia nueva) | Pendiente |
 | Después | Accesibilidad automática (axe), regresión visual | Sin fecha |

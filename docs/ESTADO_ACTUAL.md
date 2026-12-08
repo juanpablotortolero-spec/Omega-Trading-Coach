@@ -13,6 +13,15 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Quitar la conexión con brokers (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/quitar-brokers-1796744400` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Decisión de Ricardo.** No se usará conexión con brokers (Tradovate por API ni importación por CSV/tabla pegada): las operaciones se cargan a mano y Conexiones queda solo para crear a mano la réplica de cada cuenta de fondeo. Motivo técnico: Tradovate no da acceso por API a cuentas de prop firm ni de evaluación.
+- **[C] Estado previo.** La importación ya no tenía pantalla desde `5dbd3c4` (26/8/2026); el código seguía en el repo sin uso.
+- **[C] Cambios.** Borrados `src/lib/csvSync.ts`, `src/lib/tradovateApi.ts`, `src/components/TradovateConnectModal.tsx`, `insertSyncedOperations` y `SyncedTradeInput` de `api.ts`, las Edge Functions `tradovate-connect`, `tradovate-sync` y `_shared/tradovate.ts`, 18 reglas CSS sin uso y la dependencia `papaparse` (+ `@types/papaparse`). Se conservan la lectura de `broker_source` e `is_auto_synced` y la etiqueta «Sincronizado» del journal, para las operaciones viejas importadas. CLAUDE.md, OPERACIONES y PIRAMIDE_TESTING actualizados.
+- **[C] Pruebas (nube, Node 22.23.5).** `typecheck` y `build` correctos; `lint` 0 errores; `npm test` 23/23.
+- **[P] Pendiente del dueño.** Borrar las funciones desplegadas en Supabase y decidir qué hacer con `broker_connections`, que puede guardar contraseñas de Tradovate ([OPERACIONES §4](OPERACIONES.md)). No se escribió SQL.
+- **Siguiente paso.** Ricardo prueba Conexiones y el journal en el Preview y mergea.
+
 ## Plan de pirámide de testing, código limpio y auditoría de dependencias (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/piramide-clean-code-1796742844` desde la rama del PR #4, PR contra `desarrollo`)
 
 - **[C] Objetivo.** Llevar a Omega el enfoque de robustez de Mi bella dama: pirámide de testing con plan por pasos, rendimiento medible y reglas de código limpio y patrones.
