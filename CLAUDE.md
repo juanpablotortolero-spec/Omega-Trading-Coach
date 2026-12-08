@@ -142,7 +142,7 @@ Cada colaborador necesita su propio `trading-mind-coach/.env.local` con las dos 
 - **Plan:** `trading_plan`, `weekday_playbook`, `user_rule_chunks`.
 - **Virtus y misiones:** `virtus_events` (ledger de puntos), `medal_unlocks`, `weekly_missions`, `ai_missions` (nombre heredado, hoy la usan las misiones por reglas), `core_mission_completions`, `goal_notes` (diario de metas, antes `goal_progress_events`).
 - **Fondeo:** `funding_accounts`, `funding_account_balance_events`, `funding_payouts`, `journal_funding_accounts`, `operation_funding_accounts`.
-- **Conexiones (sin uso):** `broker_connections` guardaba credenciales de Tradovate; la app ya no la usa. No se borra sin aprobación del dueño (sección 6).
+- **Conexiones con brokers:** ya no existen. La tabla `broker_connections` y la función `has_broker_connection` se borraron el 8/12/2026 (`supabase/sql/2026-12-08-quitar-broker-connections.sql`). Las columnas `broker_source` e `is_auto_synced` de `operations` se conservan para las operaciones viejas importadas.
 - **Social:** `profiles`, `friend_requests`, `journal_shares`, `entry_feedback`, `agoras`, `agora_members`, `agora_join_requests`, `agora_messages`, `agora_files`.
 - **Funciones RPC:** `apply_funding_account_pnl`, `apply_mission_progress`, `is_agora_member`, `is_agora_owner`, `search_agoras`, `get_friend_virtus_stage`, `get_agora_member_virtus_stage`, `match_trades`, entre otras.
 - **Storage (buckets):** `journal-screenshots` y `agora-files`.

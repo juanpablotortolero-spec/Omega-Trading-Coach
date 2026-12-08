@@ -13,13 +13,20 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Aplicado: quitar `broker_connections` (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/broker-aplicado-1796745784` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] SQL aplicado.** Ricardo corrió en el SQL Editor el diagnóstico y después el borrado de `supabase/sql/2026-12-08-quitar-broker-connections.sql`: «Success». Antes del borrado, el diagnóstico mostró que la tabla existía y estaba **vacía** (0 filas: nunca se guardaron credenciales), que solo `has_broker_connection(text)` la mencionaba y que no había vistas, llaves foráneas ni políticas RLS que dependieran de ella. Como no tenía datos, no hizo falta la aprobación del dueño (CLAUDE.md §6.7).
+- **[C] Cambios.** CLAUDE.md §5, OPERACIONES §4 y el pendiente del bloque anterior, marcados como hechos.
+- **[P] No ejecutado.** `database.types.ts` sigue listando la tabla y la función (archivo ya marcado como desactualizado; se regenera aparte). Solo documentación: no se corrió el build.
+- **Siguiente paso.** Ninguno para brokers.
+
 ## Quitar la conexión con brokers (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/quitar-brokers-1796744400` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Decisión de Ricardo.** No se usará conexión con brokers (Tradovate por API ni importación por CSV/tabla pegada): las operaciones se cargan a mano y Conexiones queda solo para crear a mano la réplica de cada cuenta de fondeo. Motivo técnico: Tradovate no da acceso por API a cuentas de prop firm ni de evaluación.
 - **[C] Estado previo.** La importación ya no tenía pantalla desde `5dbd3c4` (26/8/2026); el código seguía en el repo sin uso.
 - **[C] Cambios.** Borrados `src/lib/csvSync.ts`, `src/lib/tradovateApi.ts`, `src/components/TradovateConnectModal.tsx`, `insertSyncedOperations`, `SyncedTradeInput` y `ensureJournalEntryForDate` (solo los usaba la importación) de `api.ts`, las Edge Functions `tradovate-connect`, `tradovate-sync` y `_shared/tradovate.ts`, 18 reglas CSS sin uso y la dependencia `papaparse` (+ `@types/papaparse`). Se conservan la lectura de `broker_source` e `is_auto_synced` y la etiqueta «Sincronizado» del journal, para las operaciones viejas importadas. CLAUDE.md, OPERACIONES y PIRAMIDE_TESTING actualizados.
 - **[C] Pruebas (nube, Node 22.23.5).** `typecheck` y `build` correctos; `lint` 0 errores; `npm test` 23/23.
-- **[P] Pendiente.** Las Edge Functions desplegadas ya las borró Ricardo (8/12). Falta aplicar `supabase/sql/2026-12-08-quitar-broker-connections.sql` (borra `broker_connections` y `has_broker_connection`), con aprobación escrita del dueño. No se pudo consultar producción desde el hilo de Proyectos (la conexión a Supabase está bloqueada ahí): las filas de la tabla **no se contaron**. La app no depende de ese SQL, así que el PR se puede mergear antes o después.
+- **[C] Hecho después (ver bloque de arriba).** Las Edge Functions desplegadas las borró Ricardo (8/12) y el SQL ya está aplicado. Texto original: faltaba aplicar `supabase/sql/2026-12-08-quitar-broker-connections.sql` (borra `broker_connections` y `has_broker_connection`), con aprobación escrita del dueño. No se pudo consultar producción desde el hilo de Proyectos (la conexión a Supabase está bloqueada ahí): las filas de la tabla **no se contaron**. La app no depende de ese SQL, así que el PR se puede mergear antes o después.
 - **Siguiente paso.** Ricardo prueba Conexiones y el journal en el Preview y mergea.
 
 ## Plan de pirámide de testing, código limpio y auditoría de dependencias (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/piramide-clean-code-1796742844` desde la rama del PR #4, PR contra `desarrollo`)
