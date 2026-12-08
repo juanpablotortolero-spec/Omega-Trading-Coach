@@ -18,7 +18,7 @@ Qué puede hacer hoy un usuario:
 - **Barra de Ataraxia**: índice de disciplina en vivo (Supabase Realtime) con intervención si el usuario entra en zona de Miedo/Indisciplina.
 - **Omega Coach**: dashboard de coaching con briefings, misiones y recaps semanal/mensual. **Ya no usa IA**: desde septiembre de 2026 todo se genera con reglas y plantillas fijas (`src/lib/omegaCoachTemplates.ts`, `src/lib/disciplineScore.ts`). No vuelvas a agregar llamadas a la API de Anthropic ni a otra IA sin que el dueño lo pida.
 - **Cuentas de fondeo**: cuentas de prop firm, saldo, eventos de balance y payouts.
-- **Conexiones**: importar trades por CSV (Tradovate, NinjaTrader, TradingView, Lucid) o sincronizar con la API de Tradovate.
+- **Conexiones**: crear y administrar a mano las cuentas de fondeo (una réplica de cada cuenta comprada en la prop firm: tipo EVAL/PA, saldo inicial, objetivo, drawdown EOD/trailing/diario). **No hay conexión con brokers**: las operaciones se cargan a mano en el journal (decisión de diciembre de 2026; ver `docs/ESTADO_ACTUAL.md`).
 - **Social**: amigos, compartir entradas del journal, feedback, y **Ágoras** (grupos con mensajes, miembros y archivos).
 - **Buzón**: notificaciones internas. **Perfil** y **Logros**.
 
@@ -29,7 +29,6 @@ Qué puede hacer hoy un usuario:
 | Frontend | React 18 + TypeScript 5 (modo `strict`) + Vite 5 |
 | Rutas | React Router 7 (`react-router-dom`), páginas cargadas con `lazy()` |
 | Datos y auth | Supabase (`@supabase/supabase-js` v2): Postgres, Auth, Storage, Realtime, Edge Functions |
-| Otras librerías | `papaparse` (lectura de CSV) |
 | Estilos | CSS plano en un solo archivo global: `src/styles.css` con variables CSS. **No hay Tailwind ni librería de componentes.** |
 | Hosting | Vercel (SPA con rewrite a `index.html` en `vercel.json`). `main` es Production; `desarrollo` y cada PR generan un Preview Deployment. |
 | Tests / lint | `node --test` para la lógica de `src/lib/` (Node 22.18+), ESLint 10, Prettier y CI en GitHub Actions. Detalle en [`docs/TESTING.md`](docs/TESTING.md). |
@@ -67,15 +66,13 @@ La app **no** está en la raíz: está en `trading-mind-coach/`. Todos los coman
     │       ├── virtus.ts, medals.ts, missionCatalog.ts, disciplineScore.ts
     │       ├── omegaCoachTemplates.ts, omegaRecap.ts
     │       ├── tradeMetrics.ts, risk.ts, calendar.ts
-    │       ├── csvSync.ts, tradovateApi.ts, economicCalendar.ts
+    │       ├── economicCalendar.ts
     │       └── journalExport.ts, presence.ts, desktopNotifications.ts
     ├── supabase/
     │   ├── config.toml
     │   ├── functions/          ← Edge Functions (Deno)
     │   │   ├── economic-calendar/
-    │   │   ├── tradovate-connect/
-    │   │   ├── tradovate-sync/
-    │   │   └── _shared/        ← cors.ts, tradovate.ts
+    │   │   └── _shared/        ← cors.ts
     │   ├── sql/                ← scripts SQL con fecha (ver sección 6)
     │   └── *.sql               ← scripts SQL sueltos ya aplicados (históricos)
     └── .claude/
@@ -145,7 +142,7 @@ Cada colaborador necesita su propio `trading-mind-coach/.env.local` con las dos 
 - **Plan:** `trading_plan`, `weekday_playbook`, `user_rule_chunks`.
 - **Virtus y misiones:** `virtus_events` (ledger de puntos), `medal_unlocks`, `weekly_missions`, `ai_missions` (nombre heredado, hoy la usan las misiones por reglas), `core_mission_completions`, `goal_notes` (diario de metas, antes `goal_progress_events`).
 - **Fondeo:** `funding_accounts`, `funding_account_balance_events`, `funding_payouts`, `journal_funding_accounts`, `operation_funding_accounts`.
-- **Conexiones:** `broker_connections`.
+- **Conexiones (sin uso):** `broker_connections` guardaba credenciales de Tradovate; la app ya no la usa. No se borra sin aprobación del dueño (sección 6).
 - **Social:** `profiles`, `friend_requests`, `journal_shares`, `entry_feedback`, `agoras`, `agora_members`, `agora_join_requests`, `agora_messages`, `agora_files`.
 - **Funciones RPC:** `apply_funding_account_pnl`, `apply_mission_progress`, `is_agora_member`, `is_agora_owner`, `search_agoras`, `get_friend_virtus_stage`, `get_agora_member_virtus_stage`, `match_trades`, entre otras.
 - **Storage (buckets):** `journal-screenshots` y `agora-files`.
@@ -155,8 +152,7 @@ Ojo: `src/lib/database.types.ts` está **desactualizado**. Todavía lista tablas
 ### Edge Functions (`trading-mind-coach/supabase/functions/`)
 
 - `economic-calendar`: trae el calendario económico desde el servidor (evita problemas de CORS).
-- `tradovate-connect`: conecta la cuenta de Tradovate del usuario.
-- `tradovate-sync`: trae las operaciones cerradas de hoy desde Tradovate. No escribe en la base; el navegador las guarda con la misma lógica que el CSV.
+- Las funciones `tradovate-connect` y `tradovate-sync` se quitaron del repo en diciembre de 2026 (no hay conexión con brokers). Si siguen desplegadas en Supabase, se borran desde el dashboard (ver `docs/OPERACIONES.md`).
 
 ### Consultar Supabase y Vercel desde Claude Code
 
@@ -394,7 +390,7 @@ Rige para código **nuevo o tocado**. Modelos a imitar: `src/lib/tradeMetrics.ts
 - **Una responsabilidad por módulo y por función; nombres que explican la intención.** Si una función necesita un comentario para explicar *qué* hace, extraerla y nombrarla. El comentario queda para el *porqué*.
 - **Separar lógica de datos y de pantalla.** Reglas puras (cálculos, validaciones, transformaciones) en `src/lib/<tema>-rules.ts` o en el módulo de su tema, sin importar `supabaseClient`; acceso a Supabase en `api.ts` (o en un archivo `src/lib/<tema>Api.ts` cuando se separe una parte); los componentes solo muestran y llaman. Así la lógica se prueba con `node --test` sin red.
 - **Sin números ni textos mágicos:** constantes con nombre (como `RISK_LOCK_DANGER_PCT`). Si un valor está duplicado entre el navegador y una Edge Function, comentarlo en los dos lados.
-- **Errores explícitos:** validar los datos al entrar (CSV, respuestas de Tradovate, formularios); mensajes al usuario en español y sin detalles internos; no tragar errores de Supabase con un `catch` vacío sin un comentario que diga por qué es seguro.
+- **Errores explícitos:** validar los datos al entrar (formularios, respuestas de servicios externos); mensajes al usuario en español y sin detalles internos; no tragar errores de Supabase con un `catch` vacío sin un comentario que diga por qué es seguro.
 - **Toda lógica nueva o corregida lleva su test** (`docs/TESTING.md`). Un arreglo de bug empieza por un test que falla.
 - **Sin duplicación ni abstracción prematura:** reutilizar lo que existe; un patrón se usa por un problema concreto, no por su nombre.
 
@@ -402,8 +398,8 @@ Rige para código **nuevo o tocado**. Modelos a imitar: `src/lib/tradeMetrics.ts
 
 | Patrón | Problema que resuelve | Dónde en Omega |
 |---|---|---|
-| **Strategy** (estrategia) | Varias formas de hacer lo mismo que hoy se eligen con cadenas de `if`. | Un lector por broker en la importación de CSV (Tradovate, NinjaTrader, TradingView, Lucid), todos con la misma firma. |
-| **Adapter** (adaptador) | Que el resto del código dependa de una interfaz propia y no del servicio externo. | API de Tradovate (`tradovateApi.ts`, `_shared/tradovate.ts`) y calendario económico; en tests se cambia por uno falso. |
+| **Strategy** (estrategia) | Varias formas de hacer lo mismo que hoy se eligen con cadenas de `if`. | Reglas que cambian por tipo: por ejemplo, el drawdown de una cuenta de fondeo (EOD, trailing, diario) como una función por tipo con la misma firma. A veces basta una tabla de datos en vez de clases. |
+| **Adapter** (adaptador) | Que el resto del código dependa de una interfaz propia y no del servicio externo. | Calendario económico (`economicCalendar.ts` y su Edge Function); en tests se cambia por uno falso. |
 | **Inyección de dependencias** | Probar sin servicios reales. | Pasar el reloj (`now`), el cliente o el adaptador como parámetro a la lógica que los necesita, en vez de importarlos adentro. |
 | **Funciones puras + datos de entrada** | Cálculos repetidos en varias pantallas que se desincronizan. | Métricas, puntaje de disciplina, Virtus: una sola función en `src/lib/` usada por todas las pantallas. |
 

@@ -31,7 +31,12 @@ Solo hay una base de Supabase y es **producción**.
 
 ## 4. Edge Functions
 
-`economic-calendar`, `tradovate-connect` y `tradovate-sync` se despliegan a mano, por una persona, desde su computador. **[P]** Documentar aquí el comando exacto que se usa y quién tiene acceso.
+`economic-calendar` es la única Edge Function del repo; se despliega a mano, por una persona, desde su computador. **[P]** Documentar aquí el comando exacto que se usa y quién tiene acceso.
+
+**Limpieza pendiente tras quitar Tradovate (diciembre de 2026), la hace el dueño:**
+
+1. ~~En Supabase → Edge Functions, borrar `tradovate-connect` y `tradovate-sync`.~~ Hecho por Ricardo el 8/12/2026.
+2. Borrar la tabla `broker_connections` (guardaba usuario y contraseña de Tradovate sin cifrar) y la función `has_broker_connection` con `trading-mind-coach/supabase/sql/2026-12-08-quitar-broker-connections.sql`: primero su PASO 1 (solo lectura, activo), después el PASO 2 (comentado) **solo con la aprobación escrita del dueño** (sección 6 de CLAUDE.md). No borrar las columnas `broker_source` e `is_auto_synced` de `operations`: hay operaciones viejas importadas que las usan.
 
 ## 5. Llaves y variables
 
