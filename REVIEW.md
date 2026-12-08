@@ -14,7 +14,8 @@ Las leen la revisión de código (`/code-review`) y el subagente `revisor` antes
 6. **Sin IA de vuelta.** Nada de llamadas a la API de Anthropic ni a otra IA sin pedido expreso del dueño.
 7. **Errores visibles.** Los errores de Supabase y de Edge Functions se muestran al usuario en español (`readFunctionErrorMessage`) y no se tragan en silencio.
 8. **Lógica sin test.** Lógica nueva o corregida en `src/lib/` sin su `*.test.ts`, o un test que no ejecuta el código real.
-9. **Interfaz.** Textos en español; colores con las variables de `:root`; sin `<select>` genérico; estados de carga y vacíos.
+9. **Código limpio** (CLAUDE.md sección 16): lógica de cálculo dentro de un componente o de `api.ts` que debería estar en `src/lib/`, números mágicos, `catch` vacío sin explicación.
+10. **Interfaz.** Textos en español; colores con las variables de `:root`; sin `<select>` genérico; estados de carga y vacíos.
 
 ## Qué no marcar
 

@@ -13,6 +13,15 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Plan de pirámide de testing, código limpio y auditoría de dependencias (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/piramide-clean-code-1796742844` desde la rama del PR #4, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Llevar a Omega el enfoque de robustez de Mi bella dama: pirámide de testing con plan por pasos, rendimiento medible y reglas de código limpio y patrones.
+- **[C] Cambios.** `docs/PIRAMIDE_TESTING.md` (estado por capa y plan de 9 pasos); CLAUDE.md sección 16 «Código limpio y patrones de diseño»; regla 9 en REVIEW.md; `npm audit --omit=dev --audit-level=high` en CI; cobertura medida una vez y auditoría de dependencias en TESTING.md; `react-router` 7.18.2 → 7.18.7 y `source-map-js` por `npm audit fix` (solo `package-lock.json`).
+- **[C] Pruebas (nube, Node 22.23.5).** `npm audit --omit=dev --audit-level=high` 0 avisos; `npm test` 23/23; `lint` 0 errores; `typecheck` y `build` correctos.
+- **[P] No ejecutado.** Lighthouse y medición de consultas (pasos del plan); el CI en GitHub se ve en el PR.
+- **[P] Riesgo.** Depende del PR #4 (usa su CI): mergear el #4 primero. Subida de parche de `react-router`: probar en el Preview la navegación entre pantallas.
+- **Siguiente paso.** Paso 3 del plan: tests y estrategia por broker del lector de CSV.
+
 ## CI, lint, permisos compartidos, primeros tests y operaciones (7 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/ci-lint-tests-1796673490` desde `desarrollo` (`ce6a19b`), PR contra `desarrollo`)
 
 - **[C] Objetivo.** Traer de Mi bella dama los puntos 1 a 5 que Ricardo aprobó: CI, typecheck + ESLint + Prettier, permisos compartidos de Claude, primeros tests y documento de operaciones. La copia de seguridad de Supabase (punto 6) quedó descartada.
