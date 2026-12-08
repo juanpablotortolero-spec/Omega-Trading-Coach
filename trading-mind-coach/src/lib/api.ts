@@ -2646,16 +2646,20 @@ export async function getDisciplineInputsByDate(userId: string): Promise<Record<
 
 export type ProfileMatch = { id: string; email: string; label: string };
 
+/**
+ * Busca un perfil por correo EXACTO con la RPC `find_profile_by_email`
+ * (supabase/sql/2026-12-08-seguridad-esquema.sql). Antes se leía `profiles`
+ * con `ilike`, lo que obligaba a que cualquiera pudiera leer los correos de
+ * todos los usuarios y además aceptaba comodines como `%@gmail.com`.
+ */
 export async function searchProfileByEmail(email: string): Promise<ProfileMatch | null> {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, email, display_name')
-    .ilike('email', email.trim())
-    .maybeSingle();
+  const { data, error } = await supabase.rpc('find_profile_by_email', { p_email: email.trim() });
 
   if (error) throw error;
-  if (!data) return null;
-  return { id: data.id, email: data.email, label: data.display_name || data.email };
+  const rows = (data ?? []) as { id: string; email: string; display_name: string | null }[];
+  const match = rows[0];
+  if (!match) return null;
+  return { id: match.id, email: match.email, label: match.display_name || match.email };
 }
 
 export type FriendRequestStatus = 'pending' | 'accepted' | 'rejected';

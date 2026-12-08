@@ -13,6 +13,15 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Seguridad del esquema (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/seguridad-esquema-1796746829` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Corregir lo urgente que mostró el esquema real exportado (PR #9): la llave `service_role` escrita en tres triggers, el bucket de capturas público, la búsqueda de amigos que obligaba a exponer todos los correos y la política `delete` que faltaba en `core_mission_completions`.
+- **[C] Cambios.** `supabase/sql/2026-12-08-seguridad-esquema.sql` (quita los triggers `Filtro_Omega_Reglas`, `Memoria_Omega`, `Omega_Coach_Evaluador`; `journal-screenshots` privado, 10 MB, solo imágenes; quien recibe un journal compartido puede firmar sus capturas; `delete` propio en `core_mission_completions`; RPC `find_profile_by_email`). `supabase/sql/2026-12-08-limitar-lectura-profiles.sql` (cada uno solo lee perfiles con los que tiene relación). `searchProfileByEmail` usa la RPC con correo exacto. OPERACIONES §7: rotar la llave.
+- **[C] Pruebas (nube, Node 22).** Los dos `.sql` corridos dos veces seguidas contra un Postgres 16 local con tablas de ejemplo: sin errores. `typecheck` y `build` correctos; `lint` 0 errores (11 avisos previos); `npm test` 23/23.
+- **[P] No ejecutado.** Nada contra producción. Falta: aplicar el primer `.sql`, mergear, publicar en `main`, aplicar el segundo `.sql` y rotar la llave (OPERACIONES §7).
+- **[P] Riesgo.** El segundo `.sql` antes de publicar el código en `main` rompe la búsqueda de amigos por correo. Rotar la llave con el navegador todavía en la `anon` heredada deja la app sin conexión.
+- **Siguiente paso.** Ricardo aplica el primer `.sql` y prueba el Preview.
+
 ## Aplicado: quitar `broker_connections` (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/broker-aplicado-1796745784` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] SQL aplicado.** Ricardo corrió en el SQL Editor el diagnóstico y después el borrado de `supabase/sql/2026-12-08-quitar-broker-connections.sql`: «Success». Antes del borrado, el diagnóstico mostró que la tabla existía y estaba **vacía** (0 filas: nunca se guardaron credenciales), que solo `has_broker_connection(text)` la mencionaba y que no había vistas, llaves foráneas ni políticas RLS que dependieran de ella. Como no tenía datos, no hizo falta la aprobación del dueño (CLAUDE.md §6.7).
