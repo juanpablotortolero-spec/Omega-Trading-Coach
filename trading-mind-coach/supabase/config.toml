@@ -385,6 +385,12 @@ deno_version = 2
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
+# La función valida al usuario en su propio código (auth.getUser). El chequeo
+# "Verify JWT" de la plataforma solo entiende el JWT secret heredado: con las
+# JWT signing keys (rotación de diciembre de 2026) rechazaría las sesiones nuevas.
+[functions.economic-calendar]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

@@ -55,7 +55,7 @@ Alternativa: en Claude Code local con el servidor `supabase-omega` (solo lectura
 
 Repetirlo cada vez que se aplica un `.sql` nuevo, para que la foto no quede vieja.
 
-## 7. Rotar la llave `service_role` filtrada (diciembre de 2026)
+## 7. Rotar la llave `service_role` filtrada (hecho el 8/12/2026; se deja como guía)
 
 Por qué: hasta el 8/12/2026 la llave `service_role` heredada (un JWT) estaba escrita dentro de tres triggers de `operations`. Quien viera el esquema podía usarla para saltarse RLS y leer o borrar todo. El `.sql` `2026-12-08-seguridad-esquema.sql` quita los triggers; esta sección retira la llave. Guía oficial: [Rotate a leaked API key](https://supabase.com/docs/guides/security/rotate-leaked-api-keys).
 
@@ -65,5 +65,10 @@ Lo hace una persona (el dueño o Ricardo), **después** de aplicar ese `.sql`:
 2. **Revisar las Edge Functions.** En Supabase → Edge Functions, borrar `evaluador-reglas`, `generar-embeddings` y `omega-coach` si siguen ahí (eran de la IA). `economic-calendar` crea su cliente con `SUPABASE_ANON_KEY`; si esa variable es la `anon` heredada, el paso 4 la apaga y el calendario responde 401. **Antes del paso 4**, desplegar la versión de `economic-calendar` que lee la clave publishable de `SUPABASE_PUBLISHABLE_KEYS` (PR «Usar la clave publishable en economic-calendar», diciembre de 2026): desde `trading-mind-coach/`, `npx supabase functions deploy economic-calendar --project-ref <ref>`, o pegar el código en el editor de la función en el dashboard. Después abrir el calendario económico en producción y confirmar que carga.
 3. **Si hace falta una llave de servidor**, crear una **secret** nueva en Settings → API Keys (hoy ningún código del repo la usa).
 4. **Desactivar las llaves heredadas** en Settings → API Keys (legacy keys → disable). Eso apaga la `service_role` filtrada y también la `anon` heredada. **No volver a activarlas**: reactivarlas revive la llave filtrada.
-5. **Revocar el JWT secret heredado** siguiendo la guía de [JWT Signing Keys](https://supabase.com/docs/guides/auth/signing-keys). Cuidado: si el proyecto todavía firma las sesiones con ese secreto, primero hay que pasar a signing keys o se cierran todas las sesiones. Hacerlo en un horario sin usuarios.
+5. **Revocar el JWT secret heredado** ([JWT signing keys](https://supabase.com/docs/guides/auth/signing-keys)). La llave filtrada es un JWT firmado con ese secreto: mientras siga activo, mandada en `Authorization` todavía vale como `service_role`. En Project Settings → JWT Keys:
+   1. **Migrate JWT secret** (importa el secreto y crea una llave nueva en *Standby*; no cambia nada para los usuarios). Si en *JWT Signing Keys* ya hay una **Current key** ECC/RSA y el secreto heredado está en *Previously used*, el proyecto ya está migrado y rotado: saltar a los subpasos 2 y 5. Así estaba Omega en diciembre de 2026.
+   2. En **Edge Functions → `economic-calendar` → Details**, desactivar **Verify JWT** (en el repo: `verify_jwt = false` en `supabase/config.toml`). Ese chequeo solo entiende el secreto heredado y rechazaría las sesiones nuevas; la función ya valida al usuario con `auth.getUser`.
+   3. **Rotate keys**.
+   4. Esperar al menos el tiempo de vida del token más 15 minutos (1 h 15 min con tokens de 1 hora), para que todos renueven su sesión.
+   5. En *Previously used*, revocar el secreto heredado (requisito: las llaves heredadas ya desactivadas, paso 4).
 6. Probar en producción: iniciar sesión, guardar una operación, abrir Social y el calendario económico. Anotar en `docs/ESTADO_ACTUAL.md` qué se hizo y cuándo.
