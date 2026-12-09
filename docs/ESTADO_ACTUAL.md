@@ -20,6 +20,8 @@
 - **[C] Pruebas (nube).** Build servida con las cabeceras de `vercel.json` y abierta en Chromium: el login carga, las fuentes Cinzel e Inter cargan y no hay violaciones de CSP (ni al intentar iniciar sesión). `typecheck`, `lint`, `npm test` y `build` OK.
 - **[P] Decidido no hacer.** CORS de la Edge Function sigue en `'*'` (exige el token del usuario; limitarlo obliga a listar cada Preview). `npm audit`: quedan 2 avisos de Vite/esbuild que solo afectan al servidor de desarrollo; el arreglo es subir Vite de 5 a 8 (cambio mayor, otro PR con aprobación).
 - **[P] No ejecutado.** Redesplegar `economic-calendar` (lo hace Ricardo). M8: revisar en Supabase → Authentication que la contraseña mínima sea 8 y que "Leaked password protection" esté activa.
+- **[C] Revisión.** Subagente revisor (Opus): sin hallazgos altos ni medios. Agregado `assets.vercel.com` a `font-src` (barra de comentarios de los Previews). La CSP supone que `VITE_SUPABASE_URL` es `*.supabase.co`.
+- **[P] Al traer este cambio.** `git pull` borra la carpeta local `supabase/.temp/`; si el CLI la modificó y el pull se queja, `git checkout -- supabase/.temp trading-mind-coach/supabase/.temp` antes. Para desplegar funciones, usar `--project-ref` o volver a correr `supabase link`.
 - **Siguiente paso.** Probar el Preview: iniciar sesión, journal con capturas, calendario y Realtime de Ataraxia sin errores de CSP en la consola.
 
 ## Permisos de las tablas de cuentas de fondeo (9 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
