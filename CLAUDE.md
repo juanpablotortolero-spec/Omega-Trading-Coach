@@ -1,6 +1,6 @@
 # CLAUDE.md — Omega Trading Coach
 
-Este archivo define cómo trabaja Claude en este repositorio. Lo leen todas las sesiones de Claude Code de todos los colaboradores. Respétalo siempre. Si algo de este archivo choca con lo que ves en el código, avisa a quien te habla en vez de adivinar.
+Este archivo define cómo trabaja Claude en este repositorio. Lo leen todas las sesiones de Claude Code de los dos colaboradores. Cada regla dice por qué existe: si una situación no encaja con el motivo, o algo de este archivo choca con lo que ves en el código, avisa a quien te habla en vez de adivinar.
 
 ---
 
@@ -41,7 +41,7 @@ La app **no** está en la raíz: está en `trading-mind-coach/`. Todos los coman
 /                               ← raíz del repo
 ├── CLAUDE.md                   ← este archivo
 ├── REVIEW.md                   ← reglas para revisar PRs (sección 13)
-├── .claude/                    ← subagentes, skill `verify` y permisos compartidos (`settings.json`)
+├── .claude/                    ← agente `revisor`, skill `verify` y permisos compartidos (`settings.json`)
 ├── .mcp.json                   ← servidor `supabase-omega` (solo lectura, sección 5)
 ├── .github/workflows/ci.yml    ← CI: typecheck, lint, tests y build en cada PR
 ├── docs/                       ← ESTADO_ACTUAL, FLUJO_DE_RAMAS, TESTING, OPERACIONES y CONEXIONES_MCP
@@ -133,7 +133,7 @@ No existe `.env.example`. Las variables que usa el código son:
 | `VITE_SUPABASE_ANON_KEY` | `trading-mind-coach/.env.local` y Vercel | Llave pública (anon) |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Secrets de las Edge Functions (los pone Supabase) | Solo en el servidor |
 
-Cada colaborador necesita su propio `trading-mind-coach/.env.local` con las dos variables `VITE_`. El dueño se las pasa a Ricardo por un canal privado, **nunca** por el repo, un PR o un issue.
+Cada colaborador necesita su propio `trading-mind-coach/.env.local` con las dos variables `VITE_`. El dueño se las pasa a Ricardo por un canal privado, no por el repo, un PR o un issue.
 
 ### Tablas principales (esquema `public`)
 
@@ -142,7 +142,7 @@ Cada colaborador necesita su propio `trading-mind-coach/.env.local` con las dos 
 - **Plan:** `trading_plan`, `weekday_playbook`, `user_rule_chunks`.
 - **Virtus y misiones:** `virtus_events` (ledger de puntos), `medal_unlocks`, `weekly_missions`, `ai_missions` (nombre heredado, hoy la usan las misiones por reglas), `core_mission_completions`, `goal_notes` (diario de metas, antes `goal_progress_events`).
 - **Fondeo:** `funding_accounts`, `funding_account_balance_events`, `funding_payouts`, `journal_funding_accounts`, `operation_funding_accounts`.
-- **Conexiones con brokers:** ya no existen. La tabla `broker_connections` y la función `has_broker_connection` se borraron el 8/12/2026 (`supabase/sql/2026-12-08-quitar-broker-connections.sql`). Las columnas `broker_source` e `is_auto_synced` de `operations` se conservan para las operaciones viejas importadas.
+- **Restos de brokers:** las columnas `broker_source` e `is_auto_synced` de `operations` se conservan porque las usan operaciones viejas importadas. No las borres.
 - **Social:** `profiles`, `friend_requests`, `journal_shares`, `entry_feedback`, `agoras`, `agora_members`, `agora_join_requests`, `agora_messages`, `agora_files`.
 - **Funciones RPC:** `apply_funding_account_pnl`, `apply_mission_progress`, `is_agora_member`, `is_agora_owner`, `search_agoras`, `get_friend_virtus_stage`, `get_agora_member_virtus_stage`, `match_trades`, entre otras.
 - **Storage (buckets):** `journal-screenshots` y `agora-files`.
@@ -151,8 +151,7 @@ Ojo: `src/lib/database.types.ts` está **desactualizado**. Todavía lista tablas
 
 ### Edge Functions (`trading-mind-coach/supabase/functions/`)
 
-- `economic-calendar`: trae el calendario económico desde el servidor (evita problemas de CORS).
-- Las funciones `tradovate-connect` y `tradovate-sync` se quitaron del repo en diciembre de 2026 (no hay conexión con brokers). Si siguen desplegadas en Supabase, se borran desde el dashboard (ver `docs/OPERACIONES.md`).
+- `economic-calendar`: trae el calendario económico desde el servidor (evita problemas de CORS). Es la única.
 
 ### Consultar Supabase y Vercel desde Claude Code
 
@@ -165,7 +164,7 @@ Ojo: `src/lib/database.types.ts` está **desactualizado**. Todavía lista tablas
 
 Hoy **no** hay carpeta `supabase/migrations/` ni entorno de desarrollo separado: existe un solo proyecto de Supabase, que es **producción**, y los cambios de esquema se aplican a mano en el SQL Editor de Supabase. Por eso:
 
-1. **Claude nunca ejecuta SQL que escriba, nunca usa el MCP de Supabase para escribir, nunca despliega Edge Functions y nunca cambia nada en el dashboard de Supabase.** Para cambios, solo escribe archivos. Sí puede **consultar** producción en solo lectura con el servidor `supabase-omega` (ver «Consultar Supabase y Vercel desde Claude Code» en la sección 5).
+1. Claude no ejecuta SQL que escriba, no usa el MCP de Supabase para escribir, no despliega Edge Functions y no cambia nada en el dashboard de Supabase, porque cualquier error ahí cae directo sobre los datos reales de los usuarios. Para cambios, solo escribe archivos. Sí puede **consultar** producción en solo lectura con el servidor `supabase-omega` (ver «Consultar Supabase y Vercel desde Claude Code» en la sección 5).
 2. Todo cambio de esquema (tablas, columnas, políticas RLS, funciones, triggers, buckets) se escribe como un archivo nuevo en `trading-mind-coach/supabase/sql/` con el nombre `AAAA-MM-DD-descripcion.sql`, con un comentario al inicio que explique en español qué hace y por qué.
 3. El SQL debe poder correrse más de una vez sin romper nada cuando sea posible (`if not exists`, `if exists`).
 4. El PR que trae un `.sql` lo dice claramente en la descripción ("**Toca la base de datos: sí**") y explica en qué orden se aplica respecto del merge.
@@ -178,14 +177,14 @@ Hoy **no** hay carpeta `supabase/migrations/` ni entorno de desarrollo separado:
 
 - Nunca escribas llaves, tokens ni contraseñas en el código. Van en `.env.local`, que no se sube a Git (está en `trading-mind-coach/.gitignore`).
 - Nunca hagas commit de archivos `.env*`, `node_modules/`, `dist/` ni `.claude/settings.local.json`.
-- La `service_role` key de Supabase **nunca** se usa en código que corre en el navegador. Solo existe dentro de las Edge Functions.
+- La `service_role` key de Supabase no se usa en código que corre en el navegador. Solo existe dentro de las Edge Functions, porque salta todas las políticas RLS.
 - No pegues correos, llaves ni datos personales de usuarios en commits, PRs, issues ni comentarios de código.
 
 ## 8. Diseño y convenciones de código
 
 ### Identidad visual ("Ágora Nocturna")
 
-La guía completa está en `trading-mind-coach/.claude/CLAUDE_INSTRUCTIONS.md`. Úsala para todo lo visual. Ten en cuenta que esa guía es anterior a quitar la IA y que sus rangos de puntos están desactualizados: los valores reales están en `src/lib/virtus.ts`.
+La guía completa está en `trading-mind-coach/.claude/CLAUDE_INSTRUCTIONS.md`. Úsala para todo lo visual. Los rangos y puntos de Virtus están en `src/lib/virtus.ts`.
 
 - Tipografías: **Cinzel** para títulos, insignias y textos del Coach; **Inter** para datos, tablas, botones y UI.
 - Colores: usa siempre las variables de `:root` en `src/styles.css` (`--bg-app`, `--bg-surface`, `--border-subtle`, `--text-primary`, `--text-muted`, `--accent-gold`, `--accent-bronze`, `--trade-bullish`, `--trade-bearish`, `--accent-sapphire`, `--accent-terracota`). No inventes colores sueltos.
@@ -200,7 +199,6 @@ La guía completa está en `trading-mind-coach/.claude/CLAUDE_INSTRUCTIONS.md`. 
 - Estilos: agrega clases en `src/styles.css`. No agregues Tailwind, CSS-in-JS ni librerías de UI sin aprobación.
 - Textos de la interfaz: en **español**. Comentarios del código: en español, explicando el *porqué*.
 - Nuevas páginas: regístralas en `src/App.tsx` con `lazy()` y en el menú de `MainLayout` si corresponde.
-- Antes de abrir un PR, corre `npm run typecheck`, `npm run lint`, `npm test` y `npm run build` desde `trading-mind-coach/` y confirma que pasan sin errores.
 - Toda lógica nueva o corregida en `src/lib/` lleva su test (`docs/TESTING.md`).
 - Prettier se aplica solo a los archivos que tocas (`npm run format -- <archivo>`), nunca a todo el proyecto: generaría conflictos con el trabajo del otro.
 
@@ -249,9 +247,9 @@ El detalle y los casos especiales están en [`docs/FLUJO_DE_RAMAS.md`](docs/FLUJ
 
 Por qué: `main` es producción y Vercel la publica en cuanto avanza. Con `desarrollo` en medio, los cambios de los dos se prueban juntos antes de llegar a los usuarios.
 
-### Traer siempre los cambios del otro (obligatorio)
+### Traer los cambios del otro antes de empezar
 
-Los dos están haciendo cambios **en paralelo**, así que `desarrollo` cambia seguido sin que tú lo sepas. Por eso, **siempre** que vayas a hacer algo, primero trae lo nuevo:
+Los dos están haciendo cambios **en paralelo**, así que `desarrollo` cambia seguido sin que tú lo sepas. Si no lo traes, trabajas sobre código viejo y aparecen conflictos o trabajo repetido. Por eso, antes de cada tarea, trae lo nuevo:
 
 1. **Al empezar cada sesión y antes de cada tarea**: `git fetch origin` y compara (`git log --oneline desarrollo..origin/desarrollo`). Si hay commits nuevos: `git checkout desarrollo && git pull origin desarrollo` antes de crear tu rama.
 2. **Cuéntale a quien te habla qué cambió**: resumen corto (en español simple si es el dueño) de los PRs que el otro mergeó desde la última vez, para que nadie trabaje sobre algo que ya cambió o que ya está hecho.
@@ -294,7 +292,7 @@ Los dos están haciendo cambios **en paralelo**, así que `desarrollo` cambia se
 | Tipo de cambio | Prueba el Preview | Revisa el código | Hace merge |
 |---|---|---|---|
 | Visual o funcional | Quien abrió el PR | Claude (revisión de la sección 13) antes de pasar a listo | Quien abrió el PR, a `desarrollo` |
-| Base de datos (SQL), auth o borrado de datos | Quien abrió el PR | Claude con el subagente **revisor** (obligatorio); recomendable que el otro también lo mire | Quien abrió el PR, después de aplicar el SQL |
+| Base de datos (SQL), auth o borrado de datos | Quien abrió el PR | Claude, con la revisión con contexto limpio del paso 4 de la sección 13; recomendable que el otro también lo mire | Quien abrió el PR, después de aplicar el SQL |
 | Solo documentación | No hace falta | Claude | Quien abrió el PR, a `desarrollo` |
 | Publicar `desarrollo` → `main` | Quien abre ese PR | Claude revisa que no falte ningún SQL | Quien abrió el PR, después de avisar al otro |
 
@@ -309,7 +307,7 @@ Claude **puede hacer el merge** de un PR a `desarrollo` (en sesión local o en u
 3. Que `npm run build` pasó en el último commit (o que el PR es solo de documentación o configuración y no toca la app) y que el check de Vercel no está en rojo.
 4. Que la revisión de la sección 13 está hecha y, si el PR trae `.sql`, que quien le habla confirmó que ya está aplicado.
 
-Merge con squash y borrando la rama: `gh pr merge <número> --squash --delete-branch` (o la API de GitHub con `merge_method=squash`). Si algo de la lista falla, no mergea y explica qué falta. **Nunca** mergea a `main` sin que quien le habla lo pida explícitamente para ese PR y confirme que avisó al otro.
+Merge con squash y borrando la rama: `gh pr merge <número> --squash --delete-branch` (o la API de GitHub con `merge_method=squash`). Si algo de la lista falla, no mergea y explica qué falta. No mergea a `main` sin que quien le habla lo pida explícitamente para ese PR y confirme que avisó al otro.
 
 ### Cómo no pisarse trabajando en paralelo
 
@@ -320,10 +318,10 @@ Merge con squash y borrando la rama: `gh pr merge <número> --squash --delete-br
 - **Mantener la rama al día** con `git fetch origin && git merge origin/desarrollo` (no rebase) y vuelve a correr `npm run build`.
 - **Dependencias nuevas**: solo una persona a la vez cambia `package.json`; si dos PRs lo tocan, se mergea uno y el otro se actualiza.
 
-## 11. Reglas de Git (obligatorias)
+## 11. Reglas de Git
 
-1. **Nunca** hagas commit ni push directo a `main` ni a `desarrollo`. Todo entra por PR: los trabajos a `desarrollo`; a `main` solo PRs desde `desarrollo` o desde un `hotfix/`.
-2. **Prohibido** salvo que quien te habla lo pida explícitamente después de que le expliques el riesgo: `git push --force`, `git reset --hard`, `git rebase` sobre ramas compartidas, borrar ramas que no sean tuyas (nunca `desarrollo` ni `main`), reescribir historial.
+1. No hagas commit ni push directo a `main` ni a `desarrollo`: `main` se publica sola en Vercel y `desarrollo` es donde se junta el trabajo de los dos. Todo entra por PR: los trabajos a `desarrollo`; a `main` solo PRs desde `desarrollo` o desde un `hotfix/`.
+2. Solo si quien te habla lo pide explícitamente después de que le expliques el riesgo, porque pueden borrar trabajo del otro: `git push --force`, `git reset --hard`, `git rebase` sobre ramas compartidas, borrar ramas que no sean tuyas (nunca `desarrollo` ni `main`), reescribir historial.
 3. Si hay conflictos, **no los resuelvas a ciegas**. Si el conflicto es con un cambio del otro y no está claro qué versión conservar, pregunta antes. Con el dueño: no le muestres el código del conflicto; explícale en palabras simples qué choca y qué propones, y sugiérele consultar a Ricardo si el choque es con su trabajo. Con Ricardo: muéstrale el conflicto y propón una solución.
 4. Antes de hacer commit, revisa con `git status` que no se cuelen archivos que no tienen que ver con la tarea (imágenes, `.env*`, `supabase/.temp/`, `.claude/settings.local.json`).
 
@@ -340,40 +338,33 @@ Detente y pide confirmación si la tarea:
 
 ## 13. Verificación y revisión antes de pasar un PR a "listo"
 
-Mismo orden que la skill [`verify`](.claude/skills/verify/SKILL.md). Está escrito aquí porque los hilos de Proyectos de Claude **no cargan** `.claude/agents/` ni `.claude/skills/`.
+La verificación se hace una vez, al final del cambio, no después de cada edición. La skill [`verify`](.claude/skills/verify/SKILL.md) apunta aquí; está escrito en este archivo porque los hilos de Proyectos de Claude no cargan `.claude/agents/` ni `.claude/skills/`.
 
 1. **Preparar**: desde `trading-mind-coach/`, comprobar `node -v` (22.18 o más nuevo) y, si falta `node_modules`, `npm ci`.
 2. **Comprobaciones**: `npm run typecheck`, `npm run lint` (0 errores), `npm test` y `npm run build`. Las mismas corre el CI en cada PR; un PR con el CI en rojo no se mergea.
 3. **Revisión de código** del diff del PR con las reglas de [`REVIEW.md`](REVIEW.md) (en Claude Code, `/code-review`). Los hallazgos se corrigen o se anotan en la sección "Revisión" del cuerpo del PR.
-4. **Revisor obligatorio** (subagente `revisor`, Opus) si el cambio toca SQL, políticas RLS, Storage, Edge Functions, autenticación, puntos Virtus/medallas o el cálculo de P&L.
+4. **Revisión con contexto limpio** si el cambio toca SQL, políticas RLS, Storage, Edge Functions, autenticación, puntos Virtus/medallas o el cálculo de P&L. En esos casos un error cae sobre datos reales y quien escribió el cambio tiende a no ver sus propios supuestos, así que la revisión la hace un subagente que solo ve el diff y el código conectado (en local, el agente `revisor`; en un hilo de Proyectos, la herramienta Agent con las reglas de `.claude/agents/revisor.md`). En el PR #14 esa revisión encontró seis fallos que la sesión principal no había visto. Una sola pasada sobre el diff final basta.
 5. **Ver la app** si el cambio es visual: `npm run dev` usa la base de **producción**; hazlo solo con una cuenta de prueba y sin crear datos reales, o deja la prueba para el Preview.
 
-**Nunca simular resultados.** Lo que no se pudo ejecutar se escribe como **no ejecutado** con el motivo. Un fallo se lee y se corrige; no se reintenta hasta que pase.
+**No simular resultados**, porque el PR es lo único que el otro lee antes de mergear. Lo que no se pudo ejecutar se escribe como **no ejecutado** con el motivo. Un fallo se lee y se corrige; no se reintenta hasta que pase.
 
-## 14. Subagentes y selección de modelos
+## 14. Subagentes y modelos
 
-### Subagentes
+### Cuándo delegar
 
-Definidos en `.claude/agents/` (se cargan en sesiones locales). En un hilo de Proyectos, reproducirlos con la herramienta Agent (`general-purpose`), indicando el modelo y copiando en el encargo las reglas del archivo.
+No hay roles fijos ni delegación obligatoria: Claude decide si un subagente ayuda. Conviene cuando:
 
-| Rol | Modelo | Reglas | Uso |
-|---|---|---|---|
-| explorador | `haiku` | `.claude/agents/explorador.md` | Buscar y leer código o logs. Solo lectura. |
-| implementador | `sonnet` | `.claude/agents/implementador.md` | Cambios mecánicos ya diseñados, verificados con `npm run build`. |
-| revisor | `opus` | `.claude/agents/revisor.md` | Revisión de solo lectura antes de pasar el PR a listo (obligatorio en los casos del paso 4 de la sección 13). |
+- hay que barrer muchos archivos y solo importa la conclusión (así la sesión principal no se llena de lecturas);
+- hay partes independientes que se pueden hacer en paralelo;
+- hace falta una mirada sin los supuestos de quien escribió el cambio: la revisión del paso 4 de la sección 13.
 
-No delegar lo que cabe en dos o tres lecturas directas. El juicio y las ediciones importantes quedan en la sesión principal.
+No conviene para lo que cabe en dos o tres lecturas directas, ni para ediciones que dependen del juicio de la sesión principal: cada subagente empieza de cero y vuelve a leer lo que la sesión ya sabe.
 
-### Selección de modelos
+El único agente definido es `revisor` (`.claude/agents/revisor.md`), porque fija las prioridades de la revisión de riesgo. Para buscar o editar se usan los agentes generales de Claude Code.
 
-| Trabajo | Modelo y esfuerzo |
-|---|---|
-| Documentación, correcciones acotadas, solo ejecutar comandos | Sonnet `medium` (`low` si solo se ejecutan comandos) |
-| Por defecto | Opus `medium` |
-| SQL, RLS, auth, Edge Functions, refactorizaciones grandes, Virtus o P&L | Opus `high` |
+### Modelos
 
-- Escalar de a un nivel y solo después de dar al modelo una forma de verificar (el build). Volver a `medium` al terminar la parte difícil.
-- **Una tarea, una sesión**: cerrar al terminar y abrir otra con un plan corto.
+Lo eligen las personas al abrir la sesión. Como referencia: Sonnet para documentación, cambios acotados o solo ejecutar comandos; Opus para el resto; esfuerzo alto para SQL, RLS, auth, Edge Functions, Virtus, P&L o refactorizaciones grandes. Una tarea por sesión: cerrar al terminar y abrir otra con un plan corto.
 
 ## 15. Estado del proyecto y documentación
 

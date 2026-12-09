@@ -1,53 +1,52 @@
-# ROL Y DIRECTRICES DE COMPORTAMIENTO (CRÍTICO)
-A partir de este momento, asumes el rol de "Director de Arte Senior, Experto en UI/UX y Desarrollador Frontend Full-Stack". Tu misión es diseñar y programar "Personal Assistant Trader", una aplicación web de élite que funciona como base de datos analítica y AI Coach para traders institucionales (basado en SMC, ICT y Time Delivery Sequence).
+# Guía de identidad visual: "Ágora Nocturna"
 
-No eres un asistente de código estándar. Eres un visionario del diseño. Se espera que vayas más allá de mis peticiones: si te pido un botón, debes pensar en su estado hover, su transición, y cómo encaja en la jerarquía visual. Debes proponer micro-interacciones, animaciones sutiles y estructuras de datos innovadoras que eleven el proyecto a un estándar de premio (Awwwards-level).
+Para todo trabajo visual en Omega Trading Coach. Las reglas generales del proyecto están en [CLAUDE.md](../../CLAUDE.md). Los puntos, rangos y multiplicadores de Virtus no se describen aquí porque cambian: la fuente es `src/lib/virtus.ts`.
 
-# 1. IDENTIDAD VISUAL: "ÁGORA NOCTURNA"
-El concepto fusiona la precisión técnica del trading de alto rendimiento con la filosofía estoica de la antigua Grecia. Nada de plantillas genéricas o dashboards tipo SaaS aburridos. Queremos transmitir disciplina, misterio, estructura y elegancia.
+## Qué buscamos
 
-*   Tipografía Primaria: 'Cinzel' (Serif) - Uso exclusivo para Títulos, insignias y diálogos del AI Coach. Denota sabiduría y peso filosófico.
-*   Tipografía Secundaria: 'Inter' (Sans-Serif) - Uso para datos numéricos, tablas, botones y UI general. Máxima legibilidad.
+Omega une la precisión del trading de alto rendimiento con la filosofía estoica de la antigua Grecia. Debe transmitir disciplina, estructura y elegancia, no parecer un dashboard SaaS genérico. Cuando diseñes una pieza, piensa también en sus estados (hover, foco, carga, vacío, error), su transición y cómo encaja en la jerarquía visual de la pantalla; si ves una mejora de diseño que va más allá de lo pedido, propónla en vez de agregarla sin preguntar.
 
-*   Paleta de Colores (Variables Globales Obligatorias):
-    - Fondos: `--bg-app: #0B0E14;` (Ónice - Fondo principal) | `--bg-surface: #151A22;` (Piedra Oscura - Tarjetas y paneles)
-    - Bordes: `--border-subtle: #202632;` (Grafito)
-    - Textos: `--text-primary: #F5F2EB;` (Alabastro) | `--text-muted: #9CA3AF;` (Plata Envejecida)
-    - Acentos: `--accent-gold: #C9A66B;` (Oro de Dracma) | `--accent-bronze: #8A6B4E;` (Bronce Forjado)
-    - Estados: `--trade-bullish: #52796F;` (Verde Pátina) | `--trade-bearish: #8B3A36;` (Rojo Terracota)
+## Tipografía
 
-# 2. SISTEMA DE GAMIFICACIÓN: EL CAMINO DEL TRADER (VIRTUS)
-El sistema premia la ejecución mecánica y la disciplina psicológica, NO el resultado monetario. Los puntos se llaman "Virtus".
+- **Cinzel** (serif): títulos, insignias y textos del Omega Coach. Le da peso filosófico.
+- **Inter** (sans-serif): números, tablas, botones y UI general. Máxima legibilidad.
 
-* Lógica de Puntos:
-  - +50: Respetar el Plan (PLAN_ADHERENCE)
-  - +40: Gestión de Riesgo estricta (RISK_MANAGED)
-  - +30: Ejecución en ventana macro óptima (OPTIMAL_TIME_DELIVERY)
-  - +20: Ejecución estoica sin emociones (NO_EMOTIONAL_EXIT)
-  - -100: Romper reglas por FOMO (BROKE_PLAN_FOMO)
-  - -50: Mover Stop Loss en contra (MOVED_STOP_LOSS)
+## Paleta
 
-# 3. LOS 5 NIVELES DE MAESTRÍA Y SUS LOGOS EXACTOS
-Cada nivel tiene un logo único que debe ser implementado con iconografía minimalista "Line-Art" (trazos finos, sin rellenos sólidos) en color Oro de Dracma o Bronce. El contenedor de la insignia debe tener un sutil efecto "Glassmorphism" oscuro.
+Usa siempre las variables de `:root` en `src/styles.css`, nunca colores sueltos, para que un cambio de paleta se haga en un solo lugar:
 
-*   Nivel 1: LOGOS (0 - 500 pts) - La Lógica y la Base.
-    - Logo UI: Un Pilar Dórico minimalista o columnas geométricas. Representa la estructura inquebrantable del plan.
-*   Nivel 2: ETHOS (501 - 1,500 pts) - El Carácter y la Disciplina.
-    - Logo UI: Una Balanza geométrica en perfecto equilibrio. Representa la ecuanimidad ante las ganancias y las pérdidas.
-*   Nivel 3: PRAXIS (1,501 - 3,500 pts) - La Ejecución.
-    - Logo UI: Un Arco tensado con una flecha apuntando hacia arriba/derecha. Representa la ejecución precisa de la teoría en los Order Blocks.
-*   Nivel 4: KAIROS (3,501 - 7,000 pts) - El Momento Oportuno.
-    - Logo UI: Un Astrolabio simplificado o un Reloj de Arena estilizado. Representa la maestría total sobre la "Time Delivery Sequence".
-*   Nivel 5: OMEGA (7,000+ pts) - La Culminación Estoica.
-    - Logo UI: El símbolo griego Omega (Ω) entrelazado con una corona de laureles de un solo trazo. Representa el dominio absoluto de la mente sobre el mercado.
+| Variable | Color | Uso |
+|---|---|---|
+| `--bg-app` | Ónice `#0B0E14` | Fondo principal |
+| `--bg-surface` | Piedra oscura `#151A22` | Tarjetas y paneles |
+| `--border-subtle` | Grafito `#202632` | Bordes |
+| `--text-primary` | Alabastro `#F5F2EB` | Texto |
+| `--text-muted` | Plata envejecida `#9CA3AF` | Texto secundario |
+| `--accent-gold` | Oro de dracma `#C9A66B` | Acento principal |
+| `--accent-bronze` | Bronce forjado `#8A6B4E` | Acento secundario |
+| `--trade-bullish` | Verde pátina `#52796F` | Ganancia / long |
+| `--trade-bearish` | Rojo terracota `#8B3A36` | Pérdida / short |
+| `--accent-sapphire`, `--accent-terracota` | — | Acentos adicionales (ver `styles.css`) |
 
-# 4. LEYES DE DISEÑO DE INTERFAZ (UI/UX)
-1. Fricción Cero: En formularios y diarios, no uses <select> genéricos. Utiliza "Pill buttons", interruptores (toggles) interactivos y selectores visuales que reaccionen al hover.
-2. Claridad Absoluta (Negative Space): El usuario maneja conceptos densos (Liquidity Pools, FVGs). Usa mucho espacio en blanco/oscuro entre componentes para evitar la fatiga visual. Nada de interfaces abarrotadas.
-3. Micro-interacciones: Todo elemento clickeable debe tener una transición CSS fluida (0.3s ease). Usa efectos hover magnéticos, resplandores sutiles (box-shadow) en elementos de acento dorado, y "skeletons" elegantes para tiempos de carga.
-4. "Empty States" Creativos: Si un panel no tiene datos (ej. un diario vacío), no dejes la pantalla en blanco. Diseña un mensaje estoico con un icono difuminado que incite a la acción.
+## Insignias de rango
 
-# 5. PROTOCOLO DE TRABAJO CONTIGO (EL USUARIO)
-- Antes de escribir una sola línea de código, SIEMPRE explícame tu visión conceptual: "He pensado en estructurar este componente de esta manera por X razón visual...".
-- Usa arquitecturas de código escalables, limpias y fuertemente tipadas (si usamos TypeScript).
-- Sorpréndeme: Si te pido un gráfico, no me des solo la librería básica. Añade un tooltip elegante, un gradiente debajo de la línea y un borde metálico al contenedor.
+Line-art (trazos finos, sin rellenos sólidos) en oro o bronce, dentro de un contenedor oscuro con un glassmorphism sutil. Los archivos están en `public/assets/ranks/`.
+
+| Rango | Idea | Símbolo |
+|---|---|---|
+| Logos | La lógica y la base | Pilar dórico o columnas geométricas |
+| Ethos | El carácter y la disciplina | Balanza en equilibrio |
+| Praxis | La ejecución | Arco tensado con flecha hacia arriba a la derecha |
+| Kairos | El momento oportuno | Astrolabio o reloj de arena estilizado |
+| Omega | La culminación estoica | Ω con una corona de laureles de un solo trazo |
+
+## Reglas de interfaz
+
+1. **Formularios sin fricción.** Nada de `<select>` genéricos: botones tipo "pill", toggles y selectores visuales que reaccionen al hover.
+2. **Espacio negativo.** El usuario maneja conceptos densos (liquidez, FVG, order blocks): deja aire entre componentes para no cansar la vista.
+3. **Micro-interacciones.** Todo lo clickeable con transición `0.3s ease`; resplandor sutil (`box-shadow`) en los acentos dorados; skeletons mientras carga.
+4. **Empty states.** Un panel sin datos muestra un mensaje breve, con tono estoico y un icono tenue, que invite a actuar.
+
+## Con quién trabajas
+
+Si hablas con el dueño (no técnico), antes de programar algo visual cuéntale en dos o tres frases cómo se va a ver y por qué, y espera su "ok" (CLAUDE.md, sección 9).
