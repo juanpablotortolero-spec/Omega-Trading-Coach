@@ -13,6 +13,13 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Simplificar las reglas del agente (9 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-98dqx9` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Ajustar CLAUDE.md, agentes, skill `verify` y guía visual a la guía de Anthropic sobre harnesses de agentes (sin roles fijos ni delegación obligatoria, reglas con su motivo, verificar una vez al final, sin énfasis en mayúsculas, sin reglas obsoletas).
+- **[C] Cambios.** Borrados los agentes `explorador` e `implementador` (duplicaban los agentes generales); `revisor` se queda para la revisión con contexto limpio de cambios de riesgo (CLAUDE.md §13 paso 4, ahora con su motivo). CLAUDE.md §14 dice cuándo conviene delegar en vez de fijar roles. Quitados restos de Tradovate y `broker_connections`. `CLAUDE_INSTRUCTIONS.md` reescrita sin el rol de "Director de Arte", sin la IA y sin los puntos viejos de Virtus. `verify` apunta a §13 con un criterio de cierre.
+- **[C] Sin cambios.** Reglas de SQL y producción, seguridad, flujo de ramas, permisos de `.claude/settings.json`, REVIEW.md. No toca la app ni la base de datos.
+- **Siguiente paso.** Ricardo revisa el PR y lo mergea a `desarrollo`; conviene avisar al dueño del cambio en la guía visual.
+
 ## Validar en la base los puntos Virtus (9 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/virtus-validacion-1796756005` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Objetivo.** Hallazgo A1 de la auditoría: el navegador escribía directo en `virtus_events`, `weekly_missions`, `medal_unlocks`, `core_mission_completions` y `ai_missions`, así que cualquiera podía darse puntos. Ricardo eligió validar en la base (la app sigue calculando).
