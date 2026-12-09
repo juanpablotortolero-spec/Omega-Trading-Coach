@@ -710,7 +710,7 @@ function JournalEntry() {
         areteFlowStreakActive,
         virtusTotalBeforeToday: virtusTotal,
       });
-      await replaceVirtusEvents(user.id, entryId, events);
+      await replaceVirtusEvents(entryId, events);
       await logCoreMissionCompletions(user.id, entryToSave.entry_date, {
         hasEntry: true,
         emotionalStateSet: entryToSave.emotional_state !== null,
