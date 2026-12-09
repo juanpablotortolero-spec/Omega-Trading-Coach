@@ -3165,7 +3165,7 @@ function quizAnswerToBoolean(answer: string | null | undefined): boolean | null 
  * computeDisciplineScore, sin cambios) — esto solo espeja esas mismas
  * respuestas, ya convertidas a los tipos reales de la tabla, en
  * post_session_responses al sellar. Una fila por journal: upsert por
- * `journal_entry_id` (índice único de 2026-12-09-sellado-atomico.sql), así un
+ * (`user_id`, `journal_entry_id`) (índice único de 2026-12-09-sellado-atomico.sql), así un
  * reintento del sello final ya no crea otra fila ni vuelve a disparar la barra
  * de Ataraxia (que escucha solo INSERT).
  */
@@ -3206,7 +3206,7 @@ export async function savePostSessionResponse(
       next_morning_plan: reflection.next_morning_plan,
       next_move: reflection.next_move,
     },
-    { onConflict: 'journal_entry_id' },
+    { onConflict: 'user_id,journal_entry_id' },
   );
   if (error) throw error;
 }

@@ -822,11 +822,16 @@ function JournalEntry() {
   const fullySealed = Boolean(entry.custom_fields.sealed_at);
 
   const phase1Valid = Boolean(entry.emotional_state) && Boolean(entry.directriz && entry.directriz.trim());
+  const hasIncompleteOperation =
+    entry.custom_fields.took_trade === true && operations.some((op) => !isPersistableOperation(op));
   const phase2Valid =
     entry.custom_fields.took_trade === false ||
     (entry.custom_fields.took_trade === true &&
       operations.length > 0 &&
-      operations.every((op) => op.screenshots.length > 0));
+      operations.every((op) => op.screenshots.length > 0) &&
+      // Sin símbolo o sin dirección la operación no se guarda ni mueve el
+      // saldo de la cuenta: mejor no dejar sellar que perderla en silencio.
+      !hasIncompleteOperation);
   const postSessionQuizComplete =
     postMarketQuizQuestions.every((question) => entry.custom_fields.quiz[question.key]?.answer !== null) &&
     postSessionReflectionQuestions.every((question) => entry.custom_fields.post_session_extra[question.key] !== null);
@@ -1627,6 +1632,9 @@ function JournalEntry() {
             >
               {sealingPhase2 ? 'Sellando…' : 'Sellar Ejecución'}
             </button>
+            {hasIncompleteOperation && (
+              <span className="save-status">Elige símbolo y dirección en cada operación para sellar.</span>
+            )}
             {savedAt && <span className="save-status saved">Guardado</span>}
           </div>
         ) : (

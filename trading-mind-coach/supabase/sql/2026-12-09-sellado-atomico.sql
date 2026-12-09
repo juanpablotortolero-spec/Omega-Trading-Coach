@@ -20,7 +20,8 @@
 --
 -- M5. Cada sellado final insertaba una fila nueva en `post_session_responses`
 --     (no tenía a qué día pertenecía). Se agrega `journal_entry_id` con un
---     índice único, y la app hace upsert por esa columna.
+--     índice único por (user_id, journal_entry_id), y la app hace upsert por
+--     esas columnas.
 --
 -- Cuándo aplicarlo: ANTES de mergear el PR. Todo es aditivo (una función nueva,
 -- una columna nueva y su índice): el código viejo de producción sigue
@@ -85,26 +86,20 @@ begin
     raise exception 'Demasiadas operaciones en un día (máximo 50)';
   end if;
 
-  -- Todas las cuentas de fondeo que se mencionan tienen que ser del usuario.
-  -- (La política de operation_funding_accounts solo mira la operación, no la
-  -- cuenta, así que se comprueba aquí.)
-  select coalesce(array_agg(distinct x), '{}')
+  -- Solo cuentas de fondeo del usuario. Un id que no es suyo (o de una cuenta
+  -- que ya borró y sigue en el borrador del navegador) se descarta en silencio
+  -- en vez de trabar el sellado: no hay nada que vincular. (La política de
+  -- operation_funding_accounts solo mira la operación, no la cuenta.)
+  select coalesce(array_agg(f.id), '{}')
     into v_account_ids
-  from (
-    select (jsonb_array_elements_text(coalesce(op -> 'funding_account_ids', '[]'::jsonb)))::uuid as x
-    from jsonb_array_elements(p_operations) as op
-    union all
-    select unnest(coalesce(p_funding_account_ids, '{}'::uuid[]))
-  ) ids;
-
-  if exists (
-    select 1 from unnest(v_account_ids) as a(id)
-    where not exists (
-      select 1 from public.funding_accounts f where f.id = a.id and f.user_id = v_uid
-    )
-  ) then
-    raise exception 'Cuenta de fondeo no encontrada';
-  end if;
+  from public.funding_accounts f
+  where f.user_id = v_uid
+    and f.id in (
+      select (jsonb_array_elements_text(coalesce(op -> 'funding_account_ids', '[]'::jsonb)))::uuid
+      from jsonb_array_elements(p_operations) as op
+      union all
+      select unnest(coalesce(p_funding_account_ids, '{}'::uuid[]))
+    );
 
   -- Reemplazar las operaciones. Los vínculos con cuentas se van por CASCADE.
   delete from public.operations
@@ -138,7 +133,9 @@ begin
       v_op ->> 'outcome',
       nullif(v_op ->> 'lesson', ''),
       coalesce((v_op ->> 'broke_plan')::boolean, false),
-      coalesce(v_op -> 'screenshots', '[]'::jsonb),
+      -- Un null de JSON no es NULL de SQL: sin este case quedaría `null` en una
+      -- columna que las pantallas recorren como lista.
+      case when jsonb_typeof(v_op -> 'screenshots') = 'array' then v_op -> 'screenshots' else '[]'::jsonb end,
       (v_op ->> 'lot_size')::numeric,
       (v_op ->> 'entry_time')::timestamptz,
       (v_op ->> 'exit_time')::timestamptz,
@@ -154,7 +151,8 @@ begin
 
     insert into public.operation_funding_accounts (operation_id, funding_account_id)
     select distinct v_op_id, (x)::uuid
-    from jsonb_array_elements_text(coalesce(v_op -> 'funding_account_ids', '[]'::jsonb)) as x;
+    from jsonb_array_elements_text(coalesce(v_op -> 'funding_account_ids', '[]'::jsonb)) as x
+    where (x)::uuid = any (v_account_ids);
   end loop;
 
   -- Cuentas asociadas al journal (null = no tocarlas).
@@ -164,7 +162,8 @@ begin
 
     insert into public.journal_funding_accounts (user_id, journal_entry_id, funding_account_id)
     select distinct v_uid, p_journal_entry_id, a
-    from unnest(p_funding_account_ids) as a;
+    from unnest(p_funding_account_ids) as a
+    where a = any (v_account_ids);
   end if;
 
   if not p_seal_phase2 then
@@ -223,9 +222,50 @@ grant execute on function public.save_journal_operations(uuid, jsonb, uuid[], bo
 -- -----------------------------------------------------------------------------
 -- Las filas viejas quedan con journal_entry_id null (un índice único deja
 -- convivir varios null), así que no hay que limpiar nada antes.
+--
+-- El índice es por (user_id, journal_entry_id) y no solo por journal: los ids
+-- de journal los ven amigos y miembros de Ágoras (journals compartidos). Con un
+-- índice solo por journal, otro usuario podría insertar primero una fila con
+-- ese id y el upsert del dueño chocaría contra una fila que no puede tocar.
 alter table public.post_session_responses
   add column if not exists journal_entry_id uuid
   references public.journal_entries(id) on delete set null;
 
-create unique index if not exists post_session_responses_journal_entry_id_key
-  on public.post_session_responses (journal_entry_id);
+create unique index if not exists post_session_responses_user_journal_key
+  on public.post_session_responses (user_id, journal_entry_id);
+
+-- Además, solo se puede apuntar a un journal propio. Restrictiva: se suma a la
+-- política existente ("Users can manage their own post_session_responses").
+-- El código viejo inserta sin journal_entry_id (null) y sigue pasando.
+-- Una política por comando (insert y update): una restrictiva "for all" sin
+-- using también filtraría las lecturas.
+drop policy if exists "post_session_responses own journal" on public.post_session_responses;
+drop policy if exists "post_session_responses insert own journal" on public.post_session_responses;
+drop policy if exists "post_session_responses update own journal" on public.post_session_responses;
+
+create policy "post_session_responses insert own journal"
+  on public.post_session_responses
+  as restrictive
+  for insert
+  to authenticated
+  with check (
+    journal_entry_id is null
+    or exists (
+      select 1 from public.journal_entries j
+      where j.id = journal_entry_id and j.user_id = auth.uid()
+    )
+  );
+
+create policy "post_session_responses update own journal"
+  on public.post_session_responses
+  as restrictive
+  for update
+  to authenticated
+  using (true)
+  with check (
+    journal_entry_id is null
+    or exists (
+      select 1 from public.journal_entries j
+      where j.id = journal_entry_id and j.user_id = auth.uid()
+    )
+  );
