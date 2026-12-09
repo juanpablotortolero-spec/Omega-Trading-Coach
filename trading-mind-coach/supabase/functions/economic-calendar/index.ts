@@ -9,6 +9,27 @@ import { corsHeaders } from '../_shared/cors.ts';
 
 const FEED_URL = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json';
 
+// Clave pública con la que esta función crea su cliente para validar al usuario.
+// Se prefiere la clave publishable nueva (SUPABASE_PUBLISHABLE_KEYS, un JSON con
+// las claves por nombre) porque al rotar la llave filtrada se desactivan las
+// claves heredadas, y con ellas la `anon` de SUPABASE_ANON_KEY. Si la variable
+// nueva no existe (por ejemplo en el CLI local), se usa la heredada.
+function readPublicKey(): string {
+  const publishableKeys = Deno.env.get('SUPABASE_PUBLISHABLE_KEYS');
+  if (publishableKeys) {
+    try {
+      const keys = JSON.parse(publishableKeys) as Record<string, string>;
+      const key = keys['default'] ?? Object.values(keys)[0];
+      if (key) return key;
+    } catch {
+      // JSON inválido: se sigue con las variables de respaldo de abajo.
+    }
+  }
+  const fallback = Deno.env.get('SUPABASE_PUBLISHABLE_KEY') ?? Deno.env.get('SUPABASE_ANON_KEY');
+  if (!fallback) throw new Error('Falta la clave pública de Supabase en la función.');
+  return fallback;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -24,9 +45,7 @@ Deno.serve(async (req) => {
     }
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
-
-    const callerClient = createClient(supabaseUrl, anonKey, {
+    const callerClient = createClient(supabaseUrl, readPublicKey(), {
       global: { headers: { Authorization: authHeader } },
     });
     const {
