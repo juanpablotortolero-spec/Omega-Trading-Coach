@@ -24,6 +24,14 @@
 - **[P] No ejecutado.** Nada contra producción. Orden: primer `.sql` → probar Preview → merge → publicar en `main` → segundo `.sql`.
 - **Siguiente paso.** Ricardo aplica el primer `.sql` y prueba sellar en el Preview.
 
+## Rotación de la llave filtrada (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/verify-jwt-calendario-1796755471` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Hecho por Ricardo en producción (contado por él).** `economic-calendar` desplegada con la clave publishable (PR #12) y el calendario carga al abrir sesión; `VITE_SUPABASE_ANON_KEY` en Vercel es `sb_publishable_`; Edge Functions `evaluador-reglas`, `generar-embeddings` y `omega-coach` borradas; llaves heredadas (`anon` y `service_role`) desactivadas; login, operaciones y calendario probados después.
+- **[C] Cambio.** `supabase/config.toml`: `verify_jwt = false` para `economic-calendar` (valida al usuario en su código; el chequeo de la plataforma no entiende las JWT signing keys). OPERACIONES §7 paso 5 con los pasos de la rotación del JWT secret.
+- **[C] JWT secret heredado revocado (contado por Ricardo).** El proyecto ya estaba migrado a JWT signing keys (llave actual ECC). Ricardo desactivó Verify JWT en `economic-calendar`, revocó el secreto heredado (pasó a *Revoked*) y probó login, calendario y operaciones. Con eso la llave `service_role` filtrada ya no sirve ni como `apikey` ni como `Authorization`.
+- **[P] Pendiente.** Revisar el `.env.local` de cada uno (`sb_publishable_`).
+- **Siguiente paso.** Arreglos A1/A2/A5 de la auditoría (puntos Virtus desde el servidor).
+
 ## Clave publishable en `economic-calendar` (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/calendario-llave-publishable-1796748639` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Contexto.** PRs #10 y #11 publicados en `main`. Ricardo aplicó en producción `2026-12-08-seguridad-esquema.sql` y, después de publicar, `2026-12-08-limitar-lectura-profiles.sql` (ambos «Success»). Falta rotar la llave filtrada (OPERACIONES §7).
