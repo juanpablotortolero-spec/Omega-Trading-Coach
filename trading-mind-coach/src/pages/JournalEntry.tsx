@@ -68,6 +68,7 @@ import {
   saveStoredNewsUtcOffset,
   type EconomicEvent,
 } from '../lib/economicCalendar';
+import { isPersistableOperation } from '../lib/operationRules';
 import {
   computeDisciplineScore,
   computeDisciplineTimeline,
@@ -705,7 +706,10 @@ function JournalEntry() {
 
       const entryId = await upsertJournalEntryFull(user.id, entryToSave);
       await replaceOperations(user.id, entryId, entry.entry_date, operations);
-      const events = computeVirtusEventsV2(entry, operations, {
+      // Mismas operaciones que guarda replaceOperations: la base valida los
+      // puntos contra lo guardado y rechazaría una operación a medio llenar.
+      const savedOperations = operations.filter(isPersistableOperation);
+      const events = computeVirtusEventsV2(entry, savedOperations, {
         areteScoreToday: disciplineResult.score,
         areteFlowStreakActive,
         virtusTotalBeforeToday: virtusTotal,
@@ -714,7 +718,7 @@ function JournalEntry() {
       await logCoreMissionCompletions(user.id, entryToSave.entry_date, {
         hasEntry: true,
         emotionalStateSet: entryToSave.emotional_state !== null,
-        operationsCount: operations.length,
+        operationsCount: savedOperations.length,
         directrizSet: Boolean(entryToSave.directriz && entryToSave.directriz.trim().length > 0),
         quizCompleted: postMarketQuizQuestions.every(
           (question) => entryToSave.custom_fields.quiz[question.key]?.answer !== null,
@@ -725,7 +729,7 @@ function JournalEntry() {
         entry: entryToSave,
         ataraxiaScore: disciplineResult.score,
       });
-      await replaceSetupMissionCompletions(user.id, entryToSave.entry_date, operations, plan.setups);
+      await replaceSetupMissionCompletions(user.id, entryToSave.entry_date, savedOperations, plan.setups);
       // Espejo estructurado del Quiz Post-Sesión (ver savePostSessionResponse) —
       // custom_fields.quiz/psychology_emotions/quiz_extra_notes/post_session_extra
       // ya sigue siendo la fuente real de Ataraxia/Virtus, sin cambios.

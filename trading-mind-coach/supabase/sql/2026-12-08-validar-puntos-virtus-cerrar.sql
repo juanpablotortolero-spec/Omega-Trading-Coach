@@ -10,8 +10,8 @@
 -- Qué hace:
 --   - `virtus_events`: el navegador solo lee; las escrituras van por las RPC.
 --   - `ai_missions`: el navegador no puede cambiar `reward_xp`, `completed` ni
---     `xp_awarded`, y al crear una misión su XP va de 0 a 20 (el máximo de
---     `missionXp` en src/lib/missionCatalog.ts).
+--     `xp_awarded`, ni reactivar una misión vencida, y solo puede crear
+--     misiones del catálogo (CHECK_COPY de src/lib/missionCatalog.ts) con su XP.
 --
 -- Se puede correr más de una vez.
 -- =============================================================================
@@ -45,8 +45,9 @@ begin
   end if;
 
   if tg_op = 'INSERT' then
-    if new.reward_xp is null or new.reward_xp < 0 or new.reward_xp > 20 then
-      raise exception 'XP de misión no válida.' using errcode = '22023';
+    -- Solo misiones del catálogo (CHECK_COPY), con su XP.
+    if new.reward_xp is distinct from public.ai_mission_catalog_xp(new.title) then
+      raise exception 'Misión no válida.' using errcode = '22023';
     end if;
     new.completed := false;
     new.xp_awarded := false;
@@ -55,7 +56,8 @@ begin
 
   if new.reward_xp is distinct from old.reward_xp
      or new.completed is distinct from old.completed
-     or new.xp_awarded is distinct from old.xp_awarded then
+     or new.xp_awarded is distinct from old.xp_awarded
+     or (old.expired_at is not null and new.expired_at is distinct from old.expired_at) then
     raise exception 'La recompensa de una misión solo cambia al cobrarla.' using errcode = '42501';
   end if;
   return new;

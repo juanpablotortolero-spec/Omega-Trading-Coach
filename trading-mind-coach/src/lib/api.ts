@@ -2,6 +2,7 @@ import { localIsoDate, summarizeOperationsByDate } from './calendar';
 import { getMedalProgress, MEDAL_TIER_XP, type MedalTierName } from './medals';
 import { CHECK_COPY } from './missionCatalog';
 import type { CheckId } from './disciplineScore';
+import { isPersistableOperation } from './operationRules';
 import { computeDangerPct } from './risk';
 import { supabase } from './supabaseClient';
 import { currentStage, rankPenaltyMultiplier } from './virtus';
@@ -834,7 +835,7 @@ export async function replaceOperations(
     .eq('user_id', userId);
   if (deleteError) throw deleteError;
 
-  const validOps = operations.filter((op) => op.symbol.trim() && op.direction);
+  const validOps = operations.filter(isPersistableOperation);
   if (validOps.length === 0) return;
 
   const rows = validOps.map((op) => ({
