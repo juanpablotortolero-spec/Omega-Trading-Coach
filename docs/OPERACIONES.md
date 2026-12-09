@@ -6,7 +6,7 @@ Cómo se hacen las tareas que tocan producción. **Claude nunca ejecuta estos pa
 
 Solo hay una base de Supabase y es **producción**.
 
-1. El `.sql` está en `trading-mind-coach/supabase/sql/AAAA-MM-DD-descripcion.sql`, revisado en su PR (revisor obligatorio) y, si se puede, mirado por el otro colaborador.
+1. El `.sql` está en `trading-mind-coach/supabase/sql/AAAA-MM-DD-descripcion.sql`, revisado en su PR (con la revisión con contexto limpio de CLAUDE.md §13) y, si se puede, mirado por el otro colaborador.
 2. Quien abrió el PR lo aplica en el **SQL Editor** de Supabase, copiando el archivo completo.
 3. Si da error: no aplicar "arreglos" sueltos en el editor. Volver al PR, corregir el archivo y repetir.
 4. Recién con el SQL aplicado se mergea el PR que depende de él.
