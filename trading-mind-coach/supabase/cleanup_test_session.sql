@@ -2,14 +2,16 @@
 -- verificación en vivo de la eliminación de la IA — borra el journal y todo
 -- lo que se derivó de él (eventos de Virtus, misiones básicas, veredicto),
 -- más la misión determinista y la nota de meta que se generaron al probar.
--- Ejecutar como el usuario juanpablo.tortolero@gmail.com.
+-- HISTÓRICO: ya se ejecutó en septiembre de 2026. No volver a correrlo.
+-- El correo real se reemplazó por un marcador (auditoría, diciembre de 2026):
+-- con el marcador no encuentra ninguna cuenta y no borra nada.
 
 do $$
 declare
   v_user_id uuid;
   v_entry_id uuid;
 begin
-  select id into v_user_id from auth.users where email = 'juanpablo.tortolero@gmail.com';
+  select id into v_user_id from auth.users where email = '<correo-de-la-cuenta-de-prueba>';
   select id into v_entry_id from public.journal_entries where user_id = v_user_id and entry_date = '2026-09-12';
 
   if v_entry_id is not null then
