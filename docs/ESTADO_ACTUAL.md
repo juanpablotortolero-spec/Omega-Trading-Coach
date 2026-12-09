@@ -13,6 +13,16 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Permisos de las tablas de cuentas de fondeo (9 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Huecos de RLS anotados en el PR 17: `operation_funding_accounts`, `journal_funding_accounts` y `funding_payouts` aceptaban ids de cuentas de fondeo (o journals) de otro usuario.
+- **[C] Cambios.** `supabase/sql/2026-12-09-permisos-cuentas-fondeo.sql`: políticas restrictivas de insert/update que exigen que la cuenta y el journal sean del usuario; `apply_funding_account_pnl` deja de poder llamarse como `anon`. Sin cambios en la app.
+- **[C] Pruebas (nube).** El `.sql` corrido dos veces en Postgres 16 local; vincular, asociar o pagar sobre una cuenta ajena falla por RLS; lo propio, las lecturas, los borrados y `save_journal_operations` siguen funcionando; los 13 escenarios del sellado dan lo mismo.
+- **[P] Fuera de alcance.** `funding_account_balance_events` sigue aceptando inserts del propio usuario (solo afecta su historial; el saldo ya lo edita él).
+- **[C] Revisión.** Subagente revisor (Opus): sin hallazgos altos ni medios; agregadas restrictivas de update en `journal_funding_accounts` y `funding_payouts` por si algún día se habilita el update, y una consulta más al diagnóstico.
+- **[P] No ejecutado.** Nada contra producción. El encabezado del `.sql` trae cuatro consultas de solo lectura para ver si ya hay filas que no cumplirían.
+- **Siguiente paso.** Ricardo corre el diagnóstico (debe dar 0) y aplica el `.sql`, antes o después del merge.
+
 ## Sellado atómico de operaciones y P&L idempotente (9 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Objetivo.** Hallazgos A2 y M5 de la auditoría: sellar la Fase 2 eran varias llamadas sueltas (borrar operaciones, insertarlas, vincular cuentas, sumar P&L cuenta por cuenta); un corte de red podía dejar el día sin operaciones o sumar dos veces el P&L. Cada sello final insertaba otra fila en `post_session_responses`.
