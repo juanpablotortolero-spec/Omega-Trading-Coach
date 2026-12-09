@@ -13,6 +13,16 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Sellado atómico de operaciones y P&L idempotente (9 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgos A2 y M5 de la auditoría: sellar la Fase 2 eran varias llamadas sueltas (borrar operaciones, insertarlas, vincular cuentas, sumar P&L cuenta por cuenta); un corte de red podía dejar el día sin operaciones o sumar dos veces el P&L. Cada sello final insertaba otra fila en `post_session_responses`.
+- **[C] Cambios.** `supabase/sql/2026-12-09-sellado-atomico.sql`: RPC `save_journal_operations` (una transacción; P&L por diferencia contra los eventos `journal_pnl_sync` ya aplicados; marca `phase2_sealed_at` dentro de la misma transacción) y columna `post_session_responses.journal_entry_id` con índice único. App: `saveJournalOperations` en `api.ts` reemplaza a `replaceOperations`, `replaceJournalFundingAccounts` y `applyOperationsPnlToAccounts`; el quiz se guarda con upsert por journal; armado de filas en `operationRules.ts` con tests.
+- **[C] Cambio de comportamiento.** Una operación sin símbolo o sin dirección ya no mueve el saldo de la cuenta (antes sumaba su P&L aunque no se guardara). Máximo 50 operaciones por día.
+- **[C] Pruebas (nube).** El `.sql` corrido dos veces en Postgres 16 local; 12 escenarios (sellar, re-sellar sin duplicar, corregir montos y cuentas, cuenta ajena, fallo a mitad con vuelta atrás total, orden de las filas, anon sin permiso, upsert del quiz). `typecheck`, `lint` (0 errores), `npm test` (36) y `build` OK.
+- **[P] No ejecutado.** Nada contra producción. Orden: aplicar el `.sql` → probar el Preview → merge.
+- **[P] Fuera de alcance.** El sello final sigue siendo varias llamadas (Virtus, misiones, quiz), pero cada una ya se puede reintentar sin duplicar.
+- **Siguiente paso.** Ricardo aplica el `.sql` y prueba sellar la Fase 2 con una cuenta de fondeo de prueba.
+
 ## Validar en la base los puntos Virtus (9 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/virtus-validacion-1796756005` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Objetivo.** Hallazgo A1 de la auditoría: el navegador escribía directo en `virtus_events`, `weekly_missions`, `medal_unlocks`, `core_mission_completions` y `ai_missions`, así que cualquiera podía darse puntos. Ricardo eligió validar en la base (la app sigue calculando).

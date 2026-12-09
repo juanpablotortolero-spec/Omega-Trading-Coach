@@ -2,7 +2,7 @@ import { localIsoDate, summarizeOperationsByDate } from './calendar';
 import { getMedalProgress, MEDAL_TIER_XP, type MedalTierName } from './medals';
 import { CHECK_COPY } from './missionCatalog';
 import type { CheckId } from './disciplineScore';
-import { isPersistableOperation } from './operationRules';
+import { buildOperationPayloads } from './operationRules';
 import { computeDangerPct } from './risk';
 import { supabase } from './supabaseClient';
 import { currentStage, rankPenaltyMultiplier } from './virtus';
@@ -735,7 +735,7 @@ export type OperationItem = {
   brokerSource: string | null;
   isAutoSynced: boolean;
   accountLabel: string | null;
-  /** Cuentas reales de Conexiones vinculadas a esta operación — el P&L se aplica a cada una al sellar Fase 2 (ver applyOperationsPnlToAccounts). */
+  /** Cuentas reales de Conexiones vinculadas a esta operación — el P&L se aplica a cada una al sellar Fase 2 (ver saveJournalOperations). */
   fundingAccountIds: string[];
 };
 
@@ -811,112 +811,31 @@ export async function getOperations(journalEntryId: string): Promise<OperationIt
   );
 }
 
-function toNumberOrNull(value: string): number | null {
-  if (!value.trim()) return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
 /**
- * Replaces every operation tied to a journal entry — simplest way to keep a
- * client-side repeatable list (add/edit/remove rows freely) in sync with the DB
- * without diffing individual row changes.
+ * Guarda las operaciones del día en una sola transacción de Postgres (RPC
+ * `save_journal_operations`, ver supabase/sql/2026-12-09-sellado-atomico.sql):
+ * reemplaza las operaciones y sus vínculos con cuentas de fondeo, y si se
+ * pasa `fundingAccountIds` también las cuentas del journal. O se guarda todo o
+ * nada, así un corte de red ya no puede dejar el día sin operaciones.
+ *
+ * Con `sealPhase2` además aplica el P&L a cada cuenta por diferencia contra lo
+ * ya aplicado por este journal (sellar dos veces no lo duplica) y marca la
+ * Fase 2 como sellada. Devuelve la fecha de sello de la Fase 2, o null si no
+ * se pidió sellar.
  */
-export async function replaceOperations(
-  userId: string,
-  journalEntryId: string,
-  entryDate: string,
-  operations: OperationItem[],
-): Promise<void> {
-  const { error: deleteError } = await supabase
-    .from('operations')
-    .delete()
-    .eq('journal_entry_id', journalEntryId)
-    .eq('user_id', userId);
-  if (deleteError) throw deleteError;
-
-  const validOps = operations.filter(isPersistableOperation);
-  if (validOps.length === 0) return;
-
-  const rows = validOps.map((op) => ({
-    journal_entry_id: journalEntryId,
-    user_id: userId,
-    entry_date: entryDate,
-    symbol: op.symbol.trim().toUpperCase(),
-    direction: op.direction,
-    model: op.model || null,
-    quality: op.quality,
-    session: op.session,
-    entry_price: toNumberOrNull(op.entryPrice),
-    stop_loss: toNumberOrNull(op.stopLoss),
-    take_profit: toNumberOrNull(op.takeProfit),
-    risk_reward: op.riskReward || null,
-    pnl: toNumberOrNull(op.pnl),
-    outcome: op.outcome,
-    lesson: op.lesson || null,
-    broke_plan: op.brokePlan,
-    screenshots: op.screenshots,
-    lot_size: toNumberOrNull(op.lotSize),
-    entry_time: op.entryTime,
-    exit_time: op.exitTime,
-    broker_source: op.brokerSource,
-    is_auto_synced: op.isAutoSynced,
-    account_label: op.accountLabel,
-  }));
-
-  const { data: inserted, error: insertError } = await supabase.from('operations').insert(rows).select('id');
-  if (insertError) throw insertError;
-
-  // El delete de arriba ya se llevó las filas de operation_funding_accounts
-  // por CASCADE — solo hace falta reinsertar los vínculos de las operaciones
-  // que sí tienen cuenta(s) marcada(s).
-  const linkRows = (inserted ?? []).flatMap((row, index) =>
-    validOps[index].fundingAccountIds.map((fundingAccountId) => ({
-      operation_id: row.id as string,
-      funding_account_id: fundingAccountId,
-    })),
-  );
-  if (linkRows.length > 0) {
-    const { error: linkError } = await supabase.from('operation_funding_accounts').insert(linkRows);
-    if (linkError) throw linkError;
-  }
-}
-
-/**
- * Suma el P&L del día por cuenta vinculada y actualiza el balance real de
- * cada una mediante el RPC atómico apply_funding_account_pnl — una sola
- * función PL/pgSQL que hace el `update` del balance Y el `insert` del
- * evento de historial en la misma transacción implícita de Postgres (si el
- * insert fallara, el update también se revierte). Si la misma operación
- * está vinculada a varias cuentas, se le aplica el mismo P&L registrado a
- * cada una.
- */
-export async function applyOperationsPnlToAccounts(
-  userId: string,
+export async function saveJournalOperations(
   journalEntryId: string,
   operations: OperationItem[],
-): Promise<void> {
-  const pnlByAccount = new Map<string, number>();
-  for (const op of operations) {
-    const pnl = toNumberOrNull(op.pnl);
-    if (pnl === null || op.fundingAccountIds.length === 0) continue;
-    for (const accountId of op.fundingAccountIds) {
-      pnlByAccount.set(accountId, (pnlByAccount.get(accountId) ?? 0) + pnl);
-    }
-  }
-  if (pnlByAccount.size === 0) return;
-
-  for (const [accountId, delta] of pnlByAccount) {
-    if (delta === 0) continue;
-    const { error } = await supabase.rpc('apply_funding_account_pnl', {
-      p_account_id: accountId,
-      p_delta: delta,
-      p_user_id: userId,
-      p_reason: 'journal_pnl_sync',
-      p_journal_entry_id: journalEntryId,
-    });
-    if (error) throw error;
-  }
+  options: { fundingAccountIds?: string[]; sealPhase2?: boolean } = {},
+): Promise<string | null> {
+  const { data, error } = await supabase.rpc('save_journal_operations', {
+    p_journal_entry_id: journalEntryId,
+    p_operations: buildOperationPayloads(operations),
+    p_funding_account_ids: options.fundingAccountIds ?? null,
+    p_seal_phase2: options.sealPhase2 ?? false,
+  });
+  if (error) throw error;
+  return (data as string | null) ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -1902,8 +1821,8 @@ export async function logOperatorAndPsychMissionCompletions(
  * Medallas de setup — a diferencia de las de arriba, un setup puede
  * ejecutarse VARIAS veces el mismo día, así que en vez de upsert-e-ignorar
  * se REEMPLAZA por completo el conteo del día (borra + inserta), igual que
- * `replaceOperations`/`replaceVirtusEvents`. Esto evita depender del id de
- * cada operación (que cambia en cada re-sello, ver `replaceOperations`) y
+ * `saveJournalOperations`/`replaceVirtusEvents`. Esto evita depender del id de
+ * cada operación (que cambia en cada re-sello, ver `saveJournalOperations`) y
  * hace que editar el día corrija el conteo en vez de duplicarlo o perderlo.
  * "Válido" = se ejecutó de verdad (`quality` no nulo ni "No ejecuté") y no
  * rompió el plan — nunca mira el P&L.
@@ -3102,31 +3021,6 @@ export async function getFundingAccountsWithTrend(userId: string, windowDays = 7
   });
 }
 
-/** Reemplaza las cuentas asociadas a un journal — mismo patrón delete+insert que replaceOperations. */
-export async function replaceJournalFundingAccounts(
-  userId: string,
-  journalEntryId: string,
-  accountIds: string[],
-): Promise<void> {
-  const { error: deleteError } = await supabase
-    .from('journal_funding_accounts')
-    .delete()
-    .eq('journal_entry_id', journalEntryId)
-    .eq('user_id', userId);
-  if (deleteError) throw deleteError;
-
-  if (accountIds.length === 0) return;
-
-  const { error: insertError } = await supabase.from('journal_funding_accounts').insert(
-    accountIds.map((accountId) => ({
-      user_id: userId,
-      journal_entry_id: journalEntryId,
-      funding_account_id: accountId,
-    })),
-  );
-  if (insertError) throw insertError;
-}
-
 // ---------------------------------------------------------------------------
 // Recap Semanal — Omega Coach
 // ---------------------------------------------------------------------------
@@ -3270,43 +3164,50 @@ function quizAnswerToBoolean(answer: string | null | undefined): boolean | null 
  * siguen siendo la fuente de verdad real (de ahí sale Ataraxia vía
  * computeDisciplineScore, sin cambios) — esto solo espeja esas mismas
  * respuestas, ya convertidas a los tipos reales de la tabla, en
- * post_session_responses al sellar. Se llama una única vez, al sello final
- * (inmutable, como el resto del journal).
+ * post_session_responses al sellar. Una fila por journal: upsert por
+ * `journal_entry_id` (índice único de 2026-12-09-sellado-atomico.sql), así un
+ * reintento del sello final ya no crea otra fila ni vuelve a disparar la barra
+ * de Ataraxia (que escucha solo INSERT).
  */
 export async function savePostSessionResponse(
   userId: string,
+  journalEntryId: string,
   quiz: QuizState,
   emotions: string[],
   extraNotes: string,
   reflection: PostSessionExtra,
   ataraxiaScore: number | null,
 ): Promise<void> {
-  const { error } = await supabase.from('post_session_responses').insert({
-    user_id: userId,
-    bias_correct: quizAnswerToBoolean(quiz.bias_correct?.answer),
-    notes_bias: quiz.bias_correct?.note || null,
-    dol_swept: quizAnswerToBoolean(quiz.dol_liquidated?.answer),
-    notes_dol: quiz.dol_liquidated?.note || null,
-    price_reading: quiz.price_reading?.answer ? Number(quiz.price_reading.answer) : null,
-    notes_price: quiz.price_reading?.note || null,
-    narrative_followed: quizAnswerToBoolean(quiz.narrative_respected?.answer),
-    notes_narrative: quiz.narrative_respected?.note || null,
-    setup_compliant: quiz.setup_params?.answer ?? null,
-    notes_setup: quiz.setup_params?.note || null,
-    risk_respected: quiz.risk_respected?.answer ?? null,
-    notes_risk: quiz.risk_respected?.note || null,
-    psychology_rating: quiz.psychology?.answer ?? null,
-    notes_psychology: quiz.psychology?.note || null,
-    predominant_emotions: emotions,
-    additional_comments: extraNotes || null,
-    ataraxia_score: ataraxiaScore,
-    decision_making: reflection.decision_making,
-    process_consistency: reflection.process_consistency,
-    hardest_moment: reflection.hardest_moment,
-    mental_energy: reflection.mental_energy,
-    next_morning_plan: reflection.next_morning_plan,
-    next_move: reflection.next_move,
-  });
+  const { error } = await supabase.from('post_session_responses').upsert(
+    {
+      user_id: userId,
+      journal_entry_id: journalEntryId,
+      bias_correct: quizAnswerToBoolean(quiz.bias_correct?.answer),
+      notes_bias: quiz.bias_correct?.note || null,
+      dol_swept: quizAnswerToBoolean(quiz.dol_liquidated?.answer),
+      notes_dol: quiz.dol_liquidated?.note || null,
+      price_reading: quiz.price_reading?.answer ? Number(quiz.price_reading.answer) : null,
+      notes_price: quiz.price_reading?.note || null,
+      narrative_followed: quizAnswerToBoolean(quiz.narrative_respected?.answer),
+      notes_narrative: quiz.narrative_respected?.note || null,
+      setup_compliant: quiz.setup_params?.answer ?? null,
+      notes_setup: quiz.setup_params?.note || null,
+      risk_respected: quiz.risk_respected?.answer ?? null,
+      notes_risk: quiz.risk_respected?.note || null,
+      psychology_rating: quiz.psychology?.answer ?? null,
+      notes_psychology: quiz.psychology?.note || null,
+      predominant_emotions: emotions,
+      additional_comments: extraNotes || null,
+      ataraxia_score: ataraxiaScore,
+      decision_making: reflection.decision_making,
+      process_consistency: reflection.process_consistency,
+      hardest_moment: reflection.hardest_moment,
+      mental_energy: reflection.mental_energy,
+      next_morning_plan: reflection.next_morning_plan,
+      next_move: reflection.next_move,
+    },
+    { onConflict: 'journal_entry_id' },
+  );
   if (error) throw error;
 }
 

@@ -6,7 +6,6 @@ import { useRefresh } from '../contexts/RefreshContext';
 import { autoGrow } from '../lib/autoGrow';
 import DatePicker from '../components/DatePicker';
 import {
-  applyOperationsPnlToAccounts,
   computeVirtusEventsV2,
   defaultTemplateSections,
   emotionalStates,
@@ -36,10 +35,9 @@ import {
   reconcileDeterministicMissions,
   refreshScreenshotUrls,
   removeScreenshot,
-  replaceJournalFundingAccounts,
-  replaceOperations,
   replaceSetupMissionCompletions,
   replaceVirtusEvents,
+  saveJournalOperations,
   savePostSessionResponse,
   shareJournalEntry,
   shareJournalEntryToAgora,
@@ -653,15 +651,19 @@ function JournalEntry() {
     setSealingPhase2(true);
     setError(null);
     try {
-      const entryToSave: JournalEntryFull = {
-        ...entry,
-        custom_fields: { ...entry.custom_fields, phase2_sealed_at: new Date().toISOString() },
+      // La marca de Fase 2 sellada la pone la base, en la misma transacción
+      // que guarda las operaciones y aplica el P&L (saveJournalOperations):
+      // así nunca queda un día sellado sin sus operaciones.
+      const entryId = await upsertJournalEntryFull(user.id, entry);
+      const phase2SealedAt = await saveJournalOperations(entryId, operations, {
+        fundingAccountIds: selectedFundingAccountIds,
+        sealPhase2: true,
+      });
+      const sealedCustomFields = {
+        ...entry.custom_fields,
+        phase2_sealed_at: phase2SealedAt ?? new Date().toISOString(),
       };
-      const entryId = await upsertJournalEntryFull(user.id, entryToSave);
-      await replaceOperations(user.id, entryId, entry.entry_date, operations);
-      await replaceJournalFundingAccounts(user.id, entryId, selectedFundingAccountIds);
-      await applyOperationsPnlToAccounts(user.id, entryId, operations);
-      setEntry((current) => ({ ...current, id: entryId, custom_fields: entryToSave.custom_fields }));
+      setEntry((current) => ({ ...current, id: entryId, custom_fields: sealedCustomFields }));
       setSavedAt(Date.now());
       bump();
     } catch (err) {
@@ -705,8 +707,8 @@ function JournalEntry() {
       };
 
       const entryId = await upsertJournalEntryFull(user.id, entryToSave);
-      await replaceOperations(user.id, entryId, entry.entry_date, operations);
-      // Mismas operaciones que guarda replaceOperations: la base valida los
+      await saveJournalOperations(entryId, operations);
+      // Mismas operaciones que guarda saveJournalOperations: la base valida los
       // puntos contra lo guardado y rechazaría una operación a medio llenar.
       const savedOperations = operations.filter(isPersistableOperation);
       const events = computeVirtusEventsV2(entry, savedOperations, {
@@ -735,6 +737,7 @@ function JournalEntry() {
       // ya sigue siendo la fuente real de Ataraxia/Virtus, sin cambios.
       await savePostSessionResponse(
         user.id,
+        entryId,
         entryToSave.custom_fields.quiz,
         entryToSave.custom_fields.psychology_emotions,
         entryToSave.custom_fields.quiz_extra_notes,
