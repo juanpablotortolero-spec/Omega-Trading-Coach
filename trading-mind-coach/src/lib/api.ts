@@ -2,6 +2,7 @@ import { localIsoDate, summarizeOperationsByDate } from './calendar';
 import { getMedalProgress, MEDAL_TIER_XP, type MedalTierName } from './medals';
 import { CHECK_COPY } from './missionCatalog';
 import type { CheckId } from './disciplineScore';
+import { isPersistableOperation } from './operationRules';
 import { computeDangerPct } from './risk';
 import { supabase } from './supabaseClient';
 import { currentStage, rankPenaltyMultiplier } from './virtus';
@@ -78,32 +79,19 @@ export type ExecutionWindow = 'london_open' | 'ny_am' | 'ny_pm' | 'outside_windo
 export type VirtusEventInput = { label: string; points: number };
 
 /**
- * Replaces (rather than appends) the Virtus events tied to a journal entry, so
- * re-sealing the same day's entry recalculates points instead of stacking duplicates.
+ * Reemplaza los eventos Virtus del sellado de un día (volver a sellar
+ * recalcula en vez de acumular). Va por la RPC `replace_virtus_events`
+ * porque el navegador ya no puede escribir en `virtus_events`: la base valida
+ * cada etiqueta y su valor contra el catálogo y contra el journal guardado
+ * (supabase/sql/2026-12-08-validar-puntos-virtus.sql). Los MISSION_COMPLETED
+ * del día se conservan.
  */
-export async function replaceVirtusEvents(
-  userId: string,
-  journalEntryId: string,
-  events: VirtusEventInput[],
-): Promise<void> {
-  const { error: deleteError } = await supabase
-    .from('virtus_events')
-    .delete()
-    .eq('user_id', userId)
-    .eq('journal_entry_id', journalEntryId);
-
-  if (deleteError) throw deleteError;
-  if (events.length === 0) return;
-
-  const rows = events.map((event) => ({
-    user_id: userId,
-    journal_entry_id: journalEntryId,
-    label: event.label,
-    points: event.points,
-  }));
-
-  const { error: insertError } = await supabase.from('virtus_events').insert(rows);
-  if (insertError) throw insertError;
+export async function replaceVirtusEvents(journalEntryId: string, events: VirtusEventInput[]): Promise<void> {
+  const { error } = await supabase.rpc('replace_virtus_events', {
+    p_journal_entry_id: journalEntryId,
+    p_events: events.map((event) => ({ label: event.label, points: event.points })),
+  });
+  if (error) throw error;
 }
 
 export type TraderType = 'Scalper' | 'Day trader' | 'Swing trader' | 'Position trader';
@@ -847,7 +835,7 @@ export async function replaceOperations(
     .eq('user_id', userId);
   if (deleteError) throw deleteError;
 
-  const validOps = operations.filter((op) => op.symbol.trim() && op.direction);
+  const validOps = operations.filter(isPersistableOperation);
   if (validOps.length === 0) return;
 
   const rows = validOps.map((op) => ({
@@ -2312,22 +2300,14 @@ export async function reconcileDeterministicMissions(
     return matchedId !== undefined && !negativeIds.includes(matchedId);
   });
 
+  // La RPC marca la misión y acredita su XP en un solo paso, una sola vez y
+  // con la XP limitada en la base: el navegador ya no puede hacerlo directo.
   for (const mission of toComplete) {
-    const { error: updateError } = await supabase
-      .from('ai_missions')
-      .update({ completed: true, progress_pct: 100, xp_awarded: true })
-      .eq('id', mission.id)
-      .eq('user_id', userId);
-    if (updateError) throw updateError;
-
-    const { error: insertError } = await supabase.from('virtus_events').insert({
-      user_id: userId,
-      journal_entry_id: journalEntryId,
-      label: 'MISSION_COMPLETED',
-      points: mission.reward_xp,
-      detail: mission.title,
+    const { error } = await supabase.rpc('complete_ai_mission', {
+      p_mission_id: mission.id,
+      p_journal_entry_id: journalEntryId,
     });
-    if (insertError) throw insertError;
+    if (error) throw error;
   }
 
   const activeTitles = new Set(active.map((mission) => mission.title));

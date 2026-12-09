@@ -13,6 +13,17 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Validar en la base los puntos Virtus (9 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/virtus-validacion-1796756005` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgo A1 de la auditoría: el navegador escribía directo en `virtus_events`, `weekly_missions`, `medal_unlocks`, `core_mission_completions` y `ai_missions`, así que cualquiera podía darse puntos. Ricardo eligió validar en la base (la app sigue calculando).
+- **[C] Cambios.** `supabase/sql/2026-12-08-validar-puntos-virtus.sql` (RPC `replace_virtus_events` y `complete_ai_mission`; triggers en semanales, medallas y misiones del día) y `…-cerrar.sql` (`virtus_events` solo lectura; `ai_missions` solo del catálogo y sin tocar la recompensa). `api.ts` usa las RPC; el sellado calcula con las operaciones que de verdad se guardan (`isPersistableOperation`). Tests: `operationRules.test.ts` y `virtusSqlCatalog.test.ts` (catálogos de TypeScript iguales al SQL).
+- **[C] Cambio de comportamiento.** Volver a sellar un día ya no borra la XP de las misiones cobradas ese día. Las misiones pagan la XP del catálogo.
+- **[C] Pruebas (nube).** Los dos `.sql` corridos dos veces en Postgres 16 local; el código viejo sigue funcionando con solo el primero; 16 grupos de escenarios (sellado exacto, omitir penalizaciones, inflar, repetir, journal ajeno, misiones copiadas o inventadas, reactivar vencidas, medallas, semanales, setups sin `id`, `anon`) con el resultado esperado. `typecheck`, `lint` (0 errores), `npm test` 30/30, `build`.
+- **[C] Revisión.** Subagente revisor (Opus): corregidos el sellado con operaciones a medio llenar, setups sin `id`, borrar penalizaciones mandando una lista parcial, misiones fabricadas, reactivar misiones vencidas y llamadas en paralelo (`for update`).
+- **[P] Límites conocidos.** El usuario sigue escribiendo libremente sus journals (incluidas fechas pasadas), el quiz y "rompí el plan"; los multiplicadores los elige la app; borrar un journal deja sus eventos sin journal pero contando. Limitar fechas o borrar en cascada cambia datos históricos: lo decide el dueño.
+- **[P] No ejecutado.** Nada contra producción. Orden: primer `.sql` → probar Preview → merge → publicar en `main` → segundo `.sql`.
+- **Siguiente paso.** Ricardo aplica el primer `.sql` y prueba sellar en el Preview.
+
 ## Rotación de la llave filtrada (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/verify-jwt-calendario-1796755471` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Hecho por Ricardo en producción (contado por él).** `economic-calendar` desplegada con la clave publishable (PR #12) y el calendario carga al abrir sesión; `VITE_SUPABASE_ANON_KEY` en Vercel es `sb_publishable_`; Edge Functions `evaluador-reglas`, `generar-embeddings` y `omega-coach` borradas; llaves heredadas (`anon` y `service_role`) desactivadas; login, operaciones y calendario probados después.
