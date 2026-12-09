@@ -18,17 +18,20 @@
 -- nada sin sesión (revisa auth.uid()), pero no tiene por qué estar abierta.
 --
 -- Fuera de alcance, a propósito: funding_account_balance_events sigue
--- aceptando inserts del propio usuario. Solo afecta su propio historial, y el
--- usuario ya puede editar directamente el saldo de sus cuentas (son réplicas
--- manuales de su cuenta en la prop firm). Cerrarlo exigiría pasar la RPC del
--- sellado a security definer; no compensa hoy.
+-- aceptando inserts con user_id propio, aunque apunten a una cuenta o journal
+-- ajeno. El otro usuario no ve esas filas y el sellado solo suma eventos con
+-- su propio user_id, así que no afecta a nadie más. Un evento inventado sobre
+-- una cuenta propia cambia su propio saldo, algo que el usuario ya puede hacer
+-- editando la cuenta (son réplicas manuales de su cuenta en la prop firm).
+-- Cerrarlo exigiría pasar la RPC del sellado a security definer; no compensa hoy.
 --
--- Cuándo aplicarlo: cuando quieras, antes o después de publicar. No hay
--- cambios en la app y el código actual ya cumple estas reglas. Se puede correr
--- más de una vez.
+-- Cuándo aplicarlo: antes o después de publicar, siempre que el diagnóstico
+-- de abajo dé 0 en las cuatro consultas. No hay cambios en la app y el código
+-- actual ya cumple estas reglas. Se puede correr más de una vez.
 --
--- Diagnóstico opcional (solo lectura) para ver si ya hay filas que no
--- cumplirían las reglas nuevas; las políticas no las borran ni las cambian:
+-- Diagnóstico (solo lectura, correrlo ANTES): filas viejas que no cumplirían
+-- las reglas nuevas. Las políticas no las borran ni las cambian, pero con el
+-- código que hoy está en main, re-sellar un día con una de esas filas fallaría.
 --   select count(*) from operation_funding_accounts ofa
 --     join operations o on o.id = ofa.operation_id
 --     join funding_accounts f on f.id = ofa.funding_account_id
@@ -36,6 +39,9 @@
 --   select count(*) from journal_funding_accounts jfa
 --     join funding_accounts f on f.id = jfa.funding_account_id
 --   where f.user_id <> jfa.user_id;
+--   select count(*) from journal_funding_accounts jfa
+--     join journal_entries j on j.id = jfa.journal_entry_id
+--   where j.user_id <> jfa.user_id;
 --   select count(*) from funding_payouts p
 --     join funding_accounts f on f.id = p.funding_account_id
 --   where f.user_id <> p.user_id;
@@ -74,13 +80,33 @@ create policy "operation_funding_accounts own account update"
 -- -----------------------------------------------------------------------------
 -- 2. journal_funding_accounts: el journal y la cuenta tienen que ser del usuario
 -- -----------------------------------------------------------------------------
--- (Esta tabla no tiene política de update: no hace falta cubrirlo.)
 drop policy if exists "journal_funding_accounts own journal and account" on public.journal_funding_accounts;
 create policy "journal_funding_accounts own journal and account"
   on public.journal_funding_accounts
   as restrictive
   for insert
   to authenticated
+  with check (
+    exists (
+      select 1 from public.journal_entries j
+      where j.id = journal_entry_id and j.user_id = auth.uid()
+    )
+    and exists (
+      select 1 from public.funding_accounts f
+      where f.id = funding_account_id and f.user_id = auth.uid()
+    )
+  );
+
+-- Hoy la tabla no tiene política de update (no se puede actualizar), pero si
+-- algún día se agrega una (o un upsert), esta ya deja cerrado el cambio de
+-- cuenta o journal a uno ajeno.
+drop policy if exists "journal_funding_accounts own journal and account update" on public.journal_funding_accounts;
+create policy "journal_funding_accounts own journal and account update"
+  on public.journal_funding_accounts
+  as restrictive
+  for update
+  to authenticated
+  using (true)
   with check (
     exists (
       select 1 from public.journal_entries j
@@ -103,6 +129,22 @@ create policy "funding_payouts own account"
   as restrictive
   for insert
   to authenticated
+  with check (
+    funding_account_id is null
+    or exists (
+      select 1 from public.funding_accounts f
+      where f.id = funding_account_id and f.user_id = auth.uid()
+    )
+  );
+
+-- Mismo motivo que arriba: hoy no hay política de update, pero se deja cerrada.
+drop policy if exists "funding_payouts own account update" on public.funding_payouts;
+create policy "funding_payouts own account update"
+  on public.funding_payouts
+  as restrictive
+  for update
+  to authenticated
+  using (true)
   with check (
     funding_account_id is null
     or exists (

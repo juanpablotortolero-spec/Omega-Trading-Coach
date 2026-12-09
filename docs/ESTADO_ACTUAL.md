@@ -19,8 +19,9 @@
 - **[C] Cambios.** `supabase/sql/2026-12-09-permisos-cuentas-fondeo.sql`: políticas restrictivas de insert/update que exigen que la cuenta y el journal sean del usuario; `apply_funding_account_pnl` deja de poder llamarse como `anon`. Sin cambios en la app.
 - **[C] Pruebas (nube).** El `.sql` corrido dos veces en Postgres 16 local; vincular, asociar o pagar sobre una cuenta ajena falla por RLS; lo propio, las lecturas, los borrados y `save_journal_operations` siguen funcionando; los 13 escenarios del sellado dan lo mismo.
 - **[P] Fuera de alcance.** `funding_account_balance_events` sigue aceptando inserts del propio usuario (solo afecta su historial; el saldo ya lo edita él).
-- **[P] No ejecutado.** Nada contra producción. El header del `.sql` trae consultas de solo lectura para ver si ya hay filas que no cumplirían.
-- **Siguiente paso.** Ricardo aplica el `.sql` (antes o después del merge, da igual).
+- **[C] Revisión.** Subagente revisor (Opus): sin hallazgos altos ni medios; agregadas restrictivas de update en `journal_funding_accounts` y `funding_payouts` por si algún día se habilita el update, y una consulta más al diagnóstico.
+- **[P] No ejecutado.** Nada contra producción. El encabezado del `.sql` trae cuatro consultas de solo lectura para ver si ya hay filas que no cumplirían.
+- **Siguiente paso.** Ricardo corre el diagnóstico (debe dar 0) y aplica el `.sql`, antes o después del merge.
 
 ## Sellado atómico de operaciones y P&L idempotente (9 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
 
