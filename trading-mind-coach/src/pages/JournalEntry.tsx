@@ -445,7 +445,13 @@ function JournalEntry() {
   const handleDownload = async () => {
     setDownloading(true);
     try {
-      await downloadJournalEntry(entry, operations, template, disciplineResult);
+      // Los enlaces de las capturas duran poco (SIGNED_URL_TTL_SECONDS): se
+      // vuelven a firmar antes de exportar por si el journal lleva horas abierto.
+      const [freshShots, freshOperations] = await Promise.all([
+        refreshScreenshotUrls(entry.screenshots),
+        Promise.all(operations.map(async (op) => ({ ...op, screenshots: await refreshScreenshotUrls(op.screenshots) }))),
+      ]);
+      await downloadJournalEntry({ ...entry, screenshots: freshShots }, freshOperations, template, disciplineResult);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo generar la descarga del journal.');
     } finally {
@@ -506,13 +512,19 @@ function JournalEntry() {
 
     setUploadingShots(true);
     setError(null);
+    // Si un archivo falla (por ejemplo, no es una imagen), se siguen subiendo
+    // los demás y al final se muestra el primer error.
+    let firstError: string | null = null;
     try {
       for (const file of toUpload) {
-        const shot = await uploadScreenshot(user.id, entry.entry_date, file, file.name || 'captura.png');
-        setEntry((current) => ({ ...current, screenshots: [...current.screenshots, shot] }));
+        try {
+          const shot = await uploadScreenshot(user.id, entry.entry_date, file, file.name || 'captura.png');
+          setEntry((current) => ({ ...current, screenshots: [...current.screenshots, shot] }));
+        } catch (err) {
+          firstError ??= err instanceof Error ? err.message : 'No se pudo subir la captura.';
+        }
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo subir la captura.');
+      if (firstError) setError(firstError);
     } finally {
       setUploadingShots(false);
     }
@@ -550,15 +562,20 @@ function JournalEntry() {
 
     setUploadingOpId(opId);
     setError(null);
+    // Igual que en las capturas del día: un archivo inválido no frena a los demás.
+    let firstError: string | null = null;
     try {
       for (const file of toUpload) {
-        const shot = await uploadScreenshot(user.id, entry.entry_date, file, file.name || 'captura.png', `ops/${opId}`);
-        setOperations((current) =>
-          current.map((item) => (item.id === opId ? { ...item, screenshots: [...item.screenshots, shot] } : item)),
-        );
+        try {
+          const shot = await uploadScreenshot(user.id, entry.entry_date, file, file.name || 'captura.png', `ops/${opId}`);
+          setOperations((current) =>
+            current.map((item) => (item.id === opId ? { ...item, screenshots: [...item.screenshots, shot] } : item)),
+          );
+        } catch (err) {
+          firstError ??= err instanceof Error ? err.message : 'No se pudo subir la captura.';
+        }
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo subir la captura.');
+      if (firstError) setError(firstError);
     } finally {
       setUploadingOpId(null);
     }

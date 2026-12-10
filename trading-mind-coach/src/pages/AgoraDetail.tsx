@@ -10,6 +10,7 @@ import {
   addAgoraMember,
   deleteAgora,
   getAgoraById,
+  getAgoraFileUrl,
   getAgoraFiles,
   getAgoraMemberVirtusStage,
   getAgoraMembers,
@@ -392,6 +393,25 @@ function AgoraDetail() {
     }
   };
 
+  // El enlace se firma al hacer clic: el de la lista dura poco
+  // (SIGNED_URL_TTL_SECONDS) y la pestaña puede llevar horas abierta. La
+  // ventana se abre antes de esperar para que el navegador no la bloquee.
+  const handleOpenFile = async (file: AgoraFile) => {
+    const win = window.open('', '_blank');
+    try {
+      const url = await getAgoraFileUrl(file.storagePath);
+      if (win) {
+        win.opener = null;
+        win.location.href = url;
+      } else {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
+    } catch (err) {
+      win?.close();
+      setFileMsg(err instanceof Error ? err.message : 'No se pudo abrir el archivo.');
+    }
+  };
+
   const handleRemoveFile = async (file: AgoraFile) => {
     try {
       await removeAgoraFile(file.id, file.storagePath);
@@ -750,9 +770,9 @@ function AgoraDetail() {
                           </span>
                         </div>
                         <div className="agora-file-actions">
-                          <a className="ghost-btn btn-sm" href={file.url} target="_blank" rel="noreferrer">
+                          <button type="button" className="ghost-btn btn-sm" onClick={() => handleOpenFile(file)}>
                             Abrir
-                          </a>
+                          </button>
                           {(file.uploaderId === user?.id || canManageMembers) && (
                             <button type="button" className="ghost-btn btn-sm" onClick={() => handleRemoveFile(file)}>
                               Eliminar
