@@ -4,7 +4,9 @@
 // bloqueos, caídas del proxy) porque TODOS los usuarios comparten ese mismo
 // punto de falla. Un servidor llamando a otro servidor no tiene restricción
 // CORS: esta función hace el fetch directo, sin proxy de por medio.
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+// Versión fija (la misma de package.json): con `esm.sh/...@2` cada despliegue
+// podía bajar código distinto de un CDN externo.
+import { createClient } from 'npm:@supabase/supabase-js@2.112.3';
 import { corsHeaders } from '../_shared/cors.ts';
 
 const FEED_URL = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json';
@@ -33,6 +35,13 @@ function readPublicKey(): string {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
+  }
+  // supabase.functions.invoke llama con POST; GET queda para probar a mano.
+  if (req.method !== 'POST' && req.method !== 'GET') {
+    return new Response(JSON.stringify({ ok: false, error: 'Método no permitido.' }), {
+      status: 405,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
   }
 
   try {
@@ -69,8 +78,10 @@ Deno.serve(async (req) => {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'No se pudo cargar el calendario económico.';
-    return new Response(JSON.stringify({ ok: false, error: message }), {
+    // El detalle queda en los logs de la función; al usuario solo un mensaje
+    // genérico, sin datos internos.
+    console.error('economic-calendar:', error);
+    return new Response(JSON.stringify({ ok: false, error: 'No se pudo cargar el calendario económico.' }), {
       status: 502,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
