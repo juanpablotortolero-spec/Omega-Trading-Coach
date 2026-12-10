@@ -2361,7 +2361,8 @@ export async function getStatsPreview(userId: string, range: StatsRange = 'week'
   const sinceIso = statsRangeStart(range, new Date());
   const scoped = await fetchAllPages<{ pnl: number | null; entry_date: string }>((from, to) => {
     let query = supabase.from('operations').select('pnl, entry_date').eq('user_id', userId);
-    if (sinceIso) query = query.gte('entry_date', sinceIso);
+    // 'day' es solo hoy: con gte entrarían también journals con fecha futura.
+    if (sinceIso) query = range === 'day' ? query.eq('entry_date', sinceIso) : query.gte('entry_date', sinceIso);
     return query.order('id').range(from, to);
   });
   const scored = scoped.filter((row) => row.pnl !== null);
@@ -2466,15 +2467,18 @@ export async function getOperationsInRange(
 }
 
 export async function getMacroNewsFlagsByDate(userId: string): Promise<Record<string, boolean>> {
-  const { data, error } = await supabase
-    .from('journal_entries')
-    .select('entry_date, custom_fields')
-    .eq('user_id', userId);
-
-  if (error) throw error;
+  // Por páginas: con más de 1.000 días de journal la consulta se cortaba.
+  const rows = await fetchAllPages<{ entry_date: string; custom_fields: unknown }>((from, to) =>
+    supabase
+      .from('journal_entries')
+      .select('entry_date, custom_fields')
+      .eq('user_id', userId)
+      .order('entry_date')
+      .range(from, to),
+  );
 
   const map: Record<string, boolean> = {};
-  (data ?? []).forEach((row) => {
+  rows.forEach((row) => {
     const flag = (row.custom_fields as { had_macro_news?: unknown } | null)?.had_macro_news;
     if (typeof flag === 'boolean') {
       map[row.entry_date] = flag;

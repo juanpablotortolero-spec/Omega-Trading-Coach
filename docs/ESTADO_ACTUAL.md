@@ -15,9 +15,10 @@
 
 ## Totales sin el corte de 1.000 filas (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
 
-- **[C] Objetivo.** Hallazgo R1 de la auditoría: Supabase devuelve como máximo 1.000 filas por pedido y corta sin avisar. `getVirtusTotal`, `getStatsPreview`, `getAllOperations` y `getDisciplineInputsByDate` bajaban todo de una vez: con más filas, el total de Virtus (y el rango) de un usuario activo dejaba de subir y las estadísticas quedaban incompletas.
-- **[C] Cambios.** `src/lib/pagination.ts` (`fetchAllPages`, `sumColumn`, `SUPABASE_MAX_ROWS = 1000`) pide por páginas con orden estable; las cuatro funciones lo usan. `getStatsPreview` filtra el rango en la base (`statsRangeStart` en `calendar.ts`) en vez de bajar todas las operaciones. Sin SQL.
+- **[C] Objetivo.** Hallazgo R1 de la auditoría: Supabase devuelve como máximo 1.000 filas por pedido y corta sin avisar. `getVirtusTotal`, `getStatsPreview`, `getAllOperations`, `getDisciplineInputsByDate` y `getMacroNewsFlagsByDate` bajaban todo de una vez: con más filas, el total de Virtus (y el rango) de un usuario activo dejaba de subir y las estadísticas quedaban incompletas.
+- **[C] Cambios.** `src/lib/pagination.ts` (`fetchAllPages`, `sumColumn`, `SUPABASE_MAX_ROWS = 1000`) pide por páginas con orden estable; las cinco funciones lo usan. `getStatsPreview` filtra el rango en la base (`statsRangeStart` en `calendar.ts`) en vez de bajar todas las operaciones. Sin SQL.
 - **[C] Pruebas.** 8 tests nuevos (`pagination.test.ts`, `calendar.test.ts`). `typecheck`, `lint` (0 errores), `npm test` (44) y `build` OK.
+- **[C] Revisión.** Revisión con contexto limpio (Opus): corregido que "Hoy" de la vista previa contara journals con fecha futura (ahora `eq` para 'day'); paginada también `getMacroNewsFlagsByDate`. Anotado: si llega una fila nueva mientras se piden las páginas, una puede repetirse o saltarse hasta recargar (solo con más de 1.000 filas).
 - **[P] Supuesto.** El tamaño de página tiene que ser igual a "Max rows" de Supabase (Settings → API, 1.000 por defecto). Si fuera menor, la paginación pararía antes.
 - **[P] Pendiente.** Sumar el total de Virtus con una RPC en Postgres (un solo pedido) cuando haga falta; hoy son 3 pedidos más 1 por cada 1.000 filas.
 - **Siguiente paso.** Probar en el Preview que Dashboard, Perfil, Estadísticas y Omega Coach muestren los mismos números que antes.
