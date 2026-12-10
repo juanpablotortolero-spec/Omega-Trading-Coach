@@ -13,6 +13,24 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Políticas RLS: auth.uid() una vez por consulta (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Segunda parte de R5: las políticas RLS llamaban a `auth.uid()` a secas, y Postgres lo recalcula en cada fila.
+- **[C] Cambios.** `supabase/sql/2026-12-10-rls-auth-uid-una-vez.sql`: lee las políticas vivas de `public` (`pg_policies`) y las reescribe con `alter policy`, envolviendo `auth.uid()`/`auth.role()` en `(select ...)`. Conserva nombre, roles, comando y si es restrictiva. No toca Storage. `set local lock_timeout = '2s'`.
+- **[C] Pruebas.** Postgres 16 local (producción es 17): primera corrida 21 políticas, segunda 0; ninguna sin envolver ni doble; los escenarios de RLS de fondeo rechazan lo mismo que antes.
+- **[C] Revisión.** Revisión con contexto limpio (Opus): simuló el reemplazo sobre las 98 expresiones de la foto del esquema, sin cambios de semántica. Corregido: `set local`, timeout de 2 s, consulta previa que no cuenta las ya envueltas, comprobación de dueño de tablas y copia de respaldo en la cabecera.
+- **[P] Aplicado en producción:** no todavía. En horario de poco uso; guardar antes la copia de `pg_policies` que indica la cabecera.
+- **[P] Pendiente.** Políticas de `storage.objects` siguen con `auth.uid()` a secas.
+
+## Índices para las consultas frecuentes (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgo R5 de la auditoría: solo existían las claves primarias y los `unique`, así que cada consulta por usuario, journal o ágora recorría la tabla completa.
+- **[C] Cambios.** `supabase/sql/2026-12-10-indices-rendimiento.sql`: 30 índices con `if not exists` (operaciones, Virtus, sesión, fondeo, social y Ágoras, más las llaves foráneas con `on delete cascade`). Solo agrega índices; con `lock_timeout` de 5 s. Requiere `2026-12-09-sellado-atomico.sql` aplicado.
+- **[C] Pruebas.** Aplicado dos veces en una réplica del esquema de producción en Postgres 16 local: 30 índices, sin errores. Sin el SQL de sellado falla y no queda nada a medias en el SQL Editor (una sola transacción).
+- **[C] Revisión.** Revisión con contexto limpio (Opus): sin duplicados ni columnas inexistentes; agregados 3 índices de llaves foráneas que faltaban, el `lock_timeout` y la nota del requisito; quitado un `analyze` innecesario.
+- **[P] Aplicado en producción:** no todavía. Aplicarlo fuera del horario de mercado y después regenerar `supabase/esquema/esquema-produccion.json`.
+- **[P] Pendiente.** Las políticas RLS usan `auth.uid()` sin `(select ...)`; cambiarlo es otra tarea (83 políticas).
+
 ## Totales sin el corte de 1.000 filas (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Objetivo.** Hallazgo R1 de la auditoría: Supabase devuelve como máximo 1.000 filas por pedido y corta sin avisar. `getVirtusTotal`, `getStatsPreview`, `getAllOperations`, `getDisciplineInputsByDate` y `getMacroNewsFlagsByDate` bajaban todo de una vez: con más filas, el total de Virtus (y el rango) de un usuario activo dejaba de subir y las estadísticas quedaban incompletas.
