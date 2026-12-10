@@ -5,6 +5,7 @@ import type { CheckId } from './disciplineScore';
 import { buildOperationPayloads } from './operationRules';
 import { fetchAllPages, sumColumn } from './pagination';
 import { medalUnlockKey, pendingMedalCandidates, unknownIds } from './socialRules';
+import { SIGNED_URL_TTL_SECONDS, checkAgoraFile, checkScreenshotFile, storageObjectName } from './storageRules';
 import { computeDangerPct } from './risk';
 import { supabase } from './supabaseClient';
 import { currentStage, rankPenaltyMultiplier } from './virtus';
@@ -969,7 +970,6 @@ export function computeVirtusEventsV2(
 // ---------------------------------------------------------------------------
 
 const SCREENSHOTS_BUCKET = 'journal-screenshots';
-const SIGNED_URL_TTL_SECONDS = 60 * 60 * 24 * 7;
 
 export async function uploadScreenshot(
   userId: string,
@@ -978,7 +978,14 @@ export async function uploadScreenshot(
   filename: string,
   scope?: string,
 ): Promise<ScreenshotItem> {
-  const path = `${userId}/${entryDate}/${scope ? `${scope}/` : ''}${Date.now()}-${filename}`;
+  const check = checkScreenshotFile({ name: filename, type: file.type, size: file.size });
+  if (!check.ok) throw new Error(check.message);
+
+  // La ruta usa un id aleatorio, no el nombre original (auditoría M4). La
+  // primera carpeta sigue siendo el userId: es lo que exigen las políticas.
+  const objectName = storageObjectName(filename, crypto.randomUUID());
+  const path = `${userId}/${entryDate}/${scope ? `${scope}/` : ''}${objectName}`;
+  // El tipo (content-type) lo toma Storage del propio archivo.
   const { error: uploadError } = await supabase.storage.from(SCREENSHOTS_BUCKET).upload(path, file);
   if (uploadError) throw uploadError;
 
@@ -991,7 +998,7 @@ export async function uploadScreenshot(
 }
 
 /**
- * La URL firmada guardada junto a cada captura vence (TTL de 7 días) — el
+ * La URL firmada guardada junto a cada captura vence (SIGNED_URL_TTL_SECONDS) — el
  * `path` en cambio es permanente, así que al LEER se vuelve a firmar. Si el
  * firmado falla (ej. captura de un journal compartido sin permiso de
  * storage) se conserva la URL guardada en vez de romper la carga.
@@ -1600,7 +1607,11 @@ export async function uploadAgoraFile(
   file: File,
   title?: string,
 ): Promise<void> {
-  const path = `${agoraId}/${Date.now()}-${file.name}`;
+  const check = checkAgoraFile(file);
+  if (!check.ok) throw new Error(check.message);
+
+  // Id aleatorio en la ruta; el nombre original queda solo en file_name.
+  const path = `${agoraId}/${storageObjectName(file.name, crypto.randomUUID())}`;
   const { error: uploadError } = await supabase.storage.from(AGORA_FILES_BUCKET).upload(path, file);
   if (uploadError) throw uploadError;
 
@@ -1612,15 +1623,37 @@ export async function uploadAgoraFile(
     storage_path: path,
     size_bytes: file.size,
   });
-  if (error) throw error;
+  if (error) {
+    // Sin fila en la tabla nadie ve el archivo: se borra para no dejarlo
+    // huérfano. Si el borrado también falla, se informa el error original.
+    // remove() no da error si las políticas no dejan borrar: devuelve una
+    // lista vacía. Por eso se revisan las dos cosas.
+    const { data: removed, error: cleanupError } = await supabase.storage.from(AGORA_FILES_BUCKET).remove([path]);
+    if (cleanupError || !removed?.length) console.error('No se pudo borrar el archivo huérfano', path, cleanupError);
+    throw error;
+  }
 }
 
 export async function removeAgoraFile(fileId: string, storagePath: string): Promise<void> {
-  const { error: storageError } = await supabase.storage.from(AGORA_FILES_BUCKET).remove([storagePath]);
-  if (storageError) throw storageError;
-
+  // Primero la fila (lo que la app muestra) y después el archivo: si falla el
+  // segundo paso, el archivo queda sin enlace visible en vez de quedar un
+  // registro que apunta a un archivo borrado.
   const { error } = await supabase.from('agora_files').delete().eq('id', fileId);
   if (error) throw error;
+
+  const { data: removed, error: storageError } = await supabase.storage.from(AGORA_FILES_BUCKET).remove([storagePath]);
+  if (storageError || !removed?.length) {
+    console.error('No se pudo borrar el archivo de Storage', storagePath, storageError);
+  }
+}
+
+/** Enlace firmado recién hecho para abrir un archivo de Ágora. */
+export async function getAgoraFileUrl(storagePath: string): Promise<string> {
+  const { data, error } = await supabase.storage
+    .from(AGORA_FILES_BUCKET)
+    .createSignedUrl(storagePath, SIGNED_URL_TTL_SECONDS);
+  if (error || !data?.signedUrl) throw new Error('No se pudo abrir el archivo. Recarga la página e intenta de nuevo.');
+  return data.signedUrl;
 }
 
 export type AgoraSharedEntry = {

@@ -13,6 +13,19 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Archivos más seguros en Storage (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgo M4: rutas con el nombre original, sin validar tipo ni tamaño, enlaces firmados de 7 días y archivos huérfanos en Ágoras.
+- **[C] Cambios.** Sin SQL. Reglas en `src/lib/storageRules.ts`:
+  - Rutas con `crypto.randomUUID()` + extensión; el nombre original queda solo en `agora_files.file_name`. Las carpetas que exigen las políticas no cambian.
+  - Capturas: solo imágenes (sin SVG), hasta 10 MB; sin tipo del navegador decide la extensión. Si un archivo de la tanda falla, se suben los demás.
+  - Ágoras: bloquea páginas y ejecutables (html, svg, xml, js, hta, exe…), hasta 25 MB.
+  - Enlaces firmados de 7 días a 2 horas. La descarga del journal vuelve a firmar antes de exportar y "Abrir" en Ágoras firma al hacer clic.
+  - `uploadAgoraFile` borra el archivo si falla el registro; `removeAgoraFile` borra primero el registro y después el archivo.
+- **[C] Pruebas.** 5 tests nuevos (`storageRules.test.ts`). `typecheck`, `lint` (0 errores, 11 avisos previos), `npm test` (56) y `build` OK.
+- **[C] Revisión.** Revisión con contexto limpio (Opus): rutas compatibles con todas las políticas de Storage. Corregido: descarga y "Abrir" con enlaces vencidos, `remove()` que no avisa si RLS no deja borrar, más extensiones bloqueadas, imágenes sin tipo, tanda que se cortaba en el primer error, `contentType` sin efecto.
+- **[P] Pendiente.** La validación es del navegador: el límite real es `allowed_mime_types` y `file_size_limit` en los buckets (SQL aparte).
+
 ## Menos consultas desde la app (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Objetivo.** Hallazgos R2–R4: la app repetía consultas grandes o en serie.
