@@ -13,13 +13,22 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Permisos de funciones sin uso y sin sesión (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgo N4: funciones viejas o rotas (`get_friend_gamification`, `match_trades`, `match_user_rule_chunks`) y tres funciones en uso (`get_friend_virtus_stage`, `get_agora_member_virtus_stage`, `search_agoras`) se podían ejecutar sin sesión (rol `anon`). Sin sesión, `search_agoras` devolvía todas las Ágoras.
+- **[C] Cambios.** `supabase/sql/2026-12-10-permisos-funciones.sql`: las tres sin uso solo quedan para `service_role`; las tres en uso quedan solo para `authenticated`. No se borra nada. Busca las funciones por nombre en `pg_proc` y al final comprueba los permisos; si algo queda mal, falla y no cambia nada.
+- **[C] Pruebas.** Postgres 16 local con funciones simuladas, dos corridas: `anon` sin acceso, `authenticated` con las de uso, `service_role` con todas.
+- **[C] Revisión.** Revisión con contexto limpio (Opus): firmas y usos verificados (ninguna pantalla sin sesión las llama). Corregido: comentario de `get_friend_gamification` (consulta `trades`, que no existe), búsqueda por nombre en vez de por firma y comprobación final.
+- **[P] Aplicado en producción:** no todavía.
+- **[P] Pendiente.** Borrar esas funciones y los restos de la IA (B6) necesita aprobación del dueño.
+
 ## Políticas de Storage: auth.uid() una vez por consulta (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Objetivo.** Tercera parte de R5: las políticas de `storage.objects` (capturas del journal y archivos de Ágoras) seguían con `auth.uid()` a secas, y esa tabla guarda los archivos de todos los usuarios.
 - **[C] Cambios.** `supabase/sql/2026-12-10-storage-auth-uid-una-vez.sql`: misma lógica que el de `public`, filtrada a `storage.objects`. Corregido el comentario del archivo de `public` que decía que Storage no se podía alterar.
 - **[C] Pruebas.** Postgres 16 local con un esquema `storage` simulado y las 10 políticas de la foto: 10 reescritas, luego 0; un usuario sigue viendo solo sus archivos.
 - **[C] Revisión.** Revisión con contexto limpio (Opus): sin hallazgos de riesgo; agregadas la consulta previa y la nota de límite en la cabecera.
-- **[P] Aplicado en producción:** no todavía.
+- **[C] Aplicado en producción** (confirmado por Ricardo el 10/12, PR 22).
 - **[P] Anotado.** Hay 3 pares de políticas repetidas en `journal-screenshots` (misma condición). No hacen daño; borrarlas sería otra decisión.
 
 ## Políticas RLS: auth.uid() una vez por consulta (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
