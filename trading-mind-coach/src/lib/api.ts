@@ -4,6 +4,7 @@ import { CHECK_COPY } from './missionCatalog';
 import type { CheckId } from './disciplineScore';
 import { buildOperationPayloads } from './operationRules';
 import { fetchAllPages, sumColumn } from './pagination';
+import { medalUnlockKey, pendingMedalCandidates, unknownIds } from './socialRules';
 import { computeDangerPct } from './risk';
 import { supabase } from './supabaseClient';
 import { currentStage, rankPenaltyMultiplier } from './virtus';
@@ -1476,25 +1477,41 @@ export type AgoraMessage = {
   createdAt: string;
 };
 
-export async function getAgoraMessages(agoraId: string): Promise<AgoraMessage[]> {
-  const { data, error } = await supabase
+/**
+ * Mensajes de un Ágora. Con `since`, trae solo los creados desde esa fecha
+ * (inclusive, para no perder dos con la misma hora; se deduplican con
+ * `mergeMessages`). Con `knownLabels`, solo consulta los perfiles de autores
+ * que todavía no tienen nombre. Así el refresco periódico baja pocas filas en
+ * vez de todo el historial cada vez (auditoría R2).
+ */
+export async function getAgoraMessages(
+  agoraId: string,
+  options: { since?: string | null; knownLabels?: ReadonlyMap<string, string> } = {},
+): Promise<AgoraMessage[]> {
+  let query = supabase
     .from('agora_messages')
     .select('id, author_id, message, created_at')
-    .eq('agora_id', agoraId)
-    .order('created_at', { ascending: true });
+    .eq('agora_id', agoraId);
+  if (options.since) query = query.gte('created_at', options.since);
+  const { data, error } = await query.order('created_at', { ascending: true });
   if (error) throw error;
 
   const rows = data ?? [];
-  const authorIds = [...new Set(rows.map((row) => row.author_id))];
-  if (authorIds.length === 0) return [];
+  if (rows.length === 0) return [];
 
-  const { data: profiles, error: profileError } = await supabase
-    .from('profiles')
-    .select('id, email, display_name')
-    .in('id', authorIds);
-  if (profileError) throw profileError;
-
-  const labelById = new Map((profiles ?? []).map((profile) => [profile.id, profile.display_name || profile.email]));
+  const labelById = new Map(options.knownLabels ?? []);
+  const missing = unknownIds(
+    rows.map((row) => row.author_id),
+    labelById,
+  );
+  if (missing.length > 0) {
+    const { data: profiles, error: profileError } = await supabase
+      .from('profiles')
+      .select('id, email, display_name')
+      .in('id', missing);
+    if (profileError) throw profileError;
+    (profiles ?? []).forEach((profile) => labelById.set(profile.id, profile.display_name || profile.email));
+  }
 
   return rows.map((row) => ({
     id: row.id,
@@ -1546,18 +1563,30 @@ export async function getAgoraFiles(agoraId: string): Promise<AgoraFile[]> {
     (profiles ?? []).forEach((profile) => labelById.set(profile.id, profile.display_name || profile.email));
   }
 
-  const signed = await Promise.all(
-    rows.map((row) =>
-      supabase.storage.from(AGORA_FILES_BUCKET).createSignedUrl(row.storage_path, SIGNED_URL_TTL_SECONDS),
-    ),
-  );
+  // Un solo pedido firma todos los archivos (antes, uno por archivo; auditoría R4).
+  const urlByPath = new Map<string, string>();
+  if (rows.length > 0) {
+    const { data: signed, error: signError } = await supabase.storage
+      .from(AGORA_FILES_BUCKET)
+      .createSignedUrls(
+        rows.map((row) => row.storage_path),
+        SIGNED_URL_TTL_SECONDS,
+      );
+    // Sin URL firmada el archivo se lista igual (con url vacía), como antes
+    // cuando fallaba la firma individual.
+    if (!signError) {
+      (signed ?? []).forEach((item) => {
+        if (item.path && item.signedUrl && !item.error) urlByPath.set(item.path, item.signedUrl);
+      });
+    }
+  }
 
-  return rows.map((row, index) => ({
+  return rows.map((row) => ({
     id: row.id,
     fileName: row.file_name,
     title: row.title,
     storagePath: row.storage_path,
-    url: signed[index].data?.signedUrl ?? '',
+    url: urlByPath.get(row.storage_path) ?? '',
     uploaderId: row.uploader_id,
     uploaderLabel: labelById.get(row.uploader_id) ?? 'Alguien',
     sizeBytes: row.size_bytes,
@@ -1993,6 +2022,19 @@ export type NewMedalUnlock = {
   points: number;
 };
 
+/** Medallas ya otorgadas del usuario, como claves `medalUnlockKey`. */
+async function getUnlockedMedalKeys(userId: string): Promise<Set<string>> {
+  const rows = await fetchAllPages<{ mission_key: string; tier_index: number }>((from, to) =>
+    supabase
+      .from('medal_unlocks')
+      .select('mission_key, tier_index')
+      .eq('user_id', userId)
+      .order('id')
+      .range(from, to),
+  );
+  return new Set(rows.map((row) => medalUnlockKey(row.mission_key, row.tier_index)));
+}
+
 /**
  * Intenta otorgar la medalla — el unique (user_id, mission_key, tier_index) +
  * ignoreDuplicates la hace idempotente: si ya se había otorgado antes, el
@@ -2083,9 +2125,20 @@ export async function checkForNewMedalUnlocks(userId: string): Promise<NewMedalU
     },
   ];
 
+  // Solo se escriben las medallas que todavía no están otorgadas: antes había
+  // un upsert por cada medalla posible en cada sello (auditoría R4). Cada
+  // escritura sigue siendo individual para que el control de la base
+  // (guard_medal_unlocks) rechace solo la medalla con problema, no todas.
+  const reached = candidates
+    .map((candidate) => ({ ...candidate, progress: getMedalProgress(candidate.count) }))
+    .filter((candidate) => candidate.progress.tierIndex >= 0 && candidate.progress.tierName)
+    .map((candidate) => ({ ...candidate, tierIndex: candidate.progress.tierIndex }));
+  if (reached.length === 0) return [];
+  const pending = pendingMedalCandidates(reached, await getUnlockedMedalKeys(userId));
+
   const results = await Promise.all(
-    candidates.map(async (candidate): Promise<NewMedalUnlock | null> => {
-      const progress = getMedalProgress(candidate.count);
+    pending.map(async (candidate): Promise<NewMedalUnlock | null> => {
+      const progress = candidate.progress;
       if (progress.tierIndex < 0 || !progress.tierName) return null;
       const points = MEDAL_TIER_XP[progress.tierName];
       const wasNew = await awardMedalUnlockIfNew(userId, candidate.key, progress.tierIndex, progress.tierName, points);
