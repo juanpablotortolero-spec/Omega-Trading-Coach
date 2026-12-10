@@ -137,14 +137,14 @@ Cada colaborador necesita su propio `trading-mind-coach/.env.local` con las dos 
 
 ### Tablas principales (esquema `public`)
 
-- **Journal y operaciones:** `journal_entries` (un registro por día y usuario), `operations` (trades del día, con `journal_entry_id`), `journal_templates`, `trade_embeddings` (histórico).
+- **Journal y operaciones:** `journal_entries` (un registro por día y usuario), `operations` (trades del día, con `journal_entry_id`), `journal_templates`.
 - **Sesión:** `pre_session_responses`, `post_session_responses` (está en Realtime para la barra de Ataraxia), `omega_briefings`.
-- **Plan:** `trading_plan`, `weekday_playbook`, `user_rule_chunks`.
+- **Plan:** `trading_plan`, `weekday_playbook`.
 - **Virtus y misiones:** `virtus_events` (ledger de puntos), `medal_unlocks`, `weekly_missions`, `ai_missions` (nombre heredado, hoy la usan las misiones por reglas), `core_mission_completions`, `goal_notes` (diario de metas, antes `goal_progress_events`).
 - **Fondeo:** `funding_accounts`, `funding_account_balance_events`, `funding_payouts`, `journal_funding_accounts`, `operation_funding_accounts`.
 - **Restos de brokers:** las columnas `broker_source` e `is_auto_synced` de `operations` se conservan porque las usan operaciones viejas importadas. No las borres.
 - **Social:** `profiles`, `friend_requests`, `journal_shares`, `entry_feedback`, `agoras`, `agora_members`, `agora_join_requests`, `agora_messages`, `agora_files`.
-- **Funciones RPC:** `apply_funding_account_pnl`, `apply_mission_progress`, `is_agora_member`, `is_agora_owner`, `search_agoras`, `get_friend_virtus_stage`, `get_agora_member_virtus_stage`, `match_trades`, entre otras.
+- **Funciones RPC:** `apply_funding_account_pnl`, `apply_mission_progress`, `is_agora_member`, `is_agora_owner`, `search_agoras`, `get_friend_virtus_stage`, `get_agora_member_virtus_stage`, `save_journal_operations`, `replace_virtus_events`, `complete_ai_mission`, entre otras. Los restos de la IA (`trade_embeddings`, `user_rule_chunks`, `match_*`, `get_friend_gamification`) se borran con `supabase/sql/2026-12-10-borrar-restos-ia.sql`.
 - **Storage (buckets):** `journal-screenshots` y `agora-files`.
 
 `src/lib/database.types.ts` se genera del esquema real (10/12/2026) y el cliente está tipado con él (`createClient<Database>`): TypeScript revisa tablas, columnas y argumentos de RPC. Cuando un `.sql` aplicado cambia el esquema, hay que regenerarlo ([OPERACIONES §8](docs/OPERACIONES.md)); si un tipo no coincide con lo que ves en la base, pide a quien te habla que lo regenere.

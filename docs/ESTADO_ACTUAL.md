@@ -13,6 +13,14 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Borrar restos de la IA en la base (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgo B6: tablas y funciones de la IA sin uso.
+- **[C] Cambios.** `supabase/sql/2026-12-10-borrar-restos-ia.sql`: borra `trade_embeddings`, `user_rule_chunks`, `match_trades`, `match_user_rule_chunks`, `match_trade_embeddings` y `get_friend_gamification`. Si alguna tabla tiene filas, falla sin borrar nada. Deja la extensión `vector` y el nombre `ai_missions` (en uso).
+- **[C] Consultado (solo lectura, 10/12/2026).** Las dos tablas tienen 0 filas y ninguna vista depende de ellas; por eso no aplica §6.7.
+- **[C] Pruebas.** Réplica local en Postgres 16: con una fila falla y no borra nada; vacías, borra todo; segunda corrida sin errores.
+- **[P] Pendiente.** Aplicar el SQL (Ricardo) y después regenerar `database.types.ts` (OPERACIONES §8). Otros restos posibles, sin tocar: `profiles.perfil_psicologico_actual`.
+
 ## Tipos reales de la base en el cliente (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Objetivo.** Hallazgo B2: `database.types.ts` viejo y cliente sin tipos, con `any` en `api.ts`.
