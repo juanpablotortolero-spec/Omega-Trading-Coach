@@ -13,6 +13,18 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Limpieza de configuración, errores, fechas y filtros (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgos B3, B4, B5, B7 y B8 de la auditoría.
+- **[C] Cambios.** Sin SQL.
+  - B3: se borran `vite.config.js` y `vite.config.d.ts` (generados por `tsc -b` y cargados por Vite antes que el `.ts`); `tsconfig.node.json` pasa a `noEmit` y `.gitignore` los ignora.
+  - B4: `supabaseClient.ts` lanza un error claro si falta `VITE_SUPABASE_URL` o `VITE_SUPABASE_ANON_KEY`.
+  - B5: `awardMedalUnlockIfNew` ya no oculta el error 42P01 (tabla inexistente).
+  - B7: `getWeekBounds` pasa a `calendar.ts` y la usa también `economicCalendar.ts`; `weekBucketKey` deja de usar `toISOString()` (en zonas lejos de UTC agrupaba en el domingo anterior).
+  - B8: los dos `.or()` de `friend_requests` se arman con `src/lib/postgrestFilters.ts`, que exige UUID.
+- **[C] Pruebas.** 6 tests nuevos (`postgrestFilters.test.ts`, `getWeekBounds`, y `tradeMetrics.timezone.test.ts`, que falla sin el arreglo). `typecheck`, `lint` (0 errores, 11 avisos previos), `npm test` (62) y `build` OK.
+- **[P] Pendiente.** B7 completo (guardar la zona horaria del trader en `profiles`) necesita SQL y una decisión de diseño. B2 (tipos de la base) y B6 (restos de IA) van en PRs aparte.
+
 ## Archivos más seguros en Storage (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Objetivo.** Hallazgo M4: rutas con el nombre original, sin validar tipo ni tamaño, enlaces firmados de 7 días y archivos huérfanos en Ágoras.

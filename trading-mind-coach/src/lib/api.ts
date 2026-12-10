@@ -1,4 +1,4 @@
-import { localIsoDate, statsRangeStart, summarizeOperationsByDate, type StatsRange } from './calendar';
+import { getWeekBounds, localIsoDate, statsRangeStart, summarizeOperationsByDate, type StatsRange } from './calendar';
 import { getMedalProgress, MEDAL_TIER_XP, type MedalTierName } from './medals';
 import { CHECK_COPY } from './missionCatalog';
 import type { CheckId } from './disciplineScore';
@@ -7,6 +7,7 @@ import { fetchAllPages, sumColumn } from './pagination';
 import { medalUnlockKey, pendingMedalCandidates, unknownIds } from './socialRules';
 import { SIGNED_URL_TTL_SECONDS, checkAgoraFile, checkScreenshotFile, storageObjectName } from './storageRules';
 import { computeDangerPct } from './risk';
+import { eitherColumnEquals, pairInEitherDirection } from './postgrestFilters';
 import { supabase } from './supabaseClient';
 import { currentStage, rankPenaltyMultiplier } from './virtus';
 
@@ -1036,7 +1037,7 @@ export async function getFriends(userId: string): Promise<Friend[]> {
     .from('friend_requests')
     .select('from_user, to_user, status')
     .eq('status', 'accepted')
-    .or(`from_user.eq.${userId},to_user.eq.${userId}`);
+    .or(eitherColumnEquals('from_user', 'to_user', userId));
 
   if (error) throw error;
 
@@ -1922,14 +1923,9 @@ export type WeeklyMissionsStatus = {
   cleanWeek: boolean;
 };
 
-export function getWeekBounds(referenceDate: Date): { weekStart: string; weekEnd: string } {
-  const mondayOffset = (referenceDate.getDay() + 6) % 7;
-  const monday = new Date(referenceDate);
-  monday.setDate(referenceDate.getDate() - mondayOffset);
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
-  return { weekStart: localIsoDate(monday), weekEnd: localIsoDate(sunday) };
-}
+// Vive en calendar.ts para que todas las pantallas calculen la semana igual
+// (auditoría B7); se reexporta para no cambiar los imports existentes.
+export { getWeekBounds };
 
 export type WeeklyKillSwitchStatus = {
   redDays: number;
@@ -2090,11 +2086,9 @@ async function awardMedalUnlockIfNew(
     )
     .select('id');
 
-  // Tabla nueva — tolera que todavía no exista en vez de romper el resto de la app.
-  if (error) {
-    if (error.code === '42P01') return false;
-    throw error;
-  }
+  // La tabla ya existe en producción: si faltara, mejor un error visible que
+  // mostrar 0 medallas sin aviso (auditoría B5).
+  if (error) throw error;
   return (data ?? []).length > 0;
 }
 
@@ -2656,7 +2650,7 @@ export async function getFriendRequestBetween(
   const { data, error } = await supabase
     .from('friend_requests')
     .select('id, status')
-    .or(`and(from_user.eq.${userA},to_user.eq.${userB}),and(from_user.eq.${userB},to_user.eq.${userA})`)
+    .or(pairInEitherDirection('from_user', 'to_user', userA, userB))
     .maybeSingle();
 
   if (error) throw error;

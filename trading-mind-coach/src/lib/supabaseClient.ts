@@ -3,6 +3,14 @@ import { createClient } from '@supabase/supabase-js';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
+// Sin estas dos variables createClient falla con un error confuso y la app
+// queda en blanco; así el mensaje dice qué falta y dónde ponerlo.
+if (!supabaseUrl || !supabaseAnonKey) {
+  throw new Error(
+    'Falta VITE_SUPABASE_URL o VITE_SUPABASE_ANON_KEY: agrégalas a trading-mind-coach/.env.local (o a las variables de Vercel).',
+  );
+}
+
 const REMEMBER_FLAG = 'pat_remember_me';
 
 /**
