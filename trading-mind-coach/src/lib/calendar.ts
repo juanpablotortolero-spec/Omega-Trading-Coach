@@ -61,3 +61,20 @@ export function summarizeOperationsByDate(ops: OperationRecord[]): Record<string
   });
   return summaries;
 }
+
+export type StatsRange = 'day' | 'week' | 'month' | 'year' | 'all';
+
+/**
+ * Primer día (YYYY-MM-DD, hora local) que entra en el rango de la vista previa
+ * de estadísticas; null para 'all'. Mismos cortes que antes: hoy, 7, 30 y 365
+ * días atrás.
+ */
+export function statsRangeStart(range: StatsRange, now: Date): string | null {
+  if (range === 'all') return null;
+  if (range === 'day') return localIsoDate(now);
+  const since = new Date(now);
+  if (range === 'week') since.setDate(since.getDate() - 7);
+  else if (range === 'month') since.setDate(since.getDate() - 30);
+  else since.setDate(since.getDate() - 365);
+  return localIsoDate(since);
+}
