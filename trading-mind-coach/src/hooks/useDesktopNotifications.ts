@@ -7,7 +7,7 @@ import {
   getTodayBriefingAckStatus,
 } from '../lib/api';
 import { localIsoDate } from '../lib/calendar';
-import { sendDesktopNotification } from '../lib/desktopNotifications';
+import { getNotificationPermission, sendDesktopNotification } from '../lib/desktopNotifications';
 import { RISK_LOCK_DANGER_PCT } from '../lib/risk';
 
 const NOTIFICATION_POLL_MS = 90 * 1000;
@@ -42,37 +42,45 @@ export function useDesktopNotifications() {
     let cancelled = false;
 
     const check = async () => {
+      // Sin permiso no se puede mostrar ninguna notificación: no tiene sentido
+      // consultar la base cada 90 s (auditoría R3). El primer chequeo con
+      // permiso solo toma la foto inicial, igual que al abrir la app.
+      if (getNotificationPermission() !== 'granted') return;
+
       const today = localIsoDate(new Date());
       const isFirstTick = firstTickRef.current;
       const state = notifiedRef.current;
 
-      try {
-        const sealStatus = await getRecentEntrySealStatus(user.id, today);
+      // Las cuatro consultas en paralelo (antes, una detrás de otra). Un fallo
+      // puntual de red en una no debe romper las demás: allSettled.
+      const [sealResult, briefingResult, sharesResult, accountsResult] = await Promise.allSettled([
+        getRecentEntrySealStatus(user.id, today),
+        getTodayBriefingAckStatus(user.id, today),
+        getRecentSharesForMe(user.id, 1),
+        getFundingAccountsWithTrend(user.id),
+      ]);
+      if (cancelled) return;
+
+      if (sealResult.status === 'fulfilled') {
+        const sealStatus = sealResult.value;
         const unsealed = Boolean(sealStatus && !sealStatus.sealed);
         if (unsealed && !state.unsealed && !isFirstTick) {
           sendDesktopNotification('Journal sin sellar', 'Tenés un journal pendiente de sellar.', 'unsealed-journal');
         }
         state.unsealed = unsealed;
-      } catch {
-        // Un fallo puntual de red no debe romper el resto de los chequeos.
       }
-      if (cancelled) return;
 
-      try {
-        const briefingStatus = await getTodayBriefingAckStatus(user.id, today);
+      if (briefingResult.status === 'fulfilled') {
+        const briefingStatus = briefingResult.value;
         const briefingUnread = briefingStatus.exists && !briefingStatus.acknowledged;
         if (briefingUnread && !state.briefing && !isFirstTick) {
           sendDesktopNotification('Tu briefing de hoy está listo', 'Omega ya preparó tu briefing pre-sesión.', 'briefing-ready');
         }
         state.briefing = briefingUnread;
-      } catch {
-        // idem
       }
-      if (cancelled) return;
 
-      try {
-        const shares = await getRecentSharesForMe(user.id, 1);
-        const latest = shares[0] ?? null;
+      if (sharesResult.status === 'fulfilled') {
+        const latest = sharesResult.value[0] ?? null;
         if (latest && latest.id !== state.lastShareId) {
           if (!isFirstTick && state.lastShareId !== null) {
             sendDesktopNotification(
@@ -85,13 +93,10 @@ export function useDesktopNotifications() {
         } else if (latest && state.lastShareId === null && isFirstTick) {
           state.lastShareId = latest.id;
         }
-      } catch {
-        // idem
       }
-      if (cancelled) return;
 
-      try {
-        const accounts = await getFundingAccountsWithTrend(user.id);
+      if (accountsResult.status === 'fulfilled') {
+        const accounts = accountsResult.value;
         const nowAtRisk = new Set(
           accounts.filter((account) => account.dangerPct >= RISK_LOCK_DANGER_PCT).map((account) => account.id),
         );
@@ -107,8 +112,6 @@ export function useDesktopNotifications() {
           }
         }
         state.riskAccountIds = nowAtRisk;
-      } catch {
-        // idem
       }
 
       firstTickRef.current = false;

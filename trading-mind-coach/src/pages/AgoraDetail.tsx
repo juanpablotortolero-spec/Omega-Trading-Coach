@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent 
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { autoGrow } from '../lib/autoGrow';
+import { mergeMessages, messagesSince } from '../lib/socialRules';
 import { stageBadges } from '../lib/virtus';
 import UserEmblem from '../components/UserEmblem';
 import VirtusIcon, { type VirtusLevel } from '../components/VirtusIcon';
@@ -191,17 +192,37 @@ function AgoraDetail() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, agoraId]);
 
+  // Mensajes: la primera vez se trae todo; después, cada MESSAGE_POLL_MS, solo
+  // lo nuevo desde el último mensaje (con un margen), y nada mientras la
+  // pestaña del navegador está oculta (auditoría R2). Al volver a la pestaña
+  // se actualiza enseguida. La respuesta se junta con la lista VIGENTE al
+  // llegar (no con la del momento del pedido), así un refresco lento no borra
+  // un mensaje recién enviado.
+  const messagesRef = useRef<AgoraMessage[]>([]);
+  const fetchNewMessages = (currentAgoraId: string) => {
+    const current = messagesRef.current;
+    const knownLabels = new Map(current.map((message) => [message.authorId, message.authorLabel]));
+    return getAgoraMessages(currentAgoraId, { since: messagesSince(current), knownLabels });
+  };
+  const applyNewMessages = (incoming: AgoraMessage[]) => {
+    const merged = mergeMessages(messagesRef.current, incoming);
+    messagesRef.current = merged;
+    setMessages(merged);
+    setMessagesError(null);
+  };
+
   useEffect(() => {
     if (!agoraId || tab !== 'mensajes') return;
     let cancelled = false;
+    messagesRef.current = [];
 
     const loadMessages = async () => {
+      if (document.hidden) return;
       try {
-        const list = await getAgoraMessages(agoraId);
-        if (!cancelled) {
-          setMessages(list);
-          setMessagesError(null);
-        }
+        const incoming = await fetchNewMessages(agoraId);
+        // Una respuesta que llega después de salir de la pestaña o del Ágora
+        // se descarta para no mezclar listas.
+        if (!cancelled) applyNewMessages(incoming);
       } catch (err) {
         if (!cancelled) setMessagesError(err instanceof Error ? err.message : 'No se pudieron cargar los mensajes.');
       }
@@ -209,9 +230,11 @@ function AgoraDetail() {
 
     loadMessages();
     const interval = setInterval(loadMessages, MESSAGE_POLL_MS);
+    document.addEventListener('visibilitychange', loadMessages);
     return () => {
       cancelled = true;
       clearInterval(interval);
+      document.removeEventListener('visibilitychange', loadMessages);
     };
   }, [agoraId, tab]);
 
@@ -344,9 +367,7 @@ function AgoraDetail() {
     try {
       await sendAgoraMessage(agoraId, user.id, messageText.trim());
       setMessageText('');
-      const list = await getAgoraMessages(agoraId);
-      setMessages(list);
-      setMessagesError(null);
+      applyNewMessages(await fetchNewMessages(agoraId));
     } catch (err) {
       setMessagesError(err instanceof Error ? err.message : 'No se pudo enviar el mensaje.');
     } finally {

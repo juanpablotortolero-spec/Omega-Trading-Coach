@@ -13,13 +13,26 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Menos consultas desde la app (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgos R2–R4: la app repetía consultas grandes o en serie.
+- **[C] Cambios.** Sin SQL.
+  - R2: `AgoraDetail` pide solo los mensajes nuevos (desde el último menos 60 s de margen, deduplicados), solo los perfiles de autores desconocidos, y no consulta con la pestaña oculta.
+  - R3: `useDesktopNotifications` hace las 4 consultas en paralelo (`allSettled`) y no consulta si el navegador no dio permiso de notificaciones.
+  - R4: `getAgoraFiles` firma todos los archivos en un pedido; `checkForNewMedalUnlocks` lee las medallas ya otorgadas y solo escribe las nuevas (cada una por separado, para que `guard_medal_unlocks` rechace solo la que tenga problema).
+  - Reglas puras en `src/lib/socialRules.ts`.
+- **[C] Pruebas.** 7 tests nuevos (`socialRules.test.ts`). `typecheck`, `lint` (0 errores, 11 avisos previos), `npm test` (51) y `build` OK.
+- **[C] Revisión.** Revisión con contexto limpio (Opus): medallas con resultado idéntico. Corregido: margen de 60 s (un mensaje confirmado tarde podía perderse), orden por hora real y no por texto, y la respuesta se junta con la lista vigente y se descarta al salir de la pestaña.
+- **[P] Anotado.** Al dar permiso de notificaciones, el primer chequeo solo toma la foto inicial: lo que cambie en esos 90 s no se avisa. Si a alguien lo sacan del Ágora, sigue viendo los mensajes ya cargados hasta salir de la pestaña.
+- **[P] Siguiente paso.** Probar en el Preview: mensajes de un Ágora (enviar y recibir desde otra cuenta), archivos de un Ágora y sellar un día que desbloquee una medalla.
+
 ## Permisos de funciones sin uso y sin sesión (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Objetivo.** Hallazgo N4: funciones viejas o rotas (`get_friend_gamification`, `match_trades`, `match_user_rule_chunks`) y tres funciones en uso (`get_friend_virtus_stage`, `get_agora_member_virtus_stage`, `search_agoras`) se podían ejecutar sin sesión (rol `anon`). Sin sesión, `search_agoras` devolvía todas las Ágoras.
 - **[C] Cambios.** `supabase/sql/2026-12-10-permisos-funciones.sql`: las tres sin uso solo quedan para `service_role`; las tres en uso quedan solo para `authenticated`. No se borra nada. Busca las funciones por nombre en `pg_proc` y al final comprueba los permisos; si algo queda mal, falla y no cambia nada.
 - **[C] Pruebas.** Postgres 16 local con funciones simuladas, dos corridas: `anon` sin acceso, `authenticated` con las de uso, `service_role` con todas.
 - **[C] Revisión.** Revisión con contexto limpio (Opus): firmas y usos verificados (ninguna pantalla sin sesión las llama). Corregido: comentario de `get_friend_gamification` (consulta `trades`, que no existe), búsqueda por nombre en vez de por firma y comprobación final.
-- **[P] Aplicado en producción:** no todavía.
+- **[C] Aplicado en producción** (Ricardo, 10/12, PR 23).
 - **[P] Pendiente.** Borrar esas funciones y los restos de la IA (B6) necesita aprobación del dueño.
 
 ## Políticas de Storage: auth.uid() una vez por consulta (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
