@@ -1,34 +1,32 @@
-import { localIsoDate, summarizeOperationsByDate } from './calendar';
+import { localIsoDate, statsRangeStart, summarizeOperationsByDate, type StatsRange } from './calendar';
 import { getMedalProgress, MEDAL_TIER_XP, type MedalTierName } from './medals';
 import { CHECK_COPY } from './missionCatalog';
 import type { CheckId } from './disciplineScore';
 import { buildOperationPayloads } from './operationRules';
+import { fetchAllPages, sumColumn } from './pagination';
 import { computeDangerPct } from './risk';
 import { supabase } from './supabaseClient';
 import { currentStage, rankPenaltyMultiplier } from './virtus';
 
+/**
+ * Total de Virtus del usuario. Se pide por páginas (fetchAllPages): con varios
+ * eventos por día, un usuario activo pasa las 1.000 filas de virtus_events en
+ * pocos meses y antes su total dejaba de subir.
+ */
 export async function getVirtusTotal(userId: string): Promise<number> {
-  const [
-    { data: events, error: eventsError },
-    { data: weekly, error: weeklyError },
-    { data: medals, error: medalsError },
-  ] = await Promise.all([
-    supabase.from('virtus_events').select('points').eq('user_id', userId),
-    supabase.from('weekly_missions').select('points').eq('user_id', userId),
-    supabase.from('medal_unlocks').select('points').eq('user_id', userId),
+  type PointsRow = { points: number };
+  const pointsOf = (table: 'virtus_events' | 'weekly_missions' | 'medal_unlocks') =>
+    fetchAllPages<PointsRow>((from, to) =>
+      supabase.from(table).select('points').eq('user_id', userId).order('id').range(from, to),
+    );
+
+  const [events, weekly, medals] = await Promise.all([
+    pointsOf('virtus_events'),
+    pointsOf('weekly_missions'),
+    pointsOf('medal_unlocks'),
   ]);
-
-  if (eventsError) throw eventsError;
-  if (weeklyError) throw weeklyError;
-  // medal_unlocks es una tabla nueva — tolera no existir todavía (Postgres
-  // "undefined_table", code 42P01) así esta función sigue funcionando para
-  // cuentas que no corrieron esa migración todavía.
-  if (medalsError && medalsError.code !== '42P01') throw medalsError;
-
-  const eventsSum = (events ?? []).reduce((sum, row) => sum + row.points, 0);
-  const weeklySum = (weekly ?? []).reduce((sum, row) => sum + row.points, 0);
-  const medalsSum = (medals ?? []).reduce((sum, row) => sum + row.points, 0);
-  return eventsSum + weeklySum + medalsSum;
+  const points = (row: PointsRow) => row.points;
+  return sumColumn(events, points) + sumColumn(weekly, points) + sumColumn(medals, points);
 }
 
 export async function getVirtusDelta(userId: string, sinceDays = 7): Promise<number> {
@@ -2348,7 +2346,8 @@ export async function getStreak(
   return streak;
 }
 
-export type StatsRange = 'day' | 'week' | 'month' | 'year' | 'all';
+// Vive en calendar.ts (lógica pura con test); se reexporta para no cambiar los imports existentes.
+export type { StatsRange } from './calendar';
 
 export type StatsPreview = {
   operationsCount: number;
@@ -2357,24 +2356,15 @@ export type StatsPreview = {
 };
 
 export async function getStatsPreview(userId: string, range: StatsRange = 'week'): Promise<StatsPreview> {
-  const { data, error } = await supabase.from('operations').select('pnl, entry_date').eq('user_id', userId);
-
-  if (error) throw error;
-
-  const rows = data ?? [];
-  const todayIso = localIsoDate(new Date());
-
-  const withinRange = (entryDate: string): boolean => {
-    if (range === 'all') return true;
-    if (range === 'day') return entryDate === todayIso;
-    const since = new Date();
-    if (range === 'week') since.setDate(since.getDate() - 7);
-    else if (range === 'month') since.setDate(since.getDate() - 30);
-    else since.setDate(since.getDate() - 365);
-    return entryDate >= localIsoDate(since);
-  };
-
-  const scoped = rows.filter((row) => withinRange(row.entry_date));
+  // El rango se filtra en la base (antes se bajaban todas las operaciones y se
+  // filtraban aquí) y se pide por páginas para no cortarse en 1.000 filas.
+  const sinceIso = statsRangeStart(range, new Date());
+  const scoped = await fetchAllPages<{ pnl: number | null; entry_date: string }>((from, to) => {
+    let query = supabase.from('operations').select('pnl, entry_date').eq('user_id', userId);
+    // 'day' es solo hoy: con gte entrarían también journals con fecha futura.
+    if (sinceIso) query = range === 'day' ? query.eq('entry_date', sinceIso) : query.gte('entry_date', sinceIso);
+    return query.order('id').range(from, to);
+  });
   const scored = scoped.filter((row) => row.pnl !== null);
   const wins = scored.filter((row) => (row.pnl as number) > 0).length;
   const winRatePct = scored.length === 0 ? null : Math.round((wins / scored.length) * 100);
@@ -2477,15 +2467,18 @@ export async function getOperationsInRange(
 }
 
 export async function getMacroNewsFlagsByDate(userId: string): Promise<Record<string, boolean>> {
-  const { data, error } = await supabase
-    .from('journal_entries')
-    .select('entry_date, custom_fields')
-    .eq('user_id', userId);
-
-  if (error) throw error;
+  // Por páginas: con más de 1.000 días de journal la consulta se cortaba.
+  const rows = await fetchAllPages<{ entry_date: string; custom_fields: unknown }>((from, to) =>
+    supabase
+      .from('journal_entries')
+      .select('entry_date, custom_fields')
+      .eq('user_id', userId)
+      .order('entry_date')
+      .range(from, to),
+  );
 
   const map: Record<string, boolean> = {};
-  (data ?? []).forEach((row) => {
+  rows.forEach((row) => {
     const flag = (row.custom_fields as { had_macro_news?: unknown } | null)?.had_macro_news;
     if (typeof flag === 'boolean') {
       map[row.entry_date] = flag;
@@ -2494,16 +2487,19 @@ export async function getMacroNewsFlagsByDate(userId: string): Promise<Record<st
   return map;
 }
 
-export async function getAllOperations(userId: string, limit = 2000): Promise<OperationRecord[]> {
-  const { data, error } = await supabase
-    .from('operations')
-    .select('id, entry_date, symbol, direction, model, quality, session, pnl, outcome, broke_plan')
-    .eq('user_id', userId)
-    .order('entry_date', { ascending: true })
-    .limit(limit);
-
-  if (error) throw error;
-  return (data ?? []) as OperationRecord[];
+/** Todas las operaciones del usuario, de la más vieja a la más nueva, por páginas (antes `limit(2000)`, que el servidor cortaba en 1.000). */
+export async function getAllOperations(userId: string): Promise<OperationRecord[]> {
+  return fetchAllPages<OperationRecord>((from, to) =>
+    supabase
+      .from('operations')
+      .select('id, entry_date, symbol, direction, model, quality, session, pnl, outcome, broke_plan')
+      .eq('user_id', userId)
+      .order('entry_date', { ascending: true })
+      // Desempate estable entre operaciones del mismo día: sin esto una fila
+      // podría repetirse o saltarse entre páginas.
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
 }
 
 export type DisciplineDailyInput = {
@@ -2516,15 +2512,19 @@ export type DisciplineDailyInput = {
 // journal_entries columns already fetched per-day elsewhere, just across all
 // dates at once so Estadísticas/Dashboard can compute trends without N+1s.
 export async function getDisciplineInputsByDate(userId: string): Promise<Record<string, DisciplineDailyInput>> {
-  const { data, error } = await supabase
-    .from('journal_entries')
-    .select('entry_date, directriz, custom_fields')
-    .eq('user_id', userId);
-
-  if (error) throw error;
+  // Por páginas: con más de 1.000 días de journal la consulta se cortaba.
+  const rows = await fetchAllPages<{ entry_date: string; directriz: string | null; custom_fields: unknown }>(
+    (from, to) =>
+      supabase
+        .from('journal_entries')
+        .select('entry_date, directriz, custom_fields')
+        .eq('user_id', userId)
+        .order('entry_date')
+        .range(from, to),
+  );
 
   const map: Record<string, DisciplineDailyInput> = {};
-  (data ?? []).forEach((row) => {
+  rows.forEach((row) => {
     const customFields = row.custom_fields as
       | { quiz?: unknown; psychology_emotions?: unknown }
       | null;
