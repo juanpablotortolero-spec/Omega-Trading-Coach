@@ -11,7 +11,18 @@
 - **Ramas.** `main` es Production (Vercel). `desarrollo` es la rama de integración: cada trabajo va en su propia rama desde `desarrollo` y vuelve por PR; `desarrollo` pasa a `main` por PR ([flujo](FLUJO_DE_RAMAS.md)).
 - **Base de datos.** Un solo proyecto de Supabase (producción). Los cambios de esquema se escriben en `trading-mind-coach/supabase/sql/` y se aplican a mano. **[P]** No hay registro aquí de qué scripts de `supabase/sql/` ya están aplicados: anotarlo en cada bloque desde ahora.
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
-- **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
+- **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
+
+## Tipos reales de la base en el cliente (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgo B2: `database.types.ts` viejo y cliente sin tipos, con `any` en `api.ts`.
+- **[C] Cambios.** Sin SQL.
+  - `database.types.ts` generado el 10/12/2026 del esquema real (MCP `supabase-omega`, solo lectura, en la PC de Ricardo) y `createClient<Database>`.
+  - `api.ts`: sin `any`. `readCustomFields` reemplaza el bloque copiado en dos lecturas del journal; `mapFundingAccountRow` tipado; `saveJournalOperations` omite `p_funding_account_ids` en vez de mandar null (la función tiene `default null`).
+  - `createdAt` de `PendingFriendRequest` y `FeedbackItem` pasa a `string | null` (la columna admite null; ninguna pantalla lo usa).
+  - Docs: CLAUDE.md §5, REVIEW.md y OPERACIONES §8 (cómo regenerar los tipos).
+- **[C] Pruebas.** `typecheck`, `lint` (0 errores, 11 avisos previos), `npm test` (62) y `build` OK.
+- **[P] Pendiente.** Regenerar los tipos después de aplicar el SQL de B6.
 
 ## Limpieza de configuración, errores, fechas y filtros (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
 

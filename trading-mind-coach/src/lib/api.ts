@@ -8,6 +8,7 @@ import { medalUnlockKey, pendingMedalCandidates, unknownIds } from './socialRule
 import { SIGNED_URL_TTL_SECONDS, checkAgoraFile, checkScreenshotFile, storageObjectName } from './storageRules';
 import { computeDangerPct } from './risk';
 import { eitherColumnEquals, pairInEitherDirection } from './postgrestFilters';
+import type { Database, Json } from './database.types';
 import { supabase } from './supabaseClient';
 import { currentStage, rankPenaltyMultiplier } from './virtus';
 
@@ -504,6 +505,34 @@ export function emptyQuizState(): QuizState {
   return state;
 }
 
+type JournalCustomFields = JournalEntryFull['custom_fields'];
+
+/**
+ * custom_fields es jsonb: el esquema solo dice "Json". Lee cada campo con su
+ * valor por defecto, igual en todas las lecturas del journal (antes el mismo
+ * bloque estaba copiado en dos funciones y sin tipos, auditoría B2).
+ */
+function readCustomFields(raw: Json | null): JournalCustomFields {
+  const source = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Partial<
+    Record<keyof JournalCustomFields, unknown>
+  >;
+  return {
+    dol_target: (source.dol_target as string | undefined) ?? '',
+    dol_invalidation: (source.dol_invalidation as string | undefined) ?? '',
+    risk_within_plan: (source.risk_within_plan as boolean | null | undefined) ?? null,
+    took_trade: (source.took_trade as boolean | null | undefined) ?? null,
+    quiz: normalizeQuizState(source.quiz),
+    quiz_extra_notes: (source.quiz_extra_notes as string | undefined) ?? '',
+    psychology_emotions: Array.isArray(source.psychology_emotions) ? (source.psychology_emotions as string[]) : [],
+    post_session_extra: normalizePostSessionExtra(source.post_session_extra),
+    had_macro_news: (source.had_macro_news as boolean | null | undefined) ?? null,
+    macro_news: (source.macro_news as MacroNewsRecord[] | null | undefined) ?? null,
+    phase1_sealed_at: (source.phase1_sealed_at as string | null | undefined) ?? null,
+    phase2_sealed_at: (source.phase2_sealed_at as string | null | undefined) ?? null,
+    sealed_at: (source.sealed_at as string | null | undefined) ?? null,
+  };
+}
+
 function normalizeQuizState(raw: unknown): QuizState {
   const empty = emptyQuizState();
   if (!raw || typeof raw !== 'object') return empty;
@@ -610,23 +639,7 @@ export async function getJournalEntryByDate(userId: string, date: string): Promi
       htf: { ...emptyTopDown().htf, ...(topDown?.htf ?? {}) },
       ltf: { ...emptyTopDown().ltf, ...(topDown?.ltf ?? {}) },
     },
-    custom_fields: {
-      dol_target: data.custom_fields?.dol_target ?? '',
-      dol_invalidation: data.custom_fields?.dol_invalidation ?? '',
-      risk_within_plan: data.custom_fields?.risk_within_plan ?? null,
-      took_trade: data.custom_fields?.took_trade ?? null,
-      quiz: normalizeQuizState(data.custom_fields?.quiz),
-      quiz_extra_notes: data.custom_fields?.quiz_extra_notes ?? '',
-      psychology_emotions: Array.isArray(data.custom_fields?.psychology_emotions)
-        ? (data.custom_fields.psychology_emotions as string[])
-        : [],
-      post_session_extra: normalizePostSessionExtra(data.custom_fields?.post_session_extra),
-      had_macro_news: data.custom_fields?.had_macro_news ?? null,
-      macro_news: data.custom_fields?.macro_news ?? null,
-      phase1_sealed_at: data.custom_fields?.phase1_sealed_at ?? null,
-      phase2_sealed_at: data.custom_fields?.phase2_sealed_at ?? null,
-      sealed_at: data.custom_fields?.sealed_at ?? null,
-    },
+    custom_fields: readCustomFields(data.custom_fields),
     screenshots: await refreshScreenshotUrls((data.screenshots ?? []) as ScreenshotItem[]),
     post_market_analysis: data.post_market_analysis,
     scenario_id: data.scenario_id,
@@ -803,11 +816,7 @@ export async function getOperations(journalEntryId: string): Promise<OperationIt
       brokerSource: row.broker_source,
       isAutoSynced: Boolean(row.is_auto_synced),
       accountLabel: row.account_label,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      fundingAccountIds: ((row as any).operation_funding_accounts ?? []).map(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (link: any) => link.funding_account_id as string,
-      ),
+      fundingAccountIds: (row.operation_funding_accounts ?? []).map((link) => link.funding_account_id),
     })),
   );
 }
@@ -831,8 +840,11 @@ export async function saveJournalOperations(
 ): Promise<string | null> {
   const { data, error } = await supabase.rpc('save_journal_operations', {
     p_journal_entry_id: journalEntryId,
-    p_operations: buildOperationPayloads(operations),
-    p_funding_account_ids: options.fundingAccountIds ?? null,
+    // jsonb: los campos undefined no viajan en el JSON, así que el arreglo es
+    // un Json válido aunque TypeScript no pueda comprobarlo campo por campo.
+    p_operations: buildOperationPayloads(operations) as unknown as Json,
+    // Omitirlo equivale a null en la función (default null): no cambia las cuentas.
+    p_funding_account_ids: options.fundingAccountIds,
     p_seal_phase2: options.sealPhase2 ?? false,
   });
   if (error) throw error;
@@ -2578,7 +2590,10 @@ export async function getAllOperations(userId: string): Promise<OperationRecord[
       // Desempate estable entre operaciones del mismo día: sin esto una fila
       // podría repetirse o saltarse entre páginas.
       .order('id', { ascending: true })
-      .range(from, to),
+      .range(from, to)
+      // direction, quality, session y outcome son text en la base; la app
+      // solo escribe los valores de sus tipos.
+      .overrideTypes<OperationRecord[], { merge: false }>(),
   );
 }
 
@@ -2669,7 +2684,8 @@ export type PendingFriendRequest = {
   id: string;
   fromUserId: string;
   label: string;
-  createdAt: string;
+  /** La columna admite null en la base (tiene default now(), pero no not null). */
+  createdAt: string | null;
 };
 
 export async function getPendingFriendRequests(userId: string): Promise<PendingFriendRequest[]> {
@@ -2757,23 +2773,7 @@ export async function getJournalEntryById(entryId: string): Promise<(JournalEntr
       htf: { ...emptyTopDown().htf, ...(topDown?.htf ?? {}) },
       ltf: { ...emptyTopDown().ltf, ...(topDown?.ltf ?? {}) },
     },
-    custom_fields: {
-      dol_target: data.custom_fields?.dol_target ?? '',
-      dol_invalidation: data.custom_fields?.dol_invalidation ?? '',
-      risk_within_plan: data.custom_fields?.risk_within_plan ?? null,
-      took_trade: data.custom_fields?.took_trade ?? null,
-      quiz: normalizeQuizState(data.custom_fields?.quiz),
-      quiz_extra_notes: data.custom_fields?.quiz_extra_notes ?? '',
-      psychology_emotions: Array.isArray(data.custom_fields?.psychology_emotions)
-        ? (data.custom_fields.psychology_emotions as string[])
-        : [],
-      post_session_extra: normalizePostSessionExtra(data.custom_fields?.post_session_extra),
-      had_macro_news: data.custom_fields?.had_macro_news ?? null,
-      macro_news: data.custom_fields?.macro_news ?? null,
-      phase1_sealed_at: data.custom_fields?.phase1_sealed_at ?? null,
-      phase2_sealed_at: data.custom_fields?.phase2_sealed_at ?? null,
-      sealed_at: data.custom_fields?.sealed_at ?? null,
-    },
+    custom_fields: readCustomFields(data.custom_fields),
     screenshots: await refreshScreenshotUrls((data.screenshots ?? []) as ScreenshotItem[]),
     post_market_analysis: data.post_market_analysis,
     scenario_id: data.scenario_id,
@@ -2787,7 +2787,8 @@ export type FeedbackItem = {
   id: string;
   authorLabel: string;
   message: string;
-  createdAt: string;
+  /** La columna admite null en la base (tiene default now(), pero no not null). */
+  createdAt: string | null;
 };
 
 export async function getEntryFeedback(journalEntryId: string): Promise<FeedbackItem[]> {
@@ -2854,15 +2855,31 @@ export type FundingAccount = {
 const FUNDING_ACCOUNT_COLUMNS =
   'id, account_name, account_type, account_number, status, drawdown_type, starting_balance, current_balance, profit_target, drawdown_limit, daily_loss_limit, created_at';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function mapFundingAccountRow(row: any, tradingDays: number): FundingAccount {
+type FundingAccountRow = Pick<
+  Database['public']['Tables']['funding_accounts']['Row'],
+  | 'id'
+  | 'account_name'
+  | 'account_type'
+  | 'account_number'
+  | 'status'
+  | 'drawdown_type'
+  | 'starting_balance'
+  | 'current_balance'
+  | 'profit_target'
+  | 'drawdown_limit'
+  | 'daily_loss_limit'
+  | 'created_at'
+>;
+
+function mapFundingAccountRow(row: FundingAccountRow, tradingDays: number): FundingAccount {
   return {
     id: row.id,
     accountName: row.account_name,
-    accountType: row.account_type,
+    // Columnas text con check en la base; la app solo escribe estos valores.
+    accountType: row.account_type as FundingAccountType,
     accountNumber: row.account_number,
-    status: row.status,
-    drawdownType: row.drawdown_type,
+    status: row.status as FundingAccountStatus,
+    drawdownType: row.drawdown_type as FundingDrawdownType,
     startingBalance: row.starting_balance,
     currentBalance: row.current_balance,
     profitTarget: row.profit_target,
@@ -2892,8 +2909,7 @@ export async function getFundingAccounts(userId: string): Promise<FundingAccount
 
   const datesByAccount = new Map<string, Set<string>>();
   (links ?? []).forEach((link) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const entryDate = (link as any).journal_entries?.entry_date;
+    const entryDate = link.journal_entries?.entry_date;
     if (!entryDate) return;
     const set = datesByAccount.get(link.funding_account_id) ?? new Set<string>();
     set.add(entryDate);
@@ -3012,8 +3028,7 @@ export async function getFundingPayouts(userId: string): Promise<FundingPayout[]
   return (data ?? []).map((row) => ({
     id: row.id,
     accountId: row.funding_account_id,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    accountName: (row as any).funding_accounts?.account_name ?? null,
+    accountName: row.funding_accounts?.account_name ?? null,
     amount: row.amount,
     payoutDate: row.payout_date,
     createdAt: row.created_at,
@@ -3048,12 +3063,11 @@ export async function getJournalFundingAccountIds(journalEntryId: string): Promi
 export async function getFundingAccountsForJournalEntry(journalEntryId: string): Promise<FundingAccount[]> {
   const { data, error } = await supabase
     .from('journal_funding_accounts')
-    .select(`funding_accounts (${FUNDING_ACCOUNT_COLUMNS})`)
+    .select(`funding_accounts (${FUNDING_ACCOUNT_COLUMNS})` as const)
     .eq('journal_entry_id', journalEntryId);
 
   if (error) throw error;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return (data ?? []).filter((row: any) => row.funding_accounts).map((row: any) => mapFundingAccountRow(row.funding_accounts, 0));
+  return (data ?? []).flatMap((row) => (row.funding_accounts ? [mapFundingAccountRow(row.funding_accounts, 0)] : []));
 }
 
 export type FundingAccountTrend = FundingAccount & {

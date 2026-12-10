@@ -147,7 +147,7 @@ Cada colaborador necesita su propio `trading-mind-coach/.env.local` con las dos 
 - **Funciones RPC:** `apply_funding_account_pnl`, `apply_mission_progress`, `is_agora_member`, `is_agora_owner`, `search_agoras`, `get_friend_virtus_stage`, `get_agora_member_virtus_stage`, `match_trades`, entre otras.
 - **Storage (buckets):** `journal-screenshots` y `agora-files`.
 
-Ojo: `src/lib/database.types.ts` está **desactualizado**. Todavía lista tablas que se borraron al quitar la IA (`omega_audits`, `virtus_ai_events`, `psychological_growth_events`, `ai_session_verdicts`, `goal_progress_events`). No las uses. Si necesitas saber el esquema real, pídele a quien te habla que lo confirme en el dashboard de Supabase.
+`src/lib/database.types.ts` se genera del esquema real (10/12/2026) y el cliente está tipado con él (`createClient<Database>`): TypeScript revisa tablas, columnas y argumentos de RPC. Cuando un `.sql` aplicado cambia el esquema, hay que regenerarlo ([OPERACIONES §8](docs/OPERACIONES.md)); si un tipo no coincide con lo que ves en la base, pide a quien te habla que lo regenere.
 
 ### Edge Functions (`trading-mind-coach/supabase/functions/`)
 

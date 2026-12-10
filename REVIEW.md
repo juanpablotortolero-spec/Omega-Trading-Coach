@@ -10,7 +10,7 @@ Las leen la revisión de código (`/code-review`) y el subagente `revisor` antes
 2. **SQL seguro de aplicar a mano.** Archivo nuevo en `trading-mind-coach/supabase/sql/AAAA-MM-DD-descripcion.sql`, comentario inicial en español, se puede correr dos veces (`if not exists` / `if exists`), no borra tablas ni columnas con datos. El PR dice "Toca la base de datos: sí" y en qué orden se aplica.
 3. **Secretos.** Ninguna llave en el código; la `service_role` solo dentro de Edge Functions; nada de `.env*` en el diff.
 4. **Datos históricos.** Cambios en puntos Virtus, rangos, medallas, misiones o cálculo de P&L (`virtus.ts`, `medals.ts`, `missionCatalog.ts`, `disciplineScore.ts`, `tradeMetrics.ts`, `apply_funding_account_pnl`) cambian lo que el usuario ya ganó: el PR lo explica y fue aprobado antes de programarlo.
-5. **Esquema real, no el tipo viejo.** No usar tablas que `database.types.ts` lista pero ya no existen (`omega_audits`, `virtus_ai_events`, `psychological_growth_events`, `ai_session_verdicts`, `goal_progress_events`).
+5. **Tipos al día.** Si el PR trae un `.sql` que cambia tablas, columnas o funciones, `database.types.ts` se regenera después de aplicarlo ([OPERACIONES §8](docs/OPERACIONES.md)). Sin `any` ni casts para esquivar los tipos del cliente salvo con un comentario del porqué.
 6. **Sin IA de vuelta.** Nada de llamadas a la API de Anthropic ni a otra IA sin pedido expreso del dueño.
 7. **Errores visibles.** Los errores de Supabase y de Edge Functions se muestran al usuario en español (`readFunctionErrorMessage`) y no se tragan en silencio.
 8. **Lógica sin test.** Lógica nueva o corregida en `src/lib/` sin su `*.test.ts`, o un test que no ejecuta el código real.
@@ -20,7 +20,6 @@ Las leen la revisión de código (`/code-review`) y el subagente `revisor` antes
 ## Qué no marcar
 
 - Código heredado que el cambio no toca: anotarlo como pendiente, no como hallazgo del PR.
-- `database.types.ts` desactualizado en sí mismo (ya conocido): solo marcar si el cambio usa una tabla borrada.
 - Scripts `.sql` sueltos de `supabase/` ya aplicados (históricos): no se editan.
 - Los 11 avisos previos de `npm run lint` (7/12/2026); el criterio es 0 errores. Se corrigen solo en archivos que el PR toca.
 - Archivos viejos sin formato de Prettier: no se reformatean en un PR de otra cosa.

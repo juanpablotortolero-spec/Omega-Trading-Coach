@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import type { Database } from './database.types';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -39,7 +40,10 @@ const rememberAwareStorage = {
   },
 };
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+// Tipado con el esquema real: TypeScript revisa nombres de tablas, columnas
+// y argumentos de RPC (auditoría B2). Regenerar database.types.ts cuando
+// cambie el esquema (docs/OPERACIONES.md).
+export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
   auth: {
     storage: rememberAwareStorage,
   },
