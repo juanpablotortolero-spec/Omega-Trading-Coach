@@ -20,8 +20,8 @@
 -- "( SELECT auth.uid() AS uid)" y se dejan igual; una segunda corrida no
 -- encuentra nada que cambiar.
 --
--- No toca las políticas de Storage (storage.objects): su dueño es otro rol y
--- "alter policy" fallaría. Se pueden revisar aparte.
+-- No toca las políticas de Storage (storage.objects): van aparte en
+-- 2026-12-10-storage-auth-uid-una-vez.sql.
 --
 -- Aplicarlo en horario de poco uso: cada "alter policy" bloquea su tabla
 -- (lecturas incluidas) hasta que termina el script, unos segundos.
