@@ -13,6 +13,12 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Configuración de Auth en producción (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/m8-auth-1797002518` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgo M8 de la auditoría: `supabase/config.toml` (solo local) tiene `minimum_password_length = 6` y `enable_confirmations = false`; había que revisar los valores de producción.
+- **[C] Cambios.** Sin código ni SQL. Ricardo configuró en el dashboard (Authentication) la confirmación de correo, el largo mínimo de contraseña (8 o más), la protección de contraseñas filtradas si el plan la ofrece y revisó que el registro público siga apagado (11/12).
+- **[P] No ejecutado.** Claude no tiene acceso al dashboard: la configuración la hizo y la confirmó Ricardo. Con esto quedan cerrados todos los hallazgos de la auditoría del backend.
+
 ## Quitar el aviso al dueño de las reglas (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-htgqqp` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Objetivo.** El dueño le dio a Ricardo control total para mejorar el proyecto. Las reglas ya no piden avisar al dueño ni su visto bueno.
