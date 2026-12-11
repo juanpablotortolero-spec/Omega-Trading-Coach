@@ -20,6 +20,20 @@ export function localIsoDate(date: Date): string {
   return dateKey(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
+/**
+ * Lunes y domingo (YYYY-MM-DD, hora local) de la semana de `referenceDate`.
+ * Fuente para "esta semana" en api.ts y economicCalendar.ts (antes cada uno
+ * tenía su copia, auditoría B7).
+ */
+export function getWeekBounds(referenceDate: Date): { weekStart: string; weekEnd: string } {
+  const mondayOffset = (referenceDate.getDay() + 6) % 7;
+  const monday = new Date(referenceDate);
+  monday.setDate(referenceDate.getDate() - mondayOffset);
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  return { weekStart: localIsoDate(monday), weekEnd: localIsoDate(sunday) };
+}
+
 export function buildWeeks(year: number, month: number): (number | null)[][] {
   const firstDay = new Date(year, month, 1);
   const daysInMonth = new Date(year, month + 1, 0).getDate();

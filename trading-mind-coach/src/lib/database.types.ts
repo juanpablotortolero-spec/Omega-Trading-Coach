@@ -10,32 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
-  }
-  graphql_public: {
-    Tables: {
-      [_ in never]: never
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      graphql: {
-        Args: {
-          extensions?: Json
-          operationName?: string
-          query?: string
-          variables?: Json
-        }
-        Returns: Json
-      }
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
+    PostgrestVersion: "14.18"
   }
   public: {
     Tables: {
@@ -50,6 +25,7 @@ export type Database = {
           title: string | null
           uploader_id: string
         }
+        ComputedFields: never
         Insert: {
           agora_id: string
           created_at?: string
@@ -96,6 +72,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           agora_id: string
           created_at?: string
@@ -136,6 +113,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           agora_id: string
           joined_at?: string
@@ -166,6 +144,7 @@ export type Database = {
           id: string
           message: string
         }
+        ComputedFields: never
         Insert: {
           agora_id: string
           author_id: string
@@ -204,6 +183,7 @@ export type Database = {
           name: string
           owner_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -237,6 +217,7 @@ export type Database = {
           user_id: string
           xp_awarded: boolean
         }
+        ComputedFields: never
         Insert: {
           audit_date?: string | null
           completed?: boolean
@@ -283,79 +264,6 @@ export type Database = {
           },
         ]
       }
-      ai_session_verdicts: {
-        Row: {
-          ataraxia_score: number | null
-          created_at: string
-          id: string
-          session_date: string
-          user_id: string
-          verdict: string
-          went_well: string[]
-          went_wrong: string[]
-        }
-        Insert: {
-          ataraxia_score?: number | null
-          created_at?: string
-          id?: string
-          session_date: string
-          user_id: string
-          verdict: string
-          went_well?: string[]
-          went_wrong?: string[]
-        }
-        Update: {
-          ataraxia_score?: number | null
-          created_at?: string
-          id?: string
-          session_date?: string
-          user_id?: string
-          verdict?: string
-          went_well?: string[]
-          went_wrong?: string[]
-        }
-        Relationships: [
-          {
-            foreignKeyName: "ai_session_verdicts_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      broker_connections: {
-        Row: {
-          broker: string
-          connected_at: string
-          credentials: Json
-          id: string
-          user_id: string
-        }
-        Insert: {
-          broker: string
-          connected_at?: string
-          credentials: Json
-          id?: string
-          user_id: string
-        }
-        Update: {
-          broker?: string
-          connected_at?: string
-          credentials?: Json
-          id?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "broker_connections_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       core_mission_completions: {
         Row: {
           created_at: string
@@ -364,6 +272,7 @@ export type Database = {
           mission_key: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           entry_date: string
@@ -396,6 +305,7 @@ export type Database = {
           journal_entry_id: string
           message: string
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           created_at?: string | null
@@ -429,6 +339,7 @@ export type Database = {
           status: string
           to_user: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           from_user: string
@@ -458,6 +369,7 @@ export type Database = {
           reason: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           balance_after: number
           created_at?: string
@@ -519,6 +431,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_name: string
           account_number?: string | null
@@ -570,6 +483,7 @@ export type Database = {
           payout_date: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -603,35 +517,30 @@ export type Database = {
           },
         ]
       }
-      goal_progress_events: {
+      goal_notes: {
         Row: {
           created_at: string
-          delta: number
           goal_id: string
           goal_text: string
           id: string
-          new_pct: number
-          reason: string
+          note: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
-          delta: number
           goal_id: string
           goal_text: string
           id?: string
-          new_pct: number
-          reason: string
+          note: string
           user_id: string
         }
         Update: {
           created_at?: string
-          delta?: number
           goal_id?: string
           goal_text?: string
           id?: string
-          new_pct?: number
-          reason?: string
+          note?: string
           user_id?: string
         }
         Relationships: [
@@ -659,11 +568,12 @@ export type Database = {
           market_context: string | null
           post_market_analysis: string | null
           scenario_id: string | null
-          screenshots: Json
+          screenshots: NonNullable<Json>
           top_down: Json | null
           user_id: string
           x2c_winrate: number | null
         }
+        ComputedFields: never
         Insert: {
           ami_winrate?: number | null
           created_at?: string | null
@@ -678,7 +588,7 @@ export type Database = {
           market_context?: string | null
           post_market_analysis?: string | null
           scenario_id?: string | null
-          screenshots?: Json
+          screenshots?: NonNullable<Json>
           top_down?: Json | null
           user_id: string
           x2c_winrate?: number | null
@@ -697,7 +607,7 @@ export type Database = {
           market_context?: string | null
           post_market_analysis?: string | null
           scenario_id?: string | null
-          screenshots?: Json
+          screenshots?: NonNullable<Json>
           top_down?: Json | null
           user_id?: string
           x2c_winrate?: number | null
@@ -712,6 +622,7 @@ export type Database = {
           journal_entry_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           funding_account_id: string
@@ -759,6 +670,7 @@ export type Database = {
           journal_entry_id: string
           to_user: string
         }
+        ComputedFields: never
         Insert: {
           agora_id?: string | null
           created_at?: string | null
@@ -795,19 +707,20 @@ export type Database = {
       journal_templates: {
         Row: {
           id: string
-          sections: Json
+          sections: NonNullable<Json>
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
-          sections?: Json
+          sections?: NonNullable<Json>
           updated_at?: string | null
           user_id: string
         }
         Update: {
           id?: string
-          sections?: Json
+          sections?: NonNullable<Json>
           updated_at?: string | null
           user_id?: string
         }
@@ -823,6 +736,7 @@ export type Database = {
           unlocked_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           mission_key: string
@@ -843,56 +757,6 @@ export type Database = {
         }
         Relationships: []
       }
-      omega_audits: {
-        Row: {
-          acknowledged_at: string | null
-          audit_date: string
-          created_at: string
-          daily_feedback: string
-          daily_missions: Json
-          game_state: string
-          id: string
-          manual_audit: Json
-          strengths: Json
-          user_id: string
-          weaknesses: Json
-        }
-        Insert: {
-          acknowledged_at?: string | null
-          audit_date: string
-          created_at?: string
-          daily_feedback: string
-          daily_missions?: Json
-          game_state: string
-          id?: string
-          manual_audit?: Json
-          strengths?: Json
-          user_id: string
-          weaknesses?: Json
-        }
-        Update: {
-          acknowledged_at?: string | null
-          audit_date?: string
-          created_at?: string
-          daily_feedback?: string
-          daily_missions?: Json
-          game_state?: string
-          id?: string
-          manual_audit?: Json
-          strengths?: Json
-          user_id?: string
-          weaknesses?: Json
-        }
-        Relationships: [
-          {
-            foreignKeyName: "omega_audits_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       omega_briefings: {
         Row: {
           acknowledged_at: string | null
@@ -902,6 +766,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           acknowledged_at?: string | null
           briefing_date: string
@@ -933,6 +798,7 @@ export type Database = {
           funding_account_id: string
           operation_id: string
         }
+        ComputedFields: never
         Insert: {
           funding_account_id: string
           operation_id: string
@@ -979,13 +845,14 @@ export type Database = {
           pnl: number | null
           quality: string | null
           risk_reward: string | null
-          screenshots: Json
+          screenshots: NonNullable<Json>
           session: string | null
           stop_loss: number | null
           symbol: string
           take_profit: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_label?: string | null
           broke_plan?: boolean
@@ -1006,7 +873,7 @@ export type Database = {
           pnl?: number | null
           quality?: string | null
           risk_reward?: string | null
-          screenshots?: Json
+          screenshots?: NonNullable<Json>
           session?: string | null
           stop_loss?: number | null
           symbol: string
@@ -1033,7 +900,7 @@ export type Database = {
           pnl?: number | null
           quality?: string | null
           risk_reward?: string | null
-          screenshots?: Json
+          screenshots?: NonNullable<Json>
           session?: string | null
           stop_loss?: number | null
           symbol?: string
@@ -1056,9 +923,15 @@ export type Database = {
           ataraxia_score: number | null
           bias_correct: boolean | null
           created_at: string
+          decision_making: string | null
           dol_swept: boolean | null
+          hardest_moment: string | null
           id: string
+          journal_entry_id: string | null
+          mental_energy: string | null
           narrative_followed: boolean | null
+          next_morning_plan: string | null
+          next_move: string | null
           notes_bias: string | null
           notes_dol: string | null
           notes_narrative: string | null
@@ -1068,19 +941,27 @@ export type Database = {
           notes_setup: string | null
           predominant_emotions: string[] | null
           price_reading: number | null
+          process_consistency: string | null
           psychology_rating: string | null
           risk_respected: string | null
           setup_compliant: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           additional_comments?: string | null
           ataraxia_score?: number | null
           bias_correct?: boolean | null
           created_at?: string
+          decision_making?: string | null
           dol_swept?: boolean | null
+          hardest_moment?: string | null
           id?: string
+          journal_entry_id?: string | null
+          mental_energy?: string | null
           narrative_followed?: boolean | null
+          next_morning_plan?: string | null
+          next_move?: string | null
           notes_bias?: string | null
           notes_dol?: string | null
           notes_narrative?: string | null
@@ -1090,6 +971,7 @@ export type Database = {
           notes_setup?: string | null
           predominant_emotions?: string[] | null
           price_reading?: number | null
+          process_consistency?: string | null
           psychology_rating?: string | null
           risk_respected?: string | null
           setup_compliant?: string | null
@@ -1100,9 +982,15 @@ export type Database = {
           ataraxia_score?: number | null
           bias_correct?: boolean | null
           created_at?: string
+          decision_making?: string | null
           dol_swept?: boolean | null
+          hardest_moment?: string | null
           id?: string
+          journal_entry_id?: string | null
+          mental_energy?: string | null
           narrative_followed?: boolean | null
+          next_morning_plan?: string | null
+          next_move?: string | null
           notes_bias?: string | null
           notes_dol?: string | null
           notes_narrative?: string | null
@@ -1112,12 +1000,21 @@ export type Database = {
           notes_setup?: string | null
           predominant_emotions?: string[] | null
           price_reading?: number | null
+          process_consistency?: string | null
           psychology_rating?: string | null
           risk_respected?: string | null
           setup_compliant?: string | null
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "post_session_responses_journal_entry_id_fkey"
+            columns: ["journal_entry_id"]
+            isOneToOne: false
+            referencedRelation: "journal_entries"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       pre_session_responses: {
         Row: {
@@ -1133,6 +1030,7 @@ export type Database = {
           user_id: string
           why_trading: string
         }
+        ComputedFields: never
         Insert: {
           caffeine_mg?: number | null
           created_at?: string
@@ -1171,6 +1069,7 @@ export type Database = {
           peak_virtus_total: number
           perfil_psicologico_actual: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           display_name?: string | null
@@ -1191,78 +1090,11 @@ export type Database = {
         }
         Relationships: []
       }
-      psychological_growth_events: {
-        Row: {
-          category: string
-          created_at: string
-          id: string
-          reason: string
-          user_id: string
-        }
-        Insert: {
-          category: string
-          created_at?: string
-          id?: string
-          reason: string
-          user_id: string
-        }
-        Update: {
-          category?: string
-          created_at?: string
-          id?: string
-          reason?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "psychological_growth_events_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      trade_embeddings: {
-        Row: {
-          content: string
-          created_at: string
-          embedding: string | null
-          id: string
-          operation_id: string | null
-          user_id: string
-        }
-        Insert: {
-          content: string
-          created_at?: string
-          embedding?: string | null
-          id?: string
-          operation_id?: string | null
-          user_id: string
-        }
-        Update: {
-          content?: string
-          created_at?: string
-          embedding?: string | null
-          id?: string
-          operation_id?: string | null
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "trade_embeddings_operation_id_fkey"
-            columns: ["operation_id"]
-            isOneToOne: true
-            referencedRelation: "operations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       trading_plan: {
         Row: {
           capital_preservation_rules: string | null
           extra_notes: string | null
-          goals: Json
+          goals: NonNullable<Json>
           id: string
           losing_streak_plan: string | null
           macro_event_plan: string | null
@@ -1274,13 +1106,13 @@ export type Database = {
           payout_plan: string | null
           position_management: string | null
           psychological_rules: string | null
-          quality_tiers: Json
+          quality_tiers: NonNullable<Json>
           risk_management: string | null
-          scenarios: Json
+          scenarios: NonNullable<Json>
           schedule_end: string | null
           schedule_start: string | null
           session_time: string | null
-          setups: Json
+          setups: NonNullable<Json>
           terms_accepted_at: string | null
           terms_version: string | null
           trader_type: string | null
@@ -1288,10 +1120,11 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           capital_preservation_rules?: string | null
           extra_notes?: string | null
-          goals?: Json
+          goals?: NonNullable<Json>
           id?: string
           losing_streak_plan?: string | null
           macro_event_plan?: string | null
@@ -1303,13 +1136,13 @@ export type Database = {
           payout_plan?: string | null
           position_management?: string | null
           psychological_rules?: string | null
-          quality_tiers?: Json
+          quality_tiers?: NonNullable<Json>
           risk_management?: string | null
-          scenarios?: Json
+          scenarios?: NonNullable<Json>
           schedule_end?: string | null
           schedule_start?: string | null
           session_time?: string | null
-          setups?: Json
+          setups?: NonNullable<Json>
           terms_accepted_at?: string | null
           terms_version?: string | null
           trader_type?: string | null
@@ -1320,7 +1153,7 @@ export type Database = {
         Update: {
           capital_preservation_rules?: string | null
           extra_notes?: string | null
-          goals?: Json
+          goals?: NonNullable<Json>
           id?: string
           losing_streak_plan?: string | null
           macro_event_plan?: string | null
@@ -1332,13 +1165,13 @@ export type Database = {
           payout_plan?: string | null
           position_management?: string | null
           psychological_rules?: string | null
-          quality_tiers?: Json
+          quality_tiers?: NonNullable<Json>
           risk_management?: string | null
-          scenarios?: Json
+          scenarios?: NonNullable<Json>
           schedule_end?: string | null
           schedule_start?: string | null
           session_time?: string | null
-          setups?: Json
+          setups?: NonNullable<Json>
           terms_accepted_at?: string | null
           terms_version?: string | null
           trader_type?: string | null
@@ -1347,74 +1180,21 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
-      }
-      user_rule_chunks: {
-        Row: {
-          category: string | null
-          chunk_text: string | null
-          embedding: string | null
-          id: string
-          user_id: string
-        }
-        Insert: {
-          category?: string | null
-          chunk_text?: string | null
-          embedding?: string | null
-          id?: string
-          user_id: string
-        }
-        Update: {
-          category?: string | null
-          chunk_text?: string | null
-          embedding?: string | null
-          id?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      virtus_ai_events: {
-        Row: {
-          created_at: string
-          id: string
-          points: number
-          reason: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          points: number
-          reason: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          points?: number
-          reason?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "virtus_ai_events_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       virtus_events: {
         Row: {
           created_at: string
+          detail: string | null
           id: string
           journal_entry_id: string | null
           label: string
           points: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
+          detail?: string | null
           id?: string
           journal_entry_id?: string | null
           label: string
@@ -1423,6 +1203,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          detail?: string | null
           id?: string
           journal_entry_id?: string | null
           label?: string
@@ -1454,6 +1235,7 @@ export type Database = {
           weekday: number
           x2c_target_winrate: number | null
         }
+        ComputedFields: never
         Insert: {
           ami_target_winrate?: number | null
           directriz_detalle?: string | null
@@ -1493,6 +1275,7 @@ export type Database = {
           user_id: string
           week_start: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1516,6 +1299,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ai_mission_catalog_xp: { Args: { p_title: string }; Returns: number }
       apply_funding_account_pnl: {
         Args: {
           p_account_id: string
@@ -1534,16 +1318,26 @@ export type Database = {
         Args: { p_delta: number; p_mission_id: string; p_user_id: string }
         Returns: number
       }
+      complete_ai_mission: {
+        Args: { p_journal_entry_id: string; p_mission_id: string }
+        Returns: boolean
+      }
+      find_profile_by_email: {
+        Args: { p_email: string }
+        Returns: {
+          display_name: string
+          email: string
+          id: string
+        }[]
+      }
       get_agora_member_virtus_stage: {
         Args: { target_user: string }
         Returns: string
       }
-      get_friend_gamification: { Args: { friend_id: string }; Returns: Json }
       get_friend_virtus_stage: {
         Args: { target_user: string }
         Returns: string
       }
-      has_broker_connection: { Args: { broker_name: string }; Returns: boolean }
       is_agora_member: {
         Args: { target_agora: string; target_user: string }
         Returns: boolean
@@ -1552,49 +1346,18 @@ export type Database = {
         Args: { target_agora: string; target_user: string }
         Returns: boolean
       }
-      match_trade_embeddings: {
-        Args: {
-          p_before_date: string
-          p_match_count?: number
-          p_query_embedding: string
-          p_user_id: string
-        }
-        Returns: {
-          entry_date: string
-          lesson: string
-          model: string
-          operation_id: string
-          similarity: number
-          symbol: string
-        }[]
+      replace_virtus_events: {
+        Args: { p_events: Json; p_journal_entry_id: string }
+        Returns: undefined
       }
-      match_trades: {
+      save_journal_operations: {
         Args: {
-          match_count: number
-          match_threshold: number
-          p_user_id: string
-          query_embedding: string
+          p_funding_account_ids?: string[]
+          p_journal_entry_id: string
+          p_operations: Json
+          p_seal_phase2?: boolean
         }
-        Returns: {
-          content: string
-          id: string
-          operation_id: string
-          similarity: number
-        }[]
-      }
-      match_user_rule_chunks: {
-        Args: {
-          match_count: number
-          match_threshold: number
-          p_user_id: string
-          query_embedding: string
-        }
-        Returns: {
-          category: string
-          chunk_text: string
-          id: string
-          similarity: number
-        }[]
+        Returns: string
       }
       search_agoras: {
         Args: { query: string }
@@ -1604,6 +1367,16 @@ export type Database = {
           name: string
         }[]
       }
+      virtus_emotion_counts: {
+        Args: { p_emotions: Json }
+        Returns: Record<string, unknown>
+      }
+      virtus_points_allowed: {
+        Args: { p_label: string; p_points: number }
+        Returns: boolean
+      }
+      virtus_quiz_completed: { Args: { p_quiz: Json }; Returns: boolean }
+      virtus_seal_base_points: { Args: { p_label: string }; Returns: number }
     }
     Enums: {
       [_ in never]: never
@@ -1732,9 +1505,6 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {},
   },

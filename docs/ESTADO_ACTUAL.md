@@ -11,7 +11,38 @@
 - **Ramas.** `main` es Production (Vercel). `desarrollo` es la rama de integración: cada trabajo va en su propia rama desde `desarrollo` y vuelve por PR; `desarrollo` pasa a `main` por PR ([flujo](FLUJO_DE_RAMAS.md)).
 - **Base de datos.** Un solo proyecto de Supabase (producción). Los cambios de esquema se escriben en `trading-mind-coach/supabase/sql/` y se aplican a mano. **[P]** No hay registro aquí de qué scripts de `supabase/sql/` ya están aplicados: anotarlo en cada bloque desde ahora.
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
-- **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
+- **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
+
+## Borrar restos de la IA en la base (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgo B6: tablas y funciones de la IA sin uso.
+- **[C] Cambios.** `supabase/sql/2026-12-10-borrar-restos-ia.sql`: borra `trade_embeddings`, `user_rule_chunks`, `match_trades`, `match_user_rule_chunks`, `match_trade_embeddings` y `get_friend_gamification`. Si alguna tabla tiene filas, falla sin borrar nada. Deja la extensión `vector` y el nombre `ai_missions` (en uso).
+- **[C] Consultado (solo lectura, 10/12/2026).** Las dos tablas tienen 0 filas y ninguna vista depende de ellas; por eso no aplica §6.7.
+- **[C] Pruebas.** Réplica local en Postgres 16: con una fila falla y no borra nada; vacías, borra todo; segunda corrida sin errores.
+- **[C] Aplicado (11/12/2026).** Ricardo lo aplicó con éxito. Consulta de solo lectura posterior: las 2 tablas y las 4 funciones ya no existen. `database.types.ts` regenerado sin ellas (solo bajas); `typecheck`, `lint`, `npm test` (62) y `build` OK.
+- **[P] Pendiente.** Otros restos posibles, sin tocar: `profiles.perfil_psicologico_actual`.
+
+## Tipos reales de la base en el cliente (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgo B2: `database.types.ts` viejo y cliente sin tipos, con `any` en `api.ts`.
+- **[C] Cambios.** Sin SQL.
+  - `database.types.ts` generado el 10/12/2026 del esquema real (MCP `supabase-omega`, solo lectura, en la PC de Ricardo) y `createClient<Database>`.
+  - `api.ts`: sin `any`. `readCustomFields` reemplaza el bloque copiado en dos lecturas del journal; `mapFundingAccountRow` tipado; `saveJournalOperations` omite `p_funding_account_ids` en vez de mandar null (la función tiene `default null`).
+  - `createdAt` de `PendingFriendRequest` y `FeedbackItem` pasa a `string | null` (la columna admite null; ninguna pantalla lo usa).
+  - Docs: CLAUDE.md §5, REVIEW.md y OPERACIONES §8 (cómo regenerar los tipos).
+- **[C] Pruebas.** `typecheck`, `lint` (0 errores, 11 avisos previos), `npm test` (62) y `build` OK.
+
+## Limpieza de configuración, errores, fechas y filtros (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgos B3, B4, B5, B7 y B8 de la auditoría.
+- **[C] Cambios.** Sin SQL.
+  - B3: se borran `vite.config.js` y `vite.config.d.ts` (generados por `tsc -b` y cargados por Vite antes que el `.ts`); `tsconfig.node.json` pasa a `noEmit` y `.gitignore` los ignora.
+  - B4: `supabaseClient.ts` lanza un error claro si falta `VITE_SUPABASE_URL` o `VITE_SUPABASE_ANON_KEY`.
+  - B5: `awardMedalUnlockIfNew` ya no oculta el error 42P01 (tabla inexistente).
+  - B7: `getWeekBounds` pasa a `calendar.ts` y la usa también `economicCalendar.ts`; `weekBucketKey` deja de usar `toISOString()` (en zonas lejos de UTC agrupaba en el domingo anterior).
+  - B8: los dos `.or()` de `friend_requests` se arman con `src/lib/postgrestFilters.ts`, que exige UUID.
+- **[C] Pruebas.** 6 tests nuevos (`postgrestFilters.test.ts`, `getWeekBounds`, y `tradeMetrics.timezone.test.ts`, que falla sin el arreglo). `typecheck`, `lint` (0 errores, 11 avisos previos), `npm test` (62) y `build` OK.
+- **[P] Pendiente.** B7 completo (guardar la zona horaria del trader en `profiles`) necesita SQL y una decisión de diseño. B2 (tipos de la base) y B6 (restos de IA) van en PRs aparte.
 
 ## Rango Virtus único, límite del bucket de Ágoras y caché del calendario (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-kj5alz` desde `desarrollo`, PR contra `desarrollo`)
 

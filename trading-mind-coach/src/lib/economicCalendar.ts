@@ -1,5 +1,5 @@
 import { readFunctionErrorMessage } from './functionsError';
-import { localIsoDate } from './calendar';
+import { getWeekBounds, localIsoDate } from './calendar';
 import { supabase } from './supabaseClient';
 
 export type EconomicEvent = {
@@ -85,13 +85,8 @@ export function getEventsForDate(events: EconomicEvent[], isoDate: string): Econ
  * simply never looked at.
  */
 export function isWithinFetchedWeek(isoDate: string): boolean {
-  const now = new Date();
-  const mondayOffset = (now.getDay() + 6) % 7;
-  const monday = new Date(now);
-  monday.setDate(now.getDate() - mondayOffset);
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
-  return isoDate >= localIsoDate(monday) && isoDate <= localIsoDate(sunday);
+  const { weekStart, weekEnd } = getWeekBounds(new Date());
+  return isoDate >= weekStart && isoDate <= weekEnd;
 }
 
 /**
