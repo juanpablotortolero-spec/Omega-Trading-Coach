@@ -13,6 +13,15 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Borrar el journal de prueba del 17/10/2026 (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-q1wnl6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Ricardo cargó en producción un journal de prueba (17/10/2026, 1 operación, +$100, cuenta LRB23) y la app no tiene forma de borrar un journal (no existe ningún `delete` de `journal_entries` en `src/`).
+- **[C] Cambios.** `supabase/sql/2026-12-11-borrar-journal-prueba-17-10.sql`: cambio de datos de un solo usuario, no de esquema. Paso 1 de lectura y paso 2 que borra el journal (cascade: operaciones y vínculos con cuentas), sus `virtus_events`, misiones base y briefing del día, y devuelve a la cuenta lo que el journal le sumó (borrando sus eventos `journal_pnl_sync`). Aborta si no hay exactamente 1 journal con 1 operación y P&L 100, o si a una cuenta se le aplicó otra cifra. El correo se escribe solo en el SQL Editor.
+- **[C] Pruebas.** Réplica local mínima en Postgres 16: borra solo ese journal (quedan el 27/10 y el 17/10 de otro usuario), saldo −100, segunda corrida sin cambios, aborta con P&L distinto, con doble aplicación y con el correo sin reemplazar.
+- **[C] Revisión.** Revisión con contexto limpio: se agregó filtro por usuario en los borrados, comprobación de lo aplicado y de la fila actualizada, `into strict` y los residuos en el comentario.
+- **[P] No ejecutado.** Aplicarlo en producción (lo hace Ricardo). Comprobaciones de la app: el PR no toca código.
+- **Siguiente paso.** Ricardo corre el paso 1, revisa el saldo de LRB23 y corre el paso 2.
+
 ## Quitar el aviso al dueño de las reglas (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-htgqqp` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Objetivo.** El dueño le dio a Ricardo control total para mejorar el proyecto. Las reglas ya no piden avisar al dueño ni su visto bueno.
