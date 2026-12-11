@@ -277,7 +277,7 @@ function JournalEntry() {
           getMyAgoras(user.id),
           getRecentShareFriendOrder(user.id),
           getRecentShareAgoraOrder(user.id),
-          getVirtusTotal(user.id),
+          getVirtusTotal(),
           getDisciplineInputsByDate(user.id),
           getAllOperations(user.id),
           getFundingAccounts(user.id),

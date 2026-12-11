@@ -10,8 +10,15 @@ import { MEDAL_TIER_STEPS, MEDAL_TIER_XP } from './medals.ts';
 import { rankPenaltyMultiplier, stageBadges } from './virtus.ts';
 
 const sqlDir = new URL('../../supabase/sql/', import.meta.url);
-const validarSql = readFileSync(new URL('2026-12-08-validar-puntos-virtus.sql', sqlDir), 'utf8');
-const cerrarSql = readFileSync(new URL('2026-12-08-validar-puntos-virtus-cerrar.sql', sqlDir), 'utf8');
+
+// En Windows, git con core.autocrlf descarga los archivos con CRLF y las
+// expresiones de abajo esperan "\n": se normaliza para que el test dé lo
+// mismo en cualquier computador que en el CI.
+function readText(url: URL): string {
+  return readFileSync(url, 'utf8').replace(/\r\n/g, '\n');
+}
+const validarSql = readText(new URL('2026-12-08-validar-puntos-virtus.sql', sqlDir));
+const cerrarSql = readText(new URL('2026-12-08-validar-puntos-virtus-cerrar.sql', sqlDir));
 
 function sqlArray(source: string, variable: string): string[] {
   const match = source.match(new RegExp(`${variable}\\s+\\S+\\s*:=\\s*array\\[([^\\]]*)\\]`));
@@ -51,7 +58,7 @@ test('multiplicadores de penalización: Carga del Rango × Tilt coinciden con vi
 
 // api.ts no se puede importar en node --test (crea el cliente de Supabase), así
 // que se lee como texto para comparar sus catálogos con el SQL.
-const apiSource = readFileSync(new URL('./api.ts', import.meta.url), 'utf8');
+const apiSource = readText(new URL('./api.ts', import.meta.url));
 
 function functionBody(source: string, name: string): string {
   const start = source.indexOf(`export function ${name}(`);
@@ -112,4 +119,17 @@ test('misiones semanales: claves y puntos coinciden con el SQL', () => {
     assert.match(validarSql, new RegExp(`when '${key}' then ${points}\\n`));
   }
   assert.equal(fromCode.length, 2);
+});
+
+// Lee el archivo de 2026-12-11 por nombre: si otro .sql posterior redefine
+// virtus_stage_for_points, hay que apuntar este test al archivo nuevo.
+test('rangos: los umbrales de virtus_stage_for_points coinciden con stageBadges', () => {
+  const rangoSql = readText(new URL('2026-12-11-rango-virtus-unico.sql', sqlDir));
+  const body = rangoSql.slice(rangoSql.indexOf('function public.virtus_stage_for_points'));
+  const sqlStages = [...body.slice(0, body.indexOf('end;')).matchAll(/when p_points >= (\d+) then '([A-Z]+)'/g)]
+    .map(([, points, level]) => [level, Number(points)])
+    .reverse();
+  const fromCode = stageBadges.filter((badge) => badge.minPoints > 0).map((badge) => [badge.level, badge.minPoints]);
+  assert.deepEqual(sqlStages, fromCode);
+  assert.match(body, new RegExp(`else '${stageBadges[0].level}'`));
 });
