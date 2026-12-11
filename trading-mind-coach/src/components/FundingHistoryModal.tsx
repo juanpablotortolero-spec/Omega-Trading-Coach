@@ -8,6 +8,7 @@ import {
   type FundingPayout,
 } from '../lib/api';
 import { localIsoDate } from '../lib/calendar';
+import { parsePayoutAmount } from '../lib/fundingRules';
 
 function FundingHistoryModal({
   open,
@@ -55,8 +56,8 @@ function FundingHistoryModal({
   if (!open) return null;
 
   const handleAddPayout = async () => {
-    const parsed = Number(amount);
-    if (!Number.isFinite(parsed) || parsed <= 0) {
+    const parsed = parsePayoutAmount(amount);
+    if (parsed === null) {
       setError('Ingresa un monto válido.');
       return;
     }

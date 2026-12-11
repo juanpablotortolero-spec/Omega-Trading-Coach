@@ -1,11 +1,7 @@
 import { useState } from 'react';
 import type { FundingAccount } from '../lib/api';
+import { fundingProfitProgress, fundingSliderPositions, parseBalanceInput } from '../lib/fundingRules';
 import { computeDangerPct, RISK_LOCK_DANGER_PCT } from '../lib/risk';
-
-function clampPct(value: number): number {
-  if (!Number.isFinite(value)) return 0;
-  return Math.min(100, Math.max(0, value));
-}
 
 const STATUS_LABEL: Record<FundingAccount['status'], string> = {
   active: 'Active',
@@ -29,16 +25,15 @@ function FundingAccountCard({
 
   const { startingBalance, currentBalance, profitTarget, drawdownLimit, dailyLossLimit } = account;
 
-  const sliderRange = profitTarget - drawdownLimit;
-  const startPct = clampPct(((startingBalance - drawdownLimit) / sliderRange) * 100);
-  const currentPct = clampPct(((currentBalance - drawdownLimit) / sliderRange) * 100);
+  const { startPct, currentPct } = fundingSliderPositions(account);
+  const profit = fundingProfitProgress(account);
 
   const dangerPct = computeDangerPct(startingBalance, currentBalance, drawdownLimit);
   const atRisk = dangerPct >= RISK_LOCK_DANGER_PCT;
 
   const handleSave = async () => {
-    const parsed = Number(draftBalance);
-    if (!Number.isFinite(parsed)) return;
+    const parsed = parseBalanceInput(draftBalance);
+    if (parsed === null) return;
     setSaving(true);
     try {
       await onUpdateBalance(parsed);
@@ -65,7 +60,10 @@ function FundingAccountCard({
         {account.accountNumber && <span className="hint-text">#{account.accountNumber}</span>}
         <span className={`funding-chip status ${account.status}`}>{STATUS_LABEL[account.status]}</span>
         {dailyLossLimit !== null && <span className="funding-chip dll">DLL</span>}
-        <span className={`funding-chip risk ${atRisk ? 'danger' : ''}`} title="% de distancia consumida hacia el límite de pérdida (MLL)">
+        <span
+          className={`funding-chip risk ${atRisk ? 'danger' : ''}`}
+          title="% de distancia consumida hacia el límite de pérdida (MLL)"
+        >
           Drawdown {dangerPct}%
         </span>
       </div>
@@ -78,8 +76,8 @@ function FundingAccountCard({
         </div>
         <div className="funding-data-block">
           <span className="eyebrow">Profit Target</span>
-          <strong>${(currentBalance - startingBalance).toLocaleString()}</strong>
-          <span className="hint-text">/ ${(profitTarget - startingBalance).toLocaleString()} meta</span>
+          <strong>${profit.earned.toLocaleString()}</strong>
+          <span className="hint-text">/ ${profit.goal.toLocaleString()} meta</span>
         </div>
         <div className="funding-data-block">
           <span className="eyebrow">Trading Days</span>

@@ -24,7 +24,8 @@ Solo lógica pura de `src/lib/`, la que cambia lo que el usuario ya ganó o ve e
 |---|---|
 | `virtus.test.ts` | Umbrales de los 5 rangos, progreso dentro del rango, multiplicador de castigo. |
 | `tradeMetrics.test.ts` | Profit Factor, win rate, conteo de etiquetas, agrupación por semana y mes. |
-| `risk.test.ts` | % de drawdown consumido y el umbral del candado (80). |
+| `risk.test.ts` | % de drawdown consumido (también sin colchón o con el MLL mal cargado) y el umbral de «en riesgo» (80). |
+| `fundingRules.test.ts` | Cuentas de fondeo: barra MLL→meta, ganancia hacia la meta, conteo por estado, Trading Days, variación de 7 días y validación del formulario, del saldo y del payout. |
 | `disciplineScore.test.ts` | Puntaje de disciplina (Ataraxia), bandas A/B/C, colores, línea de tiempo y racha de flujo. |
 
 ## Cómo escribir un test
@@ -53,4 +54,3 @@ Comando: `node --test --experimental-test-coverage src/lib/*.test.ts` (sin depen
 
 - Sin tests de componentes ni de páginas (no hay librería para eso; agregar una requiere aprobación).
 - Sin pruebas de las políticas RLS ni de los `.sql`: se revisan a mano (REVIEW.md).
-- `computeDangerPct` con `startingBalance === drawdownLimit` divide por cero y devuelve `NaN`. No se cambió; anotado para una tarea propia.

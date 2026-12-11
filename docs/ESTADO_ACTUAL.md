@@ -10,7 +10,7 @@
 
 - **Ramas.** `main` es Production (Vercel). `desarrollo` es la rama de integración: cada trabajo va en su propia rama desde `desarrollo` y vuelve por PR; `desarrollo` pasa a `main` por PR ([flujo](FLUJO_DE_RAMAS.md)).
 - **Base de datos.** Un solo proyecto de Supabase (producción). Los cambios de esquema se escriben en `trading-mind-coach/supabase/sql/` y se aplican a mano. **[P]** No hay registro aquí de qué scripts de `supabase/sql/` ya están aplicados: anotarlo en cada bloque desde ahora.
-- **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
+- **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (83 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
 ## Borrar el journal de prueba del 17/10/2026 (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-q1wnl6` desde `desarrollo`, PR contra `desarrollo`)
@@ -34,6 +34,19 @@
 - **[C] Cambios.** `CLAUDE.md` §6.7 (borrar tablas o columnas con datos lo aprueba Ricardo), §9 (Ricardo responsable técnico y nota del 11/12), §10 (publicar en `main`: solo el dueño avisa a Ricardo), §16; `docs/FLUJO_DE_RAMAS.md`, `docs/OPERACIONES.md` §2, §3 y §5, `docs/PIRAMIDE_TESTING.md`. Se mantiene traer `desarrollo` antes de cada tarea y que el SQL lo aplica una persona a mano.
 - **[P] No ejecutado.** Comprobaciones de la app: el PR solo cambia documentación.
 - **Siguiente paso.** Ricardo revisa y mergea a `desarrollo`.
+
+## Paso 3 de la pirámide: reglas de las cuentas de fondeo (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-f0lq51` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Paso 3 de [PIRAMIDE_TESTING](PIRAMIDE_TESTING.md): sacar a `src/lib/` y probar la lógica de las cuentas de fondeo cargadas a mano.
+- **[C] Cambios.** Sin SQL.
+  - `src/lib/fundingRules.ts` (nuevo): barra MLL→meta, ganancia hacia la meta, conteo por estado, Trading Days por cuenta, variación de 7 días y validación del formulario, del saldo y del payout. La usan `FundingAccountCard`, `Conexiones`, `FundingHistoryModal` y `api.ts` (que ya no repite esas cuentas).
+  - Arreglo: `computeDangerPct` con el MLL igual o por encima del saldo inicial devolvía `NaN` («Drawdown NaN%») o 0 % con la cuenta ya quemada. Ahora devuelve 100 si el saldo está en el límite o debajo y 0 si está arriba.
+  - Arreglo: un campo numérico vacío se guardaba como 0 (`Number('')` es 0): balance inicial al crear la cuenta y «Actualizar Balance». Ahora se rechaza.
+  - Nueva validación al crear una cuenta: MLL < balance inicial < meta, balance inicial > 0 y Daily Loss Limit > 0 si se carga. Las cuentas que ya existen no cambian.
+  - Comentarios de `risk.ts` y `api.ts` que nombraban `useOmegaAgent` y `_shared/omega.ts` (ya borrados).
+- **[C] Pruebas.** 18 tests nuevos o ampliados (`fundingRules.test.ts`, `risk.test.ts`; los dos de `computeDangerPct` fallaban antes del arreglo). `fundingRules.ts` y `risk.ts` al 100 % de líneas. `typecheck`, `lint` (0 errores, 11 avisos previos), `npm test` (83) y `build` OK.
+- **[P] No ejecutado.** No se abrió la app: el cambio de pantalla es solo el mensaje de error del formulario. Probar en el Preview con una cuenta de prueba.
+- **[P] Anotado.** El tipo de drawdown (EOD, TRAILING, DAILY) es solo una etiqueta: el MLL es el número fijo que carga el usuario. Que el MLL suba con el saldo máximo (trailing) es una funcionalidad aparte. Una cuenta vieja con el MLL igual al saldo inicial ahora marca 100 % y dispara el aviso de riesgo.
 
 ## Quitar la columna `perfil_psicologico_actual` y cerrar B7 (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
 

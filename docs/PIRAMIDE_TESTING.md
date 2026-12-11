@@ -8,7 +8,7 @@ Documento vivo, adaptado del de Mi bella dama. Cada PR que cierra un paso marca 
 
 | Capa | Estado | Evidencia o hueco |
 |---|---|---|
-| Unitarias (`src/lib/`) | **Empezada** | 23 tests en 4 módulos (`virtus`, `tradeMetrics`, `risk`, `disciplineScore`). Sin tests: `missionCatalog`, `medals`, `omegaCoachTemplates`, `omegaRecap`, `journalExport`, `calendar`, `economicCalendar`, y la lógica que vive dentro de `api.ts` (3.482 líneas) y de las páginas. |
+| Unitarias (`src/lib/`) | **Empezada** | 23 tests en 4 módulos el 8/12; 83 el 11/12 (sumó `fundingRules`, `operationRules`, `storageRules`, `socialRules`, `calendar`, entre otros). Sin tests: `missionCatalog`, `medals`, `omegaCoachTemplates`, `omegaRecap`, `journalExport`, `calendar`, `economicCalendar`, y la lógica que vive dentro de `api.ts` (3.482 líneas) y de las páginas. |
 | Tipos y lint | **Hecho** | `typecheck` y `lint` (0 errores) en CI. |
 | Dependencias | **Hecho (paso 1)** | `npm audit --omit=dev --audit-level=high` en CI. |
 | Cobertura | **Medida una vez (paso 2)** | [Informe](TESTING.md#cobertura-medida-una-vez-8-de-diciembre-de-2026). Sin meta de porcentaje. |
@@ -27,7 +27,7 @@ Un PR pequeño por paso. Los pasos con **(OK)** necesitan el visto bueno de Rica
 |---|---|---|
 | 1 | `npm audit` de dependencias de producción en CI | **Hecho** (este PR) |
 | 2 | Medir la cobertura una vez | **Hecho** (este PR) |
-| 3 | Unitarias de las cuentas de fondeo cargadas a mano: distancia al drawdown por tipo (EOD, trailing, diario), objetivo de ganancia, payouts; separar las reglas a `src/lib/` | Pendiente |
+| 3 | Unitarias de las cuentas de fondeo cargadas a mano: distancia al drawdown por tipo (EOD, trailing, diario), objetivo de ganancia, payouts; separar las reglas a `src/lib/` | **Hecho** (11/12/2026, `fundingRules.ts`). El MLL es fijo para los tres tipos: el cálculo por tipo es una funcionalidad aparte |
 | 4 | Unitarias de misiones, medallas y plantillas del Coach (`missionCatalog`, `medals`, `omegaCoachTemplates`, `omegaRecap`) | Pendiente |
 | 5 | Sacar lógica pura de `api.ts` y de `JournalEntry`/`Estadisticas` a `src/lib/*-rules.ts`, con tests, **solo cuando una tarea toque esa parte** | Continuo |
 | 6 | Presupuesto de tamaño del build en CI y medición con Lighthouse en local (rendimiento de una persona) | Pendiente |

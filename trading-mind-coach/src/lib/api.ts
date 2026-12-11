@@ -13,6 +13,12 @@ import {
   storageObjectName,
 } from './storageRules';
 import { computeDangerPct } from './risk';
+import {
+  countTradingDaysByAccount,
+  recentDeltaPct,
+  summarizeFundingStatuses,
+  type FundingAccountsSummary,
+} from './fundingRules';
 import { eitherColumnEquals, pairInEitherDirection } from './postgrestFilters';
 import type { Database, Json } from './database.types';
 import { supabase } from './supabaseClient';
@@ -2910,16 +2916,11 @@ export async function getFundingAccounts(userId: string): Promise<FundingAccount
   if (error) throw error;
   if (linksError) throw linksError;
 
-  const datesByAccount = new Map<string, Set<string>>();
-  (links ?? []).forEach((link) => {
-    const entryDate = link.journal_entries?.entry_date;
-    if (!entryDate) return;
-    const set = datesByAccount.get(link.funding_account_id) ?? new Set<string>();
-    set.add(entryDate);
-    datesByAccount.set(link.funding_account_id, set);
-  });
+  const tradingDays = countTradingDaysByAccount(
+    (links ?? []).map((link) => ({ accountId: link.funding_account_id, entryDate: link.journal_entries?.entry_date })),
+  );
 
-  return (data ?? []).map((row) => mapFundingAccountRow(row, datesByAccount.get(row.id)?.size ?? 0));
+  return (data ?? []).map((row) => mapFundingAccountRow(row, tradingDays.get(row.id) ?? 0));
 }
 
 export async function createFundingAccount(
@@ -2989,26 +2990,12 @@ export async function deleteFundingAccount(userId: string, accountId: string): P
   if (error) throw error;
 }
 
-export type FundingAccountsSummary = {
-  used: number;
-  passed: number;
-  breached: number;
-  active: number;
-  inactive: number;
-};
+export type { FundingAccountsSummary };
 
 export async function getFundingAccountsSummary(userId: string): Promise<FundingAccountsSummary> {
   const { data, error } = await supabase.from('funding_accounts').select('status').eq('user_id', userId);
   if (error) throw error;
-
-  const rows = data ?? [];
-  return {
-    used: rows.length,
-    passed: rows.filter((row) => row.status === 'passed').length,
-    breached: rows.filter((row) => row.status === 'breached').length,
-    active: rows.filter((row) => row.status === 'active').length,
-    inactive: rows.filter((row) => row.status === 'inactive').length,
-  };
+  return summarizeFundingStatuses((data ?? []).map((row) => row.status));
 }
 
 export type FundingPayout = {
@@ -3080,7 +3067,7 @@ export type FundingAccountTrend = FundingAccount & {
 };
 
 /**
- * Cuentas activas + su % de riesgo (misma fórmula que useOmegaAgent) y una
+ * Cuentas activas + su % de riesgo (misma fórmula que la tarjeta) y una
  * tendencia simple a partir de funding_account_balance_events — para el
  * panel de Gestor de Riesgo del Tab Estado de Omega Coach.
  */
@@ -3110,10 +3097,7 @@ export async function getFundingAccountsWithTrend(userId: string, windowDays = 7
     return {
       ...account,
       dangerPct: computeDangerPct(account.startingBalance, account.currentBalance, account.drawdownLimit),
-      recentDeltaPct:
-        recentDelta !== undefined && account.startingBalance !== 0
-          ? Math.round((recentDelta / account.startingBalance) * 1000) / 10
-          : null,
+      recentDeltaPct: recentDeltaPct(recentDelta, account.startingBalance),
     };
   });
 }
