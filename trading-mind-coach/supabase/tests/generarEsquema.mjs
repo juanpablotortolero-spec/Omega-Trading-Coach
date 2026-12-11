@@ -10,6 +10,21 @@ import { readFileSync } from 'node:fs';
 const snapshotPath = new URL('../esquema/esquema-produccion.json', import.meta.url);
 const schema = JSON.parse(readFileSync(snapshotPath, 'utf8'));
 
+// Las vistas no se copian: una vista sin security_invoker se salta RLS, así
+// que si la foto trae alguna hay que agregarla aquí antes de confiar en los tests.
+if (Array.isArray(schema.vistas) && schema.vistas.length > 0) {
+  console.error('La foto del esquema trae vistas y el generador todavía no las copia.');
+  process.exit(1);
+}
+// Sin permisos de tablas en la foto, valen los de 00-entorno-supabase.sql
+// (los que Supabase da por defecto): la réplica puede ser más permisiva que
+// producción, nunca más estricta en lo que decide RLS.
+if (!schema.permisos_tablas) {
+  console.error('Aviso: la foto no trae permisos_tablas; se usan los permisos por defecto de Supabase.');
+} else {
+  console.error('Aviso: la foto trae permisos_tablas y el generador todavía no los aplica.');
+}
+
 const quoteIdent = (name) => `"${name.replaceAll('"', '""')}"`;
 const qualified = (name) => (name.includes('.') ? name : `public.${name}`);
 const out = [];

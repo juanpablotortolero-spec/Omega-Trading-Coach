@@ -45,7 +45,7 @@ select tests.afirmar(get_friend_virtus_stage((select beto from ids)) is null, 's
 -- amistad ya aceptada sin que la otra persona diga que sí, y con eso ver su
 -- rango Virtus o compartirle journals.
 select tests.pendiente(
-  tests.falla($$insert into friend_requests (from_user, to_user, status) select ana, dani, 'accepted' from ids$$),
+  tests.falla_con($$insert into friend_requests (from_user, to_user, status) select ana, dani, 'accepted' from ids$$),
   'Ana no puede crear una amistad ya aceptada con Dani'
 );
 -- Hallazgo: quien recibe una solicitud puede cambiar from_user al responder.
@@ -54,7 +54,7 @@ delete from friend_requests where to_user = (select dani from ids);
 insert into friend_requests (from_user, to_user) select carla, ana from ids;
 select tests.como((select ana from ids));
 select tests.pendiente(
-  tests.falla($$update friend_requests set from_user = (select dani from ids), status = 'accepted' where from_user = (select carla from ids)$$),
+  tests.falla_con($$update friend_requests set from_user = (select dani from ids), status = 'accepted' where from_user = (select carla from ids)$$),
   'Ana no puede cambiar quién le mandó la solicitud'
 );
 select tests.como_admin();
@@ -65,7 +65,7 @@ select tests.afirmar((select count(*) from profiles) = 2, 'con una solicitud pen
 -- Hallazgo: la app rechaza con status 'rejected' (api.ts, respondToFriendRequest),
 -- pero la base solo admite 'pending', 'accepted' y 'declined'.
 select tests.pendiente(
-  not tests.falla($$update friend_requests set status = 'rejected'$$),
+  tests.funciona($$update friend_requests set status = 'rejected'$$),
   'Beto puede rechazar la solicitud de Ana como lo hace la app (status rejected)'
 );
 update friend_requests set status = 'accepted' where to_user = (select beto from ids);
@@ -89,7 +89,7 @@ select tests.debe_fallar(
 -- detected in policy for relation agora_members»: nadie puede sumar miembros
 -- (ni la dueña a sí misma al crear el Ágora, ni al aceptar una solicitud).
 select tests.pendiente(
-  not tests.falla($$insert into agora_members (agora_id, user_id, role) select agora_ana, ana, 'admin' from ids$$),
+  tests.funciona($$insert into agora_members (agora_id, user_id, role) select agora_ana, ana, 'admin' from ids$$),
   'la dueña se suma como admin a su Ágora'
 );
 -- Para seguir probando, los miembros se crean como admin de la base.
@@ -108,8 +108,8 @@ select tests.debe_fallar(
   $$insert into agora_messages (agora_id, author_id, message) select agora_ana, ana, 'suplantado' from ids$$,
   'un miembro no puede escribir a nombre de otro'
 );
-select tests.debe_fallar(
-  $$insert into agora_members (agora_id, user_id) select agora_ana, carla from ids$$,
+select tests.pendiente(
+  tests.falla_con($$insert into agora_members (agora_id, user_id) select agora_ana, carla from ids$$),
   'un miembro común no puede sumar gente'
 );
 select tests.afirmar(
@@ -122,7 +122,7 @@ select tests.afirmar(
 );
 -- Mismo ciclo que arriba, ahora con agora_members_admin_delete.
 select tests.pendiente(
-  not tests.falla($$delete from agora_members where user_id = (select beto from ids)$$),
+  tests.funciona($$delete from agora_members where user_id = (select beto from ids)$$),
   'un miembro puede salir del Ágora'
 );
 
@@ -133,8 +133,8 @@ select tests.debe_fallar(
   $$insert into agora_messages (agora_id, author_id, message) select agora_ana, carla, 'hola' from ids$$,
   'quien no es miembro no puede escribir'
 );
-select tests.debe_fallar(
-  $$insert into agora_members (agora_id, user_id) select agora_ana, carla from ids$$,
+select tests.pendiente(
+  tests.falla_con($$insert into agora_members (agora_id, user_id) select agora_ana, carla from ids$$),
   'quien no es miembro no puede sumarse solo'
 );
 insert into agora_join_requests (agora_id, user_id) select agora_ana, carla from ids;

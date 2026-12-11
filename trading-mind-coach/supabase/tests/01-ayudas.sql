@@ -60,25 +60,45 @@ begin
   end if;
 end $$;
 
--- Ejecuta p_sql y devuelve true si dio error (para usar con tests.pendiente).
-create or replace function tests.falla(p_sql text) returns boolean
+-- Ejecuta p_sql y devuelve true si falló con el código de error esperado
+-- (para usar con tests.pendiente). Mirar el código evita que un error
+-- distinto, como una recursión de políticas, pase por un rechazo de RLS.
+create or replace function tests.falla_con(p_sql text, p_estado text default '42501') returns boolean
 language plpgsql as $$
 begin
   begin
     execute p_sql;
   exception when others then
-    return true;
+    return sqlstate = p_estado;
   end;
   return false;
 end $$;
 
--- Ejecuta p_sql y exige que falle (por RLS, permisos o una validación).
-create or replace function tests.debe_fallar(p_sql text, p_mensaje text) returns void
+-- Ejecuta p_sql y devuelve true si no dio error (para usar con tests.pendiente).
+create or replace function tests.funciona(p_sql text) returns boolean
 language plpgsql as $$
 begin
   begin
     execute p_sql;
   exception when others then
+    return false;
+  end;
+  return true;
+end $$;
+
+-- Ejecuta p_sql y exige que falle con el código esperado. Por defecto 42501:
+-- rechazo de RLS («new row violates row-level security policy») o falta de
+-- permiso («permission denied»). Otros: 22023 y P0001 (validaciones de las
+-- funciones), 23505 (duplicado), 23514 (restricción check).
+create or replace function tests.debe_fallar(p_sql text, p_mensaje text, p_estado text default '42501') returns void
+language plpgsql as $$
+begin
+  begin
+    execute p_sql;
+  exception when others then
+    if sqlstate <> p_estado then
+      raise exception 'FALLÓ: % (se esperaba el error %, llegó %: %)', p_mensaje, p_estado, sqlstate, sqlerrm;
+    end if;
     raise notice 'ok - % (%)', p_mensaje, sqlerrm;
     return;
   end;

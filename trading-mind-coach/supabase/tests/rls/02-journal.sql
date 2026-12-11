@@ -40,7 +40,7 @@ select tests.debe_fallar(
 -- journal. Beto puede colgar una operación suya del journal de Ana, y quien
 -- reciba ese journal compartido la vería como si fuera de Ana.
 select tests.pendiente(
-  tests.falla($$insert into operations (journal_entry_id, user_id, entry_date, symbol) select journal_ana, beto, '2026-12-10', 'ES' from ids$$),
+  tests.falla_con($$insert into operations (journal_entry_id, user_id, entry_date, symbol) select journal_ana, beto, '2026-12-10', 'ES' from ids$$),
   'Beto no puede colgar una operación suya del journal de Ana'
 );
 select tests.como_admin();
@@ -53,16 +53,19 @@ delete from operations where user_id = (select beto from ids);
 -- relation journal_shares», así que compartir un journal desde la app falla.
 select tests.como((select ana from ids));
 select tests.pendiente(
-  not tests.falla($$insert into journal_shares (journal_entry_id, from_user, to_user) select journal_ana, ana, beto from ids$$),
+  tests.funciona($$insert into journal_shares (journal_entry_id, from_user, to_user) select journal_ana, ana, beto from ids$$),
   'Ana puede compartir su journal con un amigo'
 );
+-- Mientras siga la recursión, todo insert en journal_shares falla con 42P17,
+-- así que los rechazos de abajo (no amigos) van como PENDIENTE: pasarían por
+-- el error equivocado.
 -- Para seguir probando la lectura, el share se crea como admin si falló.
 select tests.como_admin();
 insert into journal_shares (journal_entry_id, from_user, to_user)
 select journal_ana, ana, beto from ids on conflict do nothing;
 select tests.como((select ana from ids));
-select tests.debe_fallar(
-  $$insert into journal_shares (journal_entry_id, from_user, to_user) select journal_ana, ana, carla from ids$$,
+select tests.pendiente(
+  tests.falla_con($$insert into journal_shares (journal_entry_id, from_user, to_user) select journal_ana, ana, carla from ids$$),
   'Ana no puede compartir con alguien que no es su amigo'
 );
 
@@ -87,8 +90,8 @@ select tests.debe_fallar(
   $$insert into entry_feedback (journal_entry_id, author_id, message) select journal_ana, carla, 'spam' from ids$$,
   'Carla no puede dejar feedback en un journal que no ve'
 );
-select tests.debe_fallar(
-  $$insert into journal_shares (journal_entry_id, from_user, to_user) select journal_ana, carla, carla from ids$$,
+select tests.pendiente(
+  tests.falla_con($$insert into journal_shares (journal_entry_id, from_user, to_user) select journal_ana, carla, carla from ids$$),
   'Carla no puede compartirse a sí misma el journal de Ana'
 );
 

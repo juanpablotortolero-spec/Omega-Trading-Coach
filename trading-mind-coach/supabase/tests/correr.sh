@@ -13,6 +13,22 @@ if [[ "$PGDATABASE" != "omega_test" ]]; then
   exit 1
 fi
 
+# Solo un servidor local o el del CI: variables PG* olvidadas en la terminal
+# (por ejemplo de un Supabase) no deben recibir el drop/create de abajo.
+host="${PGHOST:-}"
+if [[ "$host" == *supabase.co* || "$host" == *supabase.com* ]]; then
+  echo "Por seguridad, los tests nunca corren contra Supabase (PGHOST=$host)." >&2
+  exit 1
+fi
+if [[ -n "$host" && "$host" != /* && "$host" != localhost && "$host" != 127.0.0.1 && "$host" != ::1 && "${OMEGA_TESTS_OTRO_HOST:-}" != 1 ]]; then
+  echo "PGHOST=$host no es local. Si es un Postgres desechable, repite con OMEGA_TESTS_OTRO_HOST=1." >&2
+  exit 1
+fi
+if [[ -n "${PGSERVICE:-}" ]]; then
+  echo "Quita PGSERVICE: puede apuntar a otro servidor." >&2
+  exit 1
+fi
+
 dir="$(cd "$(dirname "$0")" && pwd)"
 psql_run() { psql -X -q -v ON_ERROR_STOP=1 "$@"; }
 
@@ -23,6 +39,10 @@ echo "Cargando el entorno de Supabase y el esquema de la foto de producción…"
 psql_run -f "$dir/00-entorno-supabase.sql"
 node "$dir/generarEsquema.mjs" | psql_run
 psql_run -f "$dir/01-ayudas.sql"
+
+# La base se borra al terminar (pasen o no los tests), salvo OMEGA_TESTS_MANTENER=1.
+limpiar() { [[ "${OMEGA_TESTS_MANTENER:-}" == 1 ]] || psql_run -d postgres -c "drop database if exists omega_test" || true; }
+trap limpiar EXIT
 
 failed=0
 pending=0

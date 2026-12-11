@@ -24,6 +24,7 @@ create extension if not exists "uuid-ossp" with schema extensions;
 
 do $$ begin execute format('alter database %I set search_path to "$user", public, extensions', current_database()); end $$;
 set search_path to "$user", public, extensions;
+grant usage on schema extensions to anon, authenticated, service_role;
 
 -- auth -----------------------------------------------------------------------
 create schema if not exists auth;

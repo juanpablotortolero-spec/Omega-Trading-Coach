@@ -11,7 +11,7 @@ select tests.crear_usuario('ana@test.local') as ana,
        gen_random_uuid() as journal_beto,
        gen_random_uuid() as op_ana,
        gen_random_uuid() as op_beto;
-grant select on ids to authenticated;
+grant select on ids to anon, authenticated;
 
 insert into funding_accounts (id, user_id, account_name, starting_balance, current_balance, profit_target, drawdown_limit)
 select cuenta_ana, ana, 'Ana 50K', 50000, 50000, 53000, 48000 from ids
@@ -80,11 +80,13 @@ select tests.afirmar(
 );
 select tests.debe_fallar(
   $$select apply_funding_account_pnl((select cuenta_ana from ids), -500, (select beto from ids), 'x', null)$$,
-  'apply_funding_account_pnl no toca la cuenta de otro'
+  'apply_funding_account_pnl no toca la cuenta de otro',
+  'P0001'
 );
 select tests.debe_fallar(
   $$select apply_funding_account_pnl((select cuenta_ana from ids), -500, (select ana from ids), 'x', null)$$,
-  'apply_funding_account_pnl no acepta hacerse pasar por otro usuario'
+  'apply_funding_account_pnl no acepta hacerse pasar por otro usuario',
+  'P0001'
 );
 select tests.debe_fallar(
   $$insert into funding_account_balance_events (funding_account_id, user_id, delta, balance_after, reason) select cuenta_ana, ana, 1, 1, 'x' from ids$$,

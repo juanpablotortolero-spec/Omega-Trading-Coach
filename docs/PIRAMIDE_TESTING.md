@@ -12,7 +12,7 @@ Documento vivo, adaptado del de Mi bella dama. Cada PR que cierra un paso marca 
 | Tipos y lint | **Hecho** | `typecheck` y `lint` (0 errores) en CI. |
 | Dependencias | **Hecho (paso 1)** | `npm audit --omit=dev --audit-level=high` en CI. |
 | Cobertura | **Medida una vez (paso 2)** | [Informe](TESTING.md#cobertura-medida-una-vez-8-de-diciembre-de-2026). Sin meta de porcentaje. |
-| Base de datos y RLS | **Hecho (paso 8)** | 101 comprobaciones de RLS, Storage y funciones sobre un Postgres desechable armado con la foto del esquema de producción, en CI. Encontró 6 hallazgos reales ([TESTING](TESTING.md#tests-de-rls-sobre-un-postgres-desechable-paso-8)). |
+| Base de datos y RLS | **Hecho (paso 8)** | 97 comprobaciones de RLS, Storage y funciones sobre un Postgres desechable armado con la foto del esquema de producción, en CI. Encontró 6 hallazgos reales ([TESTING](TESTING.md#tests-de-rls-sobre-un-postgres-desechable-paso-8)). |
 | Edge Functions (Deno) | **Hueco** | Sin tests de `economic-calendar` (la única Edge Function desde que se quitó Tradovate). |
 | Componentes React | **Hueco, no prioritario** | Se cubren mejor sacando la lógica a `src/lib/` (ver «Código limpio» en CLAUDE.md). |
 | E2E en navegador | **Hueco** | Ningún recorrido automático. |
