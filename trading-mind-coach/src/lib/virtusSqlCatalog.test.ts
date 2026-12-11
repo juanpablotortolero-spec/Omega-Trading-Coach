@@ -114,6 +114,8 @@ test('misiones semanales: claves y puntos coinciden con el SQL', () => {
   assert.equal(fromCode.length, 2);
 });
 
+// Lee el archivo de 2026-12-11 por nombre: si otro .sql posterior redefine
+// virtus_stage_for_points, hay que apuntar este test al archivo nuevo.
 test('rangos: los umbrales de virtus_stage_for_points coinciden con stageBadges', () => {
   const rangoSql = readFileSync(new URL('2026-12-11-rango-virtus-unico.sql', sqlDir), 'utf8');
   const body = rangoSql.slice(rangoSql.indexOf('function public.virtus_stage_for_points'));

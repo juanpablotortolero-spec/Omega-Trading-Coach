@@ -13,6 +13,22 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Rango Virtus único, límite del bucket de Ágoras y caché del calendario (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-kj5alz` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgos N5, M4 (lo que faltaba) y R6 de la auditoría.
+  - N5: `get_friend_virtus_stage` sumaba solo `virtus_events` y `get_agora_member_virtus_stage` sumaba además `weekly_missions`; la app suma también `medal_unlocks`. Las dos funciones usaban umbrales viejos (501/1.501/3.501/7.000) y la app 2.500/7.500/17.500/37.500: con 3.000 puntos el usuario se veía ETHOS y un amigo lo veía PRAXIS.
+  - M4: `agora-files` sin límite de tamaño; la app aceptaba cualquier `image/*` y el bucket de capturas solo 7 tipos (un .bmp fallaba con un error confuso).
+  - R6: el calendario económico bajaba el feed de ForexFactory en cada pedido.
+- **[C] Cambios.**
+  - `supabase/sql/2026-12-11-rango-virtus-unico.sql`: `virtus_total_points` (suma de las tres tablas, security invoker), `virtus_stage_for_points` (umbrales de `virtus.ts`), `get_my_virtus_total` y las dos funciones de rango reescritas con ellas. `getVirtusTotal()` hace un solo pedido (cierra el pendiente de R1).
+  - `supabase/sql/2026-12-11-limite-bucket-agoras.sql`: `file_size_limit` de 25 MB en `agora-files`.
+  - `storageRules.ts`: lista de tipos de captura igual a la del bucket; sin tipo o con alias (`image/jpg`) se sube una copia con el tipo correcto.
+  - `economic-calendar`: caché en memoria de 10 minutos, límite de 8 s por descarga, copia de respaldo de hasta 6 horas si el feed falla (reintento cada minuto) y una sola descarga para pedidos simultáneos.
+- **[C] Pruebas.** SQL en Postgres 16 local con RLS y roles simulados, dos corridas: rango de amigo y de Ágora con la suma de las tres tablas, `null` sin amistad o sin Ágora compartida, `virtus_total_points` con el id de otro devuelve 0, `anon` sin permiso. Edge Function con Deno 2.9 (`deno check` y corrida local con feed simulado: caché, pedidos simultáneos, copia de respaldo, respuesta inválida). 7 tests nuevos (umbrales SQL = `stageBadges`, tipos y tamaños de los buckets = `storageRules`, `parseVirtusTotal`). `typecheck`, `lint` (0 errores, 11 avisos previos), `npm test` (62) y `build` OK.
+- **[P] Pendiente.** Aplicar los dos SQL (Ricardo): el de rango **antes** de probar el Preview y del merge (sin él fallan Dashboard, Perfil y Journal). Desplegar `economic-calendar` (OPERACIONES §4). Si el PR 26 se mergea antes, regenerar `database.types.ts` después de aplicar el SQL de rango, para que el cliente tipado conozca `get_my_virtus_total`. M8 (Auth: confirmación de correo, mínimo 8 caracteres, contraseñas filtradas) se revisa a mano en el dashboard.
+- **[C] Revisión.** Revisión con contexto limpio (Opus): sin filtración de puntos ajenos, total igual al anterior, subida con `Blob` correcta. Corregido: límite de 8 s al feed (un cuelgue dejaba sin calendario aunque hubiera copia) y `target_user` nulo devolvía LOGOS.
+- **[P] Anotado.** `sumColumn` (`pagination.ts`) queda sin uso en la app; no se borró. Los tests de SQL leen archivos por nombre: si un `.sql` posterior cambia umbrales o buckets, hay que apuntarlos al nuevo. Si el feed falla al cambiar la semana, la copia puede mostrar la semana anterior hasta 6 h.
+
 ## Archivos más seguros en Storage (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Objetivo.** Hallazgo M4: rutas con el nombre original, sin validar tipo ni tamaño, enlaces firmados de 7 días y archivos huérfanos en Ágoras.

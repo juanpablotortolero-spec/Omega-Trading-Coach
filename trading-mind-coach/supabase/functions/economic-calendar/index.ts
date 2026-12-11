@@ -26,6 +26,9 @@ const FEED_URL = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json';
 const FEED_FRESH_MS = 10 * 60 * 1000;
 const FEED_STALE_MAX_MS = 6 * 60 * 60 * 1000;
 const FEED_RETRY_MS = 60 * 1000;
+// Si ForexFactory acepta la conexión pero no responde, todos los pedidos
+// esperarían esa descarga; con el límite se usa la copia guardada.
+const FEED_TIMEOUT_MS = 8 * 1000;
 
 type CachedFeed = { body: string; fetchedAt: number };
 let cachedFeed: CachedFeed | null = null;
@@ -34,7 +37,7 @@ let lastFailureAt = 0;
 let feedInFlight: Promise<CachedFeed> | null = null;
 
 async function downloadFeed(): Promise<CachedFeed> {
-  const feedResponse = await fetch(FEED_URL);
+  const feedResponse = await fetch(FEED_URL, { signal: AbortSignal.timeout(FEED_TIMEOUT_MS) });
   if (!feedResponse.ok) {
     throw new Error(`El feed de ForexFactory respondió ${feedResponse.status}.`);
   }

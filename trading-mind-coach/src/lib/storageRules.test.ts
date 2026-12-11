@@ -66,7 +66,8 @@ test('screenshotContentType rechaza imágenes que el bucket no acepta', () => {
 
 // Los límites del navegador están copiados en la configuración de los buckets
 // (SQL aplicado a mano). Si no coinciden, la app deja pasar un archivo que
-// Storage rechaza con un error confuso, o al revés.
+// Storage rechaza con un error confuso, o al revés. Se leen los archivos por
+// nombre: si otro .sql posterior cambia un bucket, hay que apuntar el test a él.
 const sqlDir = new URL('../../supabase/sql/', import.meta.url);
 
 test('tipos y tamaño de capturas coinciden con el bucket journal-screenshots', () => {

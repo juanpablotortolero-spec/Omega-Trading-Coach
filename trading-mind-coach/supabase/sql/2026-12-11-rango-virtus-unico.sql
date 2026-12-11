@@ -96,7 +96,7 @@ as $$
 declare
   v_uid uuid := auth.uid();
 begin
-  if v_uid is null then
+  if v_uid is null or target_user is null then
     return null;
   end if;
 
@@ -122,7 +122,7 @@ as $$
 declare
   v_uid uuid := auth.uid();
 begin
-  if v_uid is null then
+  if v_uid is null or target_user is null then
     return null;
   end if;
 
