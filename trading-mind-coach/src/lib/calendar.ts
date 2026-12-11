@@ -20,6 +20,20 @@ export function localIsoDate(date: Date): string {
   return dateKey(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
+/**
+ * Lunes y domingo (YYYY-MM-DD, hora local) de la semana de `referenceDate`.
+ * Fuente para "esta semana" en api.ts y economicCalendar.ts (antes cada uno
+ * tenía su copia, auditoría B7).
+ */
+export function getWeekBounds(referenceDate: Date): { weekStart: string; weekEnd: string } {
+  const mondayOffset = (referenceDate.getDay() + 6) % 7;
+  const monday = new Date(referenceDate);
+  monday.setDate(referenceDate.getDate() - mondayOffset);
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  return { weekStart: localIsoDate(monday), weekEnd: localIsoDate(sunday) };
+}
+
 export function buildWeeks(year: number, month: number): (number | null)[][] {
   const firstDay = new Date(year, month, 1);
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -60,4 +74,21 @@ export function summarizeOperationsByDate(ops: OperationRecord[]): Record<string
     }
   });
   return summaries;
+}
+
+export type StatsRange = 'day' | 'week' | 'month' | 'year' | 'all';
+
+/**
+ * Primer día (YYYY-MM-DD, hora local) que entra en el rango de la vista previa
+ * de estadísticas; null para 'all'. Mismos cortes que antes: hoy, 7, 30 y 365
+ * días atrás.
+ */
+export function statsRangeStart(range: StatsRange, now: Date): string | null {
+  if (range === 'all') return null;
+  if (range === 'day') return localIsoDate(now);
+  const since = new Date(now);
+  if (range === 'week') since.setDate(since.getDate() - 7);
+  else if (range === 'month') since.setDate(since.getDate() - 30);
+  else since.setDate(since.getDate() - 365);
+  return localIsoDate(since);
 }

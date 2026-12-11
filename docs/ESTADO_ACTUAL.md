@@ -11,7 +11,176 @@
 - **Ramas.** `main` es Production (Vercel). `desarrollo` es la rama de integración: cada trabajo va en su propia rama desde `desarrollo` y vuelve por PR; `desarrollo` pasa a `main` por PR ([flujo](FLUJO_DE_RAMAS.md)).
 - **Base de datos.** Un solo proyecto de Supabase (producción). Los cambios de esquema se escriben en `trading-mind-coach/supabase/sql/` y se aplican a mano. **[P]** No hay registro aquí de qué scripts de `supabase/sql/` ya están aplicados: anotarlo en cada bloque desde ahora.
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
-- **Pendientes conocidos.** **[H]** `src/lib/database.types.ts` desactualizado (tablas de la IA ya borradas). **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
+- **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
+
+## Quitar la columna `perfil_psicologico_actual` y cerrar B7 (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Último resto de la IA en la base y cierre de B7.
+- **[C] Cambios.** `supabase/sql/2026-12-11-quitar-perfil-psicologico.sql`: borra `profiles.perfil_psicologico_actual`. Si algún perfil tiene un valor distinto del texto por defecto, falla sin borrar nada.
+- **[C] Consultado (solo lectura, 11/12/2026).** 5 perfiles, todos con el texto por defecto (nunca guardó datos reales); ninguna función, política ni trigger la usa; la app tampoco.
+- **[C] Decisión B7 (Ricardo, 11/12/2026).** "Hoy" sigue siendo la hora local del dispositivo; no se guarda zona en `profiles`. Tras el PR 26 todos los cálculos de fecha usan la hora local.
+- **[C] Pruebas.** Réplica local en Postgres 16: con un valor propio falla sin borrar; con el default, borra; segunda corrida sin errores.
+- **[C] Revisión.** Revisión con contexto limpio: default idéntico al de la base y nada depende de la columna. Corregido: bloqueo de la tabla antes de contar, `begin`/`commit` explícitos y vuelta atrás exacta en el comentario.
+- **[C] Aplicado (11/12/2026).** Ricardo lo aplicó; consulta de solo lectura posterior: la columna ya no existe. `database.types.ts` regenerado (solo quita la columna) y `supabase/esquema/esquema-produccion.json` exportado de nuevo (28 tablas, 25 funciones, 94 políticas).
+
+## Rango Virtus único, límite del bucket de Ágoras y caché del calendario (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-kj5alz` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgos N5, M4 (lo que faltaba) y R6 de la auditoría.
+  - N5: `get_friend_virtus_stage` sumaba solo `virtus_events` y `get_agora_member_virtus_stage` sumaba además `weekly_missions`; la app suma también `medal_unlocks`. Las dos funciones usaban umbrales viejos (501/1.501/3.501/7.000) y la app 2.500/7.500/17.500/37.500: con 3.000 puntos el usuario se veía ETHOS y un amigo lo veía PRAXIS.
+  - M4: `agora-files` sin límite de tamaño; la app aceptaba cualquier `image/*` y el bucket de capturas solo 7 tipos (un .bmp fallaba con un error confuso).
+  - R6: el calendario económico bajaba el feed de ForexFactory en cada pedido.
+- **[C] Cambios.**
+  - `supabase/sql/2026-12-11-rango-virtus-unico.sql`: `virtus_total_points` (suma de las tres tablas, security invoker), `virtus_stage_for_points` (umbrales de `virtus.ts`), `get_my_virtus_total` y las dos funciones de rango reescritas con ellas. `getVirtusTotal()` hace un solo pedido (cierra el pendiente de R1).
+  - `supabase/sql/2026-12-11-limite-bucket-agoras.sql`: `file_size_limit` de 25 MB en `agora-files`.
+  - `storageRules.ts`: lista de tipos de captura igual a la del bucket; sin tipo o con alias (`image/jpg`) se sube una copia con el tipo correcto.
+  - `economic-calendar`: caché en memoria de 10 minutos, límite de 8 s por descarga, copia de respaldo de hasta 6 horas si el feed falla (reintento cada minuto) y una sola descarga para pedidos simultáneos.
+- **[C] Pruebas.** SQL en Postgres 16 local con RLS y roles simulados, dos corridas: rango de amigo y de Ágora con la suma de las tres tablas, `null` sin amistad o sin Ágora compartida, `virtus_total_points` con el id de otro devuelve 0, `anon` sin permiso. Edge Function con Deno 2.9 (`deno check` y corrida local con feed simulado: caché, pedidos simultáneos, copia de respaldo, respuesta inválida). 7 tests nuevos (umbrales SQL = `stageBadges`, tipos y tamaños de los buckets = `storageRules`, `parseVirtusTotal`). `typecheck`, `lint` (0 errores, 11 avisos previos), `npm test` (62) y `build` OK.
+- **[C] Aplicado en producción** `2026-12-11-rango-virtus-unico.sql` (Ricardo, 11/12). Tipos regenerados con `supabase-omega` (+3 funciones). `virtusSqlCatalog.test.ts` normaliza CRLF: en Windows con `core.autocrlf` fallaban 3 tests.
+- **[C] Aplicado en producción** `2026-12-11-limite-bucket-agoras.sql` (Ricardo, 11/12; `agora-files` con `file_size_limit` 26214400, privado). `economic-calendar` desplegada y Preview probado por Ricardo (11/12). M8 (Auth: confirmación de correo, mínimo 8 caracteres, contraseñas filtradas) se revisa a mano en el dashboard.
+- **[C] Revisión.** Revisión con contexto limpio (Opus): sin filtración de puntos ajenos, total igual al anterior, subida con `Blob` correcta. Corregido: límite de 8 s al feed (un cuelgue dejaba sin calendario aunque hubiera copia) y `target_user` nulo devolvía LOGOS.
+- **[P] Anotado.** `sumColumn` (`pagination.ts`) queda sin uso en la app; no se borró. Los tests de SQL leen archivos por nombre: si un `.sql` posterior cambia umbrales o buckets, hay que apuntarlos al nuevo. Si el feed falla al cambiar la semana, la copia puede mostrar la semana anterior hasta 6 h.
+
+## Borrar restos de la IA en la base (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgo B6: tablas y funciones de la IA sin uso.
+- **[C] Cambios.** `supabase/sql/2026-12-10-borrar-restos-ia.sql`: borra `trade_embeddings`, `user_rule_chunks`, `match_trades`, `match_user_rule_chunks`, `match_trade_embeddings` y `get_friend_gamification`. Si alguna tabla tiene filas, falla sin borrar nada. Deja la extensión `vector` y el nombre `ai_missions` (en uso).
+- **[C] Consultado (solo lectura, 10/12/2026).** Las dos tablas tienen 0 filas y ninguna vista depende de ellas; por eso no aplica §6.7.
+- **[C] Pruebas.** Réplica local en Postgres 16: con una fila falla y no borra nada; vacías, borra todo; segunda corrida sin errores.
+- **[C] Aplicado (11/12/2026).** Ricardo lo aplicó con éxito. Consulta de solo lectura posterior: las 2 tablas y las 4 funciones ya no existen. `database.types.ts` regenerado sin ellas (solo bajas); `typecheck`, `lint`, `npm test` (62) y `build` OK.
+- **[P] Pendiente.** Otros restos posibles, sin tocar: `profiles.perfil_psicologico_actual`.
+
+## Tipos reales de la base en el cliente (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgo B2: `database.types.ts` viejo y cliente sin tipos, con `any` en `api.ts`.
+- **[C] Cambios.** Sin SQL.
+  - `database.types.ts` generado el 10/12/2026 del esquema real (MCP `supabase-omega`, solo lectura, en la PC de Ricardo) y `createClient<Database>`.
+  - `api.ts`: sin `any`. `readCustomFields` reemplaza el bloque copiado en dos lecturas del journal; `mapFundingAccountRow` tipado; `saveJournalOperations` omite `p_funding_account_ids` en vez de mandar null (la función tiene `default null`).
+  - `createdAt` de `PendingFriendRequest` y `FeedbackItem` pasa a `string | null` (la columna admite null; ninguna pantalla lo usa).
+  - Docs: CLAUDE.md §5, REVIEW.md y OPERACIONES §8 (cómo regenerar los tipos).
+- **[C] Pruebas.** `typecheck`, `lint` (0 errores, 11 avisos previos), `npm test` (62) y `build` OK.
+
+## Limpieza de configuración, errores, fechas y filtros (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgos B3, B4, B5, B7 y B8 de la auditoría.
+- **[C] Cambios.** Sin SQL.
+  - B3: se borran `vite.config.js` y `vite.config.d.ts` (generados por `tsc -b` y cargados por Vite antes que el `.ts`); `tsconfig.node.json` pasa a `noEmit` y `.gitignore` los ignora.
+  - B4: `supabaseClient.ts` lanza un error claro si falta `VITE_SUPABASE_URL` o `VITE_SUPABASE_ANON_KEY`.
+  - B5: `awardMedalUnlockIfNew` ya no oculta el error 42P01 (tabla inexistente).
+  - B7: `getWeekBounds` pasa a `calendar.ts` y la usa también `economicCalendar.ts`; `weekBucketKey` deja de usar `toISOString()` (en zonas lejos de UTC agrupaba en el domingo anterior).
+  - B8: los dos `.or()` de `friend_requests` se arman con `src/lib/postgrestFilters.ts`, que exige UUID.
+- **[C] Pruebas.** 6 tests nuevos (`postgrestFilters.test.ts`, `getWeekBounds`, y `tradeMetrics.timezone.test.ts`, que falla sin el arreglo). `typecheck`, `lint` (0 errores, 11 avisos previos), `npm test` (62) y `build` OK.
+- **[P] Pendiente.** B7 completo (guardar la zona horaria del trader en `profiles`) necesita SQL y una decisión de diseño. B2 (tipos de la base) y B6 (restos de IA) van en PRs aparte.
+
+## Archivos más seguros en Storage (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgo M4: rutas con el nombre original, sin validar tipo ni tamaño, enlaces firmados de 7 días y archivos huérfanos en Ágoras.
+- **[C] Cambios.** Sin SQL. Reglas en `src/lib/storageRules.ts`:
+  - Rutas con `crypto.randomUUID()` + extensión; el nombre original queda solo en `agora_files.file_name`. Las carpetas que exigen las políticas no cambian.
+  - Capturas: solo imágenes (sin SVG), hasta 10 MB; sin tipo del navegador decide la extensión. Si un archivo de la tanda falla, se suben los demás.
+  - Ágoras: bloquea páginas y ejecutables (html, svg, xml, js, hta, exe…), hasta 25 MB.
+  - Enlaces firmados de 7 días a 2 horas. La descarga del journal vuelve a firmar antes de exportar y "Abrir" en Ágoras firma al hacer clic.
+  - `uploadAgoraFile` borra el archivo si falla el registro; `removeAgoraFile` borra primero el registro y después el archivo.
+- **[C] Pruebas.** 5 tests nuevos (`storageRules.test.ts`). `typecheck`, `lint` (0 errores, 11 avisos previos), `npm test` (56) y `build` OK.
+- **[C] Revisión.** Revisión con contexto limpio (Opus): rutas compatibles con todas las políticas de Storage. Corregido: descarga y "Abrir" con enlaces vencidos, `remove()` que no avisa si RLS no deja borrar, más extensiones bloqueadas, imágenes sin tipo, tanda que se cortaba en el primer error, `contentType` sin efecto.
+- **[P] Pendiente.** La validación es del navegador: el límite real es `allowed_mime_types` y `file_size_limit` en los buckets (SQL aparte).
+
+## Menos consultas desde la app (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgos R2–R4: la app repetía consultas grandes o en serie.
+- **[C] Cambios.** Sin SQL.
+  - R2: `AgoraDetail` pide solo los mensajes nuevos (desde el último menos 60 s de margen, deduplicados), solo los perfiles de autores desconocidos, y no consulta con la pestaña oculta.
+  - R3: `useDesktopNotifications` hace las 4 consultas en paralelo (`allSettled`) y no consulta si el navegador no dio permiso de notificaciones.
+  - R4: `getAgoraFiles` firma todos los archivos en un pedido; `checkForNewMedalUnlocks` lee las medallas ya otorgadas y solo escribe las nuevas (cada una por separado, para que `guard_medal_unlocks` rechace solo la que tenga problema).
+  - Reglas puras en `src/lib/socialRules.ts`.
+- **[C] Pruebas.** 7 tests nuevos (`socialRules.test.ts`). `typecheck`, `lint` (0 errores, 11 avisos previos), `npm test` (51) y `build` OK.
+- **[C] Revisión.** Revisión con contexto limpio (Opus): medallas con resultado idéntico. Corregido: margen de 60 s (un mensaje confirmado tarde podía perderse), orden por hora real y no por texto, y la respuesta se junta con la lista vigente y se descarta al salir de la pestaña.
+- **[P] Anotado.** Al dar permiso de notificaciones, el primer chequeo solo toma la foto inicial: lo que cambie en esos 90 s no se avisa. Si a alguien lo sacan del Ágora, sigue viendo los mensajes ya cargados hasta salir de la pestaña.
+- **[P] Siguiente paso.** Probar en el Preview: mensajes de un Ágora (enviar y recibir desde otra cuenta), archivos de un Ágora y sellar un día que desbloquee una medalla.
+
+## Permisos de funciones sin uso y sin sesión (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgo N4: funciones viejas o rotas (`get_friend_gamification`, `match_trades`, `match_user_rule_chunks`) y tres funciones en uso (`get_friend_virtus_stage`, `get_agora_member_virtus_stage`, `search_agoras`) se podían ejecutar sin sesión (rol `anon`). Sin sesión, `search_agoras` devolvía todas las Ágoras.
+- **[C] Cambios.** `supabase/sql/2026-12-10-permisos-funciones.sql`: las tres sin uso solo quedan para `service_role`; las tres en uso quedan solo para `authenticated`. No se borra nada. Busca las funciones por nombre en `pg_proc` y al final comprueba los permisos; si algo queda mal, falla y no cambia nada.
+- **[C] Pruebas.** Postgres 16 local con funciones simuladas, dos corridas: `anon` sin acceso, `authenticated` con las de uso, `service_role` con todas.
+- **[C] Revisión.** Revisión con contexto limpio (Opus): firmas y usos verificados (ninguna pantalla sin sesión las llama). Corregido: comentario de `get_friend_gamification` (consulta `trades`, que no existe), búsqueda por nombre en vez de por firma y comprobación final.
+- **[C] Aplicado en producción** (Ricardo, 10/12, PR 23).
+- **[P] Pendiente.** Borrar esas funciones y los restos de la IA (B6) necesita aprobación del dueño.
+
+## Políticas de Storage: auth.uid() una vez por consulta (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Tercera parte de R5: las políticas de `storage.objects` (capturas del journal y archivos de Ágoras) seguían con `auth.uid()` a secas, y esa tabla guarda los archivos de todos los usuarios.
+- **[C] Cambios.** `supabase/sql/2026-12-10-storage-auth-uid-una-vez.sql`: misma lógica que el de `public`, filtrada a `storage.objects`. Corregido el comentario del archivo de `public` que decía que Storage no se podía alterar.
+- **[C] Pruebas.** Postgres 16 local con un esquema `storage` simulado y las 10 políticas de la foto: 10 reescritas, luego 0; un usuario sigue viendo solo sus archivos.
+- **[C] Revisión.** Revisión con contexto limpio (Opus): sin hallazgos de riesgo; agregadas la consulta previa y la nota de límite en la cabecera.
+- **[C] Aplicado en producción** (confirmado por Ricardo el 10/12, PR 22).
+- **[P] Anotado.** Hay 3 pares de políticas repetidas en `journal-screenshots` (misma condición). No hacen daño; borrarlas sería otra decisión.
+
+## Políticas RLS: auth.uid() una vez por consulta (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Segunda parte de R5: las políticas RLS llamaban a `auth.uid()` a secas, y Postgres lo recalcula en cada fila.
+- **[C] Cambios.** `supabase/sql/2026-12-10-rls-auth-uid-una-vez.sql`: lee las políticas vivas de `public` (`pg_policies`) y las reescribe con `alter policy`, envolviendo `auth.uid()`/`auth.role()` en `(select ...)`. Conserva nombre, roles, comando y si es restrictiva. No toca Storage. `set local lock_timeout = '2s'`.
+- **[C] Pruebas.** Postgres 16 local (producción es 17): primera corrida 21 políticas, segunda 0; ninguna sin envolver ni doble; los escenarios de RLS de fondeo rechazan lo mismo que antes.
+- **[C] Revisión.** Revisión con contexto limpio (Opus): simuló el reemplazo sobre las 98 expresiones de la foto del esquema, sin cambios de semántica. Corregido: `set local`, timeout de 2 s, consulta previa que no cuenta las ya envueltas, comprobación de dueño de tablas y copia de respaldo en la cabecera.
+- **[C] Aplicado en producción** (confirmado por Ricardo el 10/12).
+- **[P] Pendiente.** Políticas de `storage.objects`: van en `2026-12-10-storage-auth-uid-una-vez.sql` (bloque de arriba).
+
+## Índices para las consultas frecuentes (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgo R5 de la auditoría: solo existían las claves primarias y los `unique`, así que cada consulta por usuario, journal o ágora recorría la tabla completa.
+- **[C] Cambios.** `supabase/sql/2026-12-10-indices-rendimiento.sql`: 30 índices con `if not exists` (operaciones, Virtus, sesión, fondeo, social y Ágoras, más las llaves foráneas con `on delete cascade`). Solo agrega índices; con `lock_timeout` de 5 s. Requiere `2026-12-09-sellado-atomico.sql` aplicado.
+- **[C] Pruebas.** Aplicado dos veces en una réplica del esquema de producción en Postgres 16 local: 30 índices, sin errores. Sin el SQL de sellado falla y no queda nada a medias en el SQL Editor (una sola transacción).
+- **[C] Revisión.** Revisión con contexto limpio (Opus): sin duplicados ni columnas inexistentes; agregados 3 índices de llaves foráneas que faltaban, el `lock_timeout` y la nota del requisito; quitado un `analyze` innecesario.
+- **[C] Aplicado en producción** (30 índices confirmados por Ricardo el 10/12). **[P]** Regenerar `supabase/esquema/esquema-produccion.json`.
+- **[P] Pendiente.** Las políticas RLS usan `auth.uid()` sin `(select ...)`; cambiarlo es otra tarea (83 políticas).
+
+## Totales sin el corte de 1.000 filas (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgo R1 de la auditoría: Supabase devuelve como máximo 1.000 filas por pedido y corta sin avisar. `getVirtusTotal`, `getStatsPreview`, `getAllOperations`, `getDisciplineInputsByDate` y `getMacroNewsFlagsByDate` bajaban todo de una vez: con más filas, el total de Virtus (y el rango) de un usuario activo dejaba de subir y las estadísticas quedaban incompletas.
+- **[C] Cambios.** `src/lib/pagination.ts` (`fetchAllPages`, `sumColumn`, `SUPABASE_MAX_ROWS = 1000`) pide por páginas con orden estable; las cinco funciones lo usan. `getStatsPreview` filtra el rango en la base (`statsRangeStart` en `calendar.ts`) en vez de bajar todas las operaciones. Sin SQL.
+- **[C] Pruebas.** 8 tests nuevos (`pagination.test.ts`, `calendar.test.ts`). `typecheck`, `lint` (0 errores), `npm test` (44) y `build` OK.
+- **[C] Revisión.** Revisión con contexto limpio (Opus): corregido que "Hoy" de la vista previa contara journals con fecha futura (ahora `eq` para 'day'); paginada también `getMacroNewsFlagsByDate`. Anotado: si llega una fila nueva mientras se piden las páginas, una puede repetirse o saltarse hasta recargar (solo con más de 1.000 filas).
+- **[P] Supuesto.** El tamaño de página tiene que ser igual a "Max rows" de Supabase (Settings → API, 1.000 por defecto). Si fuera menor, la paginación pararía antes.
+- **[P] Pendiente.** Sumar el total de Virtus con una RPC en Postgres (un solo pedido) cuando haga falta; hoy son 3 pedidos más 1 por cada 1.000 filas.
+- **Siguiente paso.** Probar en el Preview que Dashboard, Perfil, Estadísticas y Omega Coach muestren los mismos números que antes.
+
+## Higiene del repo y cabeceras de seguridad (9 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgos M1, M2, M6 y M7 de la auditoría.
+- **[C] Cambios.** Sacados de Git los `supabase/.temp/` (project-ref y URL del pooler) y agregados a `.gitignore`; `cleanup_test_session.sql` sin el correo real (con el marcador no borra nada); `economic-calendar` con `supabase-js` en versión fija (`npm:@supabase/supabase-js@2.112.3`), solo POST/GET y mensaje de error genérico; `vercel.json` con CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy` y `Permissions-Policy`.
+- **[C] Pruebas (nube).** Build servida con las cabeceras de `vercel.json` y abierta en Chromium: el login carga, las fuentes Cinzel e Inter cargan y no hay violaciones de CSP (ni al intentar iniciar sesión). `typecheck`, `lint`, `npm test` y `build` OK.
+- **[P] Decidido no hacer.** CORS de la Edge Function sigue en `'*'` (exige el token del usuario; limitarlo obliga a listar cada Preview). `npm audit`: quedan 2 avisos de Vite/esbuild que solo afectan al servidor de desarrollo; el arreglo es subir Vite de 5 a 8 (cambio mayor, otro PR con aprobación).
+- **[P] No ejecutado.** Redesplegar `economic-calendar` (lo hace Ricardo). M8: revisar en Supabase → Authentication que la contraseña mínima sea 8 y que "Leaked password protection" esté activa.
+- **[C] Revisión.** Subagente revisor (Opus): sin hallazgos altos ni medios. Agregado `assets.vercel.com` a `font-src` (barra de comentarios de los Previews). La CSP supone que `VITE_SUPABASE_URL` es `*.supabase.co`.
+- **[P] Al traer este cambio.** `git pull` borra la carpeta local `supabase/.temp/`; si el CLI la modificó y el pull se queja, `git checkout -- supabase/.temp trading-mind-coach/supabase/.temp` antes. Para desplegar funciones, usar `--project-ref` o volver a correr `supabase link`.
+- **Siguiente paso.** Probar el Preview: iniciar sesión, journal con capturas, calendario y Realtime de Ataraxia sin errores de CSP en la consola.
+
+## Permisos de las tablas de cuentas de fondeo (9 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Huecos de RLS anotados en el PR 17: `operation_funding_accounts`, `journal_funding_accounts` y `funding_payouts` aceptaban ids de cuentas de fondeo (o journals) de otro usuario.
+- **[C] Cambios.** `supabase/sql/2026-12-09-permisos-cuentas-fondeo.sql`: políticas restrictivas de insert/update que exigen que la cuenta y el journal sean del usuario; `apply_funding_account_pnl` deja de poder llamarse como `anon`. Sin cambios en la app.
+- **[C] Pruebas (nube).** El `.sql` corrido dos veces en Postgres 16 local; vincular, asociar o pagar sobre una cuenta ajena falla por RLS; lo propio, las lecturas, los borrados y `save_journal_operations` siguen funcionando; los 13 escenarios del sellado dan lo mismo.
+- **[P] Fuera de alcance.** `funding_account_balance_events` sigue aceptando inserts del propio usuario (solo afecta su historial; el saldo ya lo edita él).
+- **[C] Revisión.** Subagente revisor (Opus): sin hallazgos altos ni medios; agregadas restrictivas de update en `journal_funding_accounts` y `funding_payouts` por si algún día se habilita el update, y una consulta más al diagnóstico.
+- **[P] No ejecutado.** Nada contra producción. El encabezado del `.sql` trae cuatro consultas de solo lectura para ver si ya hay filas que no cumplirían.
+- **Siguiente paso.** Ricardo corre el diagnóstico (debe dar 0) y aplica el `.sql`, antes o después del merge.
+
+## Sellado atómico de operaciones y P&L idempotente (9 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgos A2 y M5 de la auditoría: sellar la Fase 2 eran varias llamadas sueltas (borrar operaciones, insertarlas, vincular cuentas, sumar P&L cuenta por cuenta); un corte de red podía dejar el día sin operaciones o sumar dos veces el P&L. Cada sello final insertaba otra fila en `post_session_responses`.
+- **[C] Cambios.** `supabase/sql/2026-12-09-sellado-atomico.sql`: RPC `save_journal_operations` (una transacción; P&L por diferencia contra los eventos `journal_pnl_sync` ya aplicados; marca `phase2_sealed_at` dentro de la misma transacción) y columna `post_session_responses.journal_entry_id` con índice único por (`user_id`, `journal_entry_id`) y políticas restrictivas para que nadie apunte a un journal ajeno. App: `saveJournalOperations` en `api.ts` reemplaza a `replaceOperations`, `replaceJournalFundingAccounts` y `applyOperationsPnlToAccounts`; el quiz se guarda con upsert por journal; armado de filas en `operationRules.ts` con tests.
+- **[C] Cambio de comportamiento.** La Fase 2 no se puede sellar si alguna operación no tiene símbolo o dirección (antes se descartaba en silencio pero su P&L sí movía el saldo). Una cuenta de fondeo ajena o ya borrada que quedó en el borrador se ignora. Máximo 50 operaciones por día.
+- **[C] Pruebas (nube).** El `.sql` corrido dos veces en Postgres 16 local; 13 escenarios, corridos dos veces sobre la misma base (sellar, re-sellar sin duplicar, corregir montos y cuentas, cuenta ajena o borrada, fallo a mitad con vuelta atrás total, orden de las filas, anon sin permiso, upsert del quiz, otro usuario sin poder ocupar el journal ajeno).
+- **[C] Revisión.** Subagente revisor (Opus): corregidos el índice del quiz (un amigo podía trabar el sello final de otro), cuentas borradas en el borrador, operaciones incompletas selladas en silencio y capturas `null`. Quedan anotados huecos de RLS previos en `operation_funding_accounts`, `journal_funding_accounts` y `funding_account_balance_events` (otro PR). `typecheck`, `lint` (0 errores), `npm test` (36) y `build` OK.
+- **[P] No ejecutado.** Nada contra producción. Orden: aplicar el `.sql` → probar el Preview → merge.
+- **[P] Fuera de alcance.** El sello final sigue siendo varias llamadas (Virtus, misiones, quiz), pero cada una ya se puede reintentar sin duplicar.
+- **Siguiente paso.** Ricardo aplica el `.sql` y prueba sellar la Fase 2 con una cuenta de fondeo de prueba.
+
+## Simplificar las reglas del agente (9 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-98dqx9` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Ajustar CLAUDE.md, agentes, skill `verify` y guía visual a la guía de Anthropic sobre harnesses de agentes (sin roles fijos ni delegación obligatoria, reglas con su motivo, verificar una vez al final, sin énfasis en mayúsculas, sin reglas obsoletas).
+- **[C] Cambios.** Borrados los agentes `explorador` e `implementador` (duplicaban los agentes generales); `revisor` se queda para la revisión con contexto limpio de cambios de riesgo (CLAUDE.md §13 paso 4, ahora con su motivo). CLAUDE.md §14 dice cuándo conviene delegar en vez de fijar roles. Quitados restos de Tradovate y `broker_connections`. `CLAUDE_INSTRUCTIONS.md` reescrita sin el rol de "Director de Arte", sin la IA y sin los puntos viejos de Virtus. `verify` apunta a §13 con un criterio de cierre.
+- **[C] Sin cambios.** Reglas de SQL y producción, seguridad, flujo de ramas, permisos de `.claude/settings.json`, REVIEW.md. No toca la app ni la base de datos.
+- **Siguiente paso.** Ricardo revisa el PR y lo mergea a `desarrollo`; conviene avisar al dueño del cambio en la guía visual.
 
 ## Validar en la base los puntos Virtus (9 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/virtus-validacion-1796756005` desde `desarrollo`, PR contra `desarrollo`)
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent 
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { autoGrow } from '../lib/autoGrow';
+import { mergeMessages, messagesSince } from '../lib/socialRules';
 import { stageBadges } from '../lib/virtus';
 import UserEmblem from '../components/UserEmblem';
 import VirtusIcon, { type VirtusLevel } from '../components/VirtusIcon';
@@ -9,6 +10,7 @@ import {
   addAgoraMember,
   deleteAgora,
   getAgoraById,
+  getAgoraFileUrl,
   getAgoraFiles,
   getAgoraMemberVirtusStage,
   getAgoraMembers,
@@ -191,17 +193,37 @@ function AgoraDetail() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, agoraId]);
 
+  // Mensajes: la primera vez se trae todo; después, cada MESSAGE_POLL_MS, solo
+  // lo nuevo desde el último mensaje (con un margen), y nada mientras la
+  // pestaña del navegador está oculta (auditoría R2). Al volver a la pestaña
+  // se actualiza enseguida. La respuesta se junta con la lista VIGENTE al
+  // llegar (no con la del momento del pedido), así un refresco lento no borra
+  // un mensaje recién enviado.
+  const messagesRef = useRef<AgoraMessage[]>([]);
+  const fetchNewMessages = (currentAgoraId: string) => {
+    const current = messagesRef.current;
+    const knownLabels = new Map(current.map((message) => [message.authorId, message.authorLabel]));
+    return getAgoraMessages(currentAgoraId, { since: messagesSince(current), knownLabels });
+  };
+  const applyNewMessages = (incoming: AgoraMessage[]) => {
+    const merged = mergeMessages(messagesRef.current, incoming);
+    messagesRef.current = merged;
+    setMessages(merged);
+    setMessagesError(null);
+  };
+
   useEffect(() => {
     if (!agoraId || tab !== 'mensajes') return;
     let cancelled = false;
+    messagesRef.current = [];
 
     const loadMessages = async () => {
+      if (document.hidden) return;
       try {
-        const list = await getAgoraMessages(agoraId);
-        if (!cancelled) {
-          setMessages(list);
-          setMessagesError(null);
-        }
+        const incoming = await fetchNewMessages(agoraId);
+        // Una respuesta que llega después de salir de la pestaña o del Ágora
+        // se descarta para no mezclar listas.
+        if (!cancelled) applyNewMessages(incoming);
       } catch (err) {
         if (!cancelled) setMessagesError(err instanceof Error ? err.message : 'No se pudieron cargar los mensajes.');
       }
@@ -209,9 +231,11 @@ function AgoraDetail() {
 
     loadMessages();
     const interval = setInterval(loadMessages, MESSAGE_POLL_MS);
+    document.addEventListener('visibilitychange', loadMessages);
     return () => {
       cancelled = true;
       clearInterval(interval);
+      document.removeEventListener('visibilitychange', loadMessages);
     };
   }, [agoraId, tab]);
 
@@ -344,9 +368,7 @@ function AgoraDetail() {
     try {
       await sendAgoraMessage(agoraId, user.id, messageText.trim());
       setMessageText('');
-      const list = await getAgoraMessages(agoraId);
-      setMessages(list);
-      setMessagesError(null);
+      applyNewMessages(await fetchNewMessages(agoraId));
     } catch (err) {
       setMessagesError(err instanceof Error ? err.message : 'No se pudo enviar el mensaje.');
     } finally {
@@ -368,6 +390,25 @@ function AgoraDetail() {
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  // El enlace se firma al hacer clic: el de la lista dura poco
+  // (SIGNED_URL_TTL_SECONDS) y la pestaña puede llevar horas abierta. La
+  // ventana se abre antes de esperar para que el navegador no la bloquee.
+  const handleOpenFile = async (file: AgoraFile) => {
+    const win = window.open('', '_blank');
+    try {
+      const url = await getAgoraFileUrl(file.storagePath);
+      if (win) {
+        win.opener = null;
+        win.location.href = url;
+      } else {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
+    } catch (err) {
+      win?.close();
+      setFileMsg(err instanceof Error ? err.message : 'No se pudo abrir el archivo.');
     }
   };
 
@@ -729,9 +770,9 @@ function AgoraDetail() {
                           </span>
                         </div>
                         <div className="agora-file-actions">
-                          <a className="ghost-btn btn-sm" href={file.url} target="_blank" rel="noreferrer">
+                          <button type="button" className="ghost-btn btn-sm" onClick={() => handleOpenFile(file)}>
                             Abrir
-                          </a>
+                          </button>
                           {(file.uploaderId === user?.id || canManageMembers) && (
                             <button type="button" className="ghost-btn btn-sm" onClick={() => handleRemoveFile(file)}>
                               Eliminar

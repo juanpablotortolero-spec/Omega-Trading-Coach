@@ -6,7 +6,7 @@ Cómo se hacen las tareas que tocan producción. **Claude nunca ejecuta estos pa
 
 Solo hay una base de Supabase y es **producción**.
 
-1. El `.sql` está en `trading-mind-coach/supabase/sql/AAAA-MM-DD-descripcion.sql`, revisado en su PR (revisor obligatorio) y, si se puede, mirado por el otro colaborador.
+1. El `.sql` está en `trading-mind-coach/supabase/sql/AAAA-MM-DD-descripcion.sql`, revisado en su PR (con la revisión con contexto limpio de CLAUDE.md §13) y, si se puede, mirado por el otro colaborador.
 2. Quien abrió el PR lo aplica en el **SQL Editor** de Supabase, copiando el archivo completo.
 3. Si da error: no aplicar "arreglos" sueltos en el editor. Volver al PR, corregir el archivo y repetir.
 4. Recién con el SQL aplicado se mergea el PR que depende de él.
@@ -72,3 +72,12 @@ Lo hace una persona (el dueño o Ricardo), **después** de aplicar ese `.sql`:
    4. Esperar al menos el tiempo de vida del token más 15 minutos (1 h 15 min con tokens de 1 hora), para que todos renueven su sesión.
    5. En *Previously used*, revocar el secreto heredado (requisito: las llaves heredadas ya desactivadas, paso 4).
 6. Probar en producción: iniciar sesión, guardar una operación, abrir Social y el calendario económico. Anotar en `docs/ESTADO_ACTUAL.md` qué se hizo y cuándo.
+
+## 8. Regenerar los tipos de la base
+
+`trading-mind-coach/src/lib/database.types.ts` tipa el cliente de Supabase. Se regenera cada vez que un `.sql` aplicado cambia tablas, columnas o funciones; si no, `npm run typecheck` puede rechazar código correcto o dejar pasar una columna que ya no existe.
+
+- En Claude Code local con `supabase-omega` (solo lectura): pedirle a Claude que genere los tipos con `generate_typescript_types` y los guarde, sin editar, en esa ruta.
+- O desde `trading-mind-coach/`, con sesión de la CLI de Supabase en la cuenta de Omega: `npx supabase gen types typescript --project-id <ref> > src/lib/database.types.ts`.
+
+Después correr `npm run typecheck` y subirlo en un PR a `desarrollo`.

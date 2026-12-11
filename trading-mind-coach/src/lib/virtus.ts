@@ -6,6 +6,10 @@ export type Medal = {
   minPoints: number;
 };
 
+// Los umbrales (minPoints) están copiados en virtus_stage_for_points
+// (supabase/sql/2026-12-11-rango-virtus-unico.sql), que calcula el rango que
+// ven amigos y miembros de Ágoras. Si cambian aquí, hay que cambiarlos allí;
+// virtusSqlCatalog.test.ts avisa si no coinciden.
 export const stageBadges: Medal[] = [
   { level: 'LOGOS', name: 'La Lógica y la Base', range: '0 – 2,500 pts', accent: 'gold', minPoints: 0 },
   { level: 'ETHOS', name: 'El Carácter y la Disciplina', range: '2,500 – 7,500 pts', accent: 'bronze', minPoints: 2500 },
@@ -13,6 +17,22 @@ export const stageBadges: Medal[] = [
   { level: 'KAIROS', name: 'El Momento Oportuno', range: '17,500 – 37,500 pts', accent: 'bronze', minPoints: 17500 },
   { level: 'OMEGA', name: 'La Culminación Estoica', range: '37,500+ pts', accent: 'gold', minPoints: 37500 },
 ];
+
+/**
+ * Lee el total que devuelve get_my_virtus_total. Postgres lo manda como
+ * bigint: llega como número y, si algún día supera lo que entra en JSON como
+ * número, como texto. Algo que no sea un entero es un error del servidor y no
+ * debe mostrarse como 0 puntos.
+ */
+export function parseVirtusTotal(raw: unknown): number {
+  if (raw === null || raw === undefined) return 0;
+  // Number('') da 0: un texto tiene que ser un entero escrito, no cualquier cosa.
+  const value = typeof raw === 'string' ? (/^-?\d+$/.test(raw) ? Number(raw) : NaN) : raw;
+  if (typeof value !== 'number' || !Number.isInteger(value)) {
+    throw new Error('El total de Virtus llegó con un formato inesperado.');
+  }
+  return value;
+}
 
 export function currentStage(totalPoints: number): Medal {
   return [...stageBadges].reverse().find((badge) => totalPoints >= badge.minPoints) ?? stageBadges[0];

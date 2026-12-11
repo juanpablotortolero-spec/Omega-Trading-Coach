@@ -6,7 +6,6 @@ import { useRefresh } from '../contexts/RefreshContext';
 import { autoGrow } from '../lib/autoGrow';
 import DatePicker from '../components/DatePicker';
 import {
-  applyOperationsPnlToAccounts,
   computeVirtusEventsV2,
   defaultTemplateSections,
   emotionalStates,
@@ -36,10 +35,9 @@ import {
   reconcileDeterministicMissions,
   refreshScreenshotUrls,
   removeScreenshot,
-  replaceJournalFundingAccounts,
-  replaceOperations,
   replaceSetupMissionCompletions,
   replaceVirtusEvents,
+  saveJournalOperations,
   savePostSessionResponse,
   shareJournalEntry,
   shareJournalEntryToAgora,
@@ -279,7 +277,7 @@ function JournalEntry() {
           getMyAgoras(user.id),
           getRecentShareFriendOrder(user.id),
           getRecentShareAgoraOrder(user.id),
-          getVirtusTotal(user.id),
+          getVirtusTotal(),
           getDisciplineInputsByDate(user.id),
           getAllOperations(user.id),
           getFundingAccounts(user.id),
@@ -447,7 +445,13 @@ function JournalEntry() {
   const handleDownload = async () => {
     setDownloading(true);
     try {
-      await downloadJournalEntry(entry, operations, template, disciplineResult);
+      // Los enlaces de las capturas duran poco (SIGNED_URL_TTL_SECONDS): se
+      // vuelven a firmar antes de exportar por si el journal lleva horas abierto.
+      const [freshShots, freshOperations] = await Promise.all([
+        refreshScreenshotUrls(entry.screenshots),
+        Promise.all(operations.map(async (op) => ({ ...op, screenshots: await refreshScreenshotUrls(op.screenshots) }))),
+      ]);
+      await downloadJournalEntry({ ...entry, screenshots: freshShots }, freshOperations, template, disciplineResult);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo generar la descarga del journal.');
     } finally {
@@ -508,13 +512,19 @@ function JournalEntry() {
 
     setUploadingShots(true);
     setError(null);
+    // Si un archivo falla (por ejemplo, no es una imagen), se siguen subiendo
+    // los demás y al final se muestra el primer error.
+    let firstError: string | null = null;
     try {
       for (const file of toUpload) {
-        const shot = await uploadScreenshot(user.id, entry.entry_date, file, file.name || 'captura.png');
-        setEntry((current) => ({ ...current, screenshots: [...current.screenshots, shot] }));
+        try {
+          const shot = await uploadScreenshot(user.id, entry.entry_date, file, file.name || 'captura.png');
+          setEntry((current) => ({ ...current, screenshots: [...current.screenshots, shot] }));
+        } catch (err) {
+          firstError ??= err instanceof Error ? err.message : 'No se pudo subir la captura.';
+        }
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo subir la captura.');
+      if (firstError) setError(firstError);
     } finally {
       setUploadingShots(false);
     }
@@ -552,15 +562,20 @@ function JournalEntry() {
 
     setUploadingOpId(opId);
     setError(null);
+    // Igual que en las capturas del día: un archivo inválido no frena a los demás.
+    let firstError: string | null = null;
     try {
       for (const file of toUpload) {
-        const shot = await uploadScreenshot(user.id, entry.entry_date, file, file.name || 'captura.png', `ops/${opId}`);
-        setOperations((current) =>
-          current.map((item) => (item.id === opId ? { ...item, screenshots: [...item.screenshots, shot] } : item)),
-        );
+        try {
+          const shot = await uploadScreenshot(user.id, entry.entry_date, file, file.name || 'captura.png', `ops/${opId}`);
+          setOperations((current) =>
+            current.map((item) => (item.id === opId ? { ...item, screenshots: [...item.screenshots, shot] } : item)),
+          );
+        } catch (err) {
+          firstError ??= err instanceof Error ? err.message : 'No se pudo subir la captura.';
+        }
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo subir la captura.');
+      if (firstError) setError(firstError);
     } finally {
       setUploadingOpId(null);
     }
@@ -653,15 +668,19 @@ function JournalEntry() {
     setSealingPhase2(true);
     setError(null);
     try {
-      const entryToSave: JournalEntryFull = {
-        ...entry,
-        custom_fields: { ...entry.custom_fields, phase2_sealed_at: new Date().toISOString() },
+      // La marca de Fase 2 sellada la pone la base, en la misma transacción
+      // que guarda las operaciones y aplica el P&L (saveJournalOperations):
+      // así nunca queda un día sellado sin sus operaciones.
+      const entryId = await upsertJournalEntryFull(user.id, entry);
+      const phase2SealedAt = await saveJournalOperations(entryId, operations, {
+        fundingAccountIds: selectedFundingAccountIds,
+        sealPhase2: true,
+      });
+      const sealedCustomFields = {
+        ...entry.custom_fields,
+        phase2_sealed_at: phase2SealedAt ?? new Date().toISOString(),
       };
-      const entryId = await upsertJournalEntryFull(user.id, entryToSave);
-      await replaceOperations(user.id, entryId, entry.entry_date, operations);
-      await replaceJournalFundingAccounts(user.id, entryId, selectedFundingAccountIds);
-      await applyOperationsPnlToAccounts(user.id, entryId, operations);
-      setEntry((current) => ({ ...current, id: entryId, custom_fields: entryToSave.custom_fields }));
+      setEntry((current) => ({ ...current, id: entryId, custom_fields: sealedCustomFields }));
       setSavedAt(Date.now());
       bump();
     } catch (err) {
@@ -705,8 +724,8 @@ function JournalEntry() {
       };
 
       const entryId = await upsertJournalEntryFull(user.id, entryToSave);
-      await replaceOperations(user.id, entryId, entry.entry_date, operations);
-      // Mismas operaciones que guarda replaceOperations: la base valida los
+      await saveJournalOperations(entryId, operations);
+      // Mismas operaciones que guarda saveJournalOperations: la base valida los
       // puntos contra lo guardado y rechazaría una operación a medio llenar.
       const savedOperations = operations.filter(isPersistableOperation);
       const events = computeVirtusEventsV2(entry, savedOperations, {
@@ -735,6 +754,7 @@ function JournalEntry() {
       // ya sigue siendo la fuente real de Ataraxia/Virtus, sin cambios.
       await savePostSessionResponse(
         user.id,
+        entryId,
         entryToSave.custom_fields.quiz,
         entryToSave.custom_fields.psychology_emotions,
         entryToSave.custom_fields.quiz_extra_notes,
@@ -819,11 +839,16 @@ function JournalEntry() {
   const fullySealed = Boolean(entry.custom_fields.sealed_at);
 
   const phase1Valid = Boolean(entry.emotional_state) && Boolean(entry.directriz && entry.directriz.trim());
+  const hasIncompleteOperation =
+    entry.custom_fields.took_trade === true && operations.some((op) => !isPersistableOperation(op));
   const phase2Valid =
     entry.custom_fields.took_trade === false ||
     (entry.custom_fields.took_trade === true &&
       operations.length > 0 &&
-      operations.every((op) => op.screenshots.length > 0));
+      operations.every((op) => op.screenshots.length > 0) &&
+      // Sin símbolo o sin dirección la operación no se guarda ni mueve el
+      // saldo de la cuenta: mejor no dejar sellar que perderla en silencio.
+      !hasIncompleteOperation);
   const postSessionQuizComplete =
     postMarketQuizQuestions.every((question) => entry.custom_fields.quiz[question.key]?.answer !== null) &&
     postSessionReflectionQuestions.every((question) => entry.custom_fields.post_session_extra[question.key] !== null);
@@ -1624,6 +1649,9 @@ function JournalEntry() {
             >
               {sealingPhase2 ? 'Sellando…' : 'Sellar Ejecución'}
             </button>
+            {hasIncompleteOperation && (
+              <span className="save-status">Elige símbolo y dirección en cada operación para sellar.</span>
+            )}
             {savedAt && <span className="save-status saved">Guardado</span>}
           </div>
         ) : (

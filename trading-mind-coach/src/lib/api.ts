@@ -1,34 +1,35 @@
-import { localIsoDate, summarizeOperationsByDate } from './calendar';
+import { getWeekBounds, localIsoDate, statsRangeStart, summarizeOperationsByDate, type StatsRange } from './calendar';
 import { getMedalProgress, MEDAL_TIER_XP, type MedalTierName } from './medals';
 import { CHECK_COPY } from './missionCatalog';
 import type { CheckId } from './disciplineScore';
-import { isPersistableOperation } from './operationRules';
+import { buildOperationPayloads } from './operationRules';
+import { fetchAllPages } from './pagination';
+import { medalUnlockKey, pendingMedalCandidates, unknownIds } from './socialRules';
+import {
+  SIGNED_URL_TTL_SECONDS,
+  checkAgoraFile,
+  checkScreenshotFile,
+  screenshotContentType,
+  storageObjectName,
+} from './storageRules';
 import { computeDangerPct } from './risk';
+import { eitherColumnEquals, pairInEitherDirection } from './postgrestFilters';
+import type { Database, Json } from './database.types';
 import { supabase } from './supabaseClient';
-import { currentStage, rankPenaltyMultiplier } from './virtus';
+import { currentStage, parseVirtusTotal, rankPenaltyMultiplier } from './virtus';
 
-export async function getVirtusTotal(userId: string): Promise<number> {
-  const [
-    { data: events, error: eventsError },
-    { data: weekly, error: weeklyError },
-    { data: medals, error: medalsError },
-  ] = await Promise.all([
-    supabase.from('virtus_events').select('points').eq('user_id', userId),
-    supabase.from('weekly_missions').select('points').eq('user_id', userId),
-    supabase.from('medal_unlocks').select('points').eq('user_id', userId),
-  ]);
-
-  if (eventsError) throw eventsError;
-  if (weeklyError) throw weeklyError;
-  // medal_unlocks es una tabla nueva — tolera no existir todavía (Postgres
-  // "undefined_table", code 42P01) así esta función sigue funcionando para
-  // cuentas que no corrieron esa migración todavía.
-  if (medalsError && medalsError.code !== '42P01') throw medalsError;
-
-  const eventsSum = (events ?? []).reduce((sum, row) => sum + row.points, 0);
-  const weeklySum = (weekly ?? []).reduce((sum, row) => sum + row.points, 0);
-  const medalsSum = (medals ?? []).reduce((sum, row) => sum + row.points, 0);
-  return eventsSum + weeklySum + medalsSum;
+/**
+ * Total de Virtus del usuario con sesión: virtus_events + weekly_missions +
+ * medal_unlocks, sumado en Postgres (get_my_virtus_total, en
+ * supabase/sql/2026-12-11-rango-virtus-unico.sql). Es la misma suma que usan
+ * get_friend_virtus_stage y get_agora_member_virtus_stage, así que amigos y
+ * miembros de Ágoras ven el mismo rango que el usuario (auditoría N5). Antes
+ * se bajaban todas las filas de las tres tablas y se sumaban aquí.
+ */
+export async function getVirtusTotal(): Promise<number> {
+  const { data, error } = await supabase.rpc('get_my_virtus_total');
+  if (error) throw error;
+  return parseVirtusTotal(data);
 }
 
 export async function getVirtusDelta(userId: string, sinceDays = 7): Promise<number> {
@@ -503,6 +504,34 @@ export function emptyQuizState(): QuizState {
   return state;
 }
 
+type JournalCustomFields = JournalEntryFull['custom_fields'];
+
+/**
+ * custom_fields es jsonb: el esquema solo dice "Json". Lee cada campo con su
+ * valor por defecto, igual en todas las lecturas del journal (antes el mismo
+ * bloque estaba copiado en dos funciones y sin tipos, auditoría B2).
+ */
+function readCustomFields(raw: Json | null): JournalCustomFields {
+  const source = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Partial<
+    Record<keyof JournalCustomFields, unknown>
+  >;
+  return {
+    dol_target: (source.dol_target as string | undefined) ?? '',
+    dol_invalidation: (source.dol_invalidation as string | undefined) ?? '',
+    risk_within_plan: (source.risk_within_plan as boolean | null | undefined) ?? null,
+    took_trade: (source.took_trade as boolean | null | undefined) ?? null,
+    quiz: normalizeQuizState(source.quiz),
+    quiz_extra_notes: (source.quiz_extra_notes as string | undefined) ?? '',
+    psychology_emotions: Array.isArray(source.psychology_emotions) ? (source.psychology_emotions as string[]) : [],
+    post_session_extra: normalizePostSessionExtra(source.post_session_extra),
+    had_macro_news: (source.had_macro_news as boolean | null | undefined) ?? null,
+    macro_news: (source.macro_news as MacroNewsRecord[] | null | undefined) ?? null,
+    phase1_sealed_at: (source.phase1_sealed_at as string | null | undefined) ?? null,
+    phase2_sealed_at: (source.phase2_sealed_at as string | null | undefined) ?? null,
+    sealed_at: (source.sealed_at as string | null | undefined) ?? null,
+  };
+}
+
 function normalizeQuizState(raw: unknown): QuizState {
   const empty = emptyQuizState();
   if (!raw || typeof raw !== 'object') return empty;
@@ -609,23 +638,7 @@ export async function getJournalEntryByDate(userId: string, date: string): Promi
       htf: { ...emptyTopDown().htf, ...(topDown?.htf ?? {}) },
       ltf: { ...emptyTopDown().ltf, ...(topDown?.ltf ?? {}) },
     },
-    custom_fields: {
-      dol_target: data.custom_fields?.dol_target ?? '',
-      dol_invalidation: data.custom_fields?.dol_invalidation ?? '',
-      risk_within_plan: data.custom_fields?.risk_within_plan ?? null,
-      took_trade: data.custom_fields?.took_trade ?? null,
-      quiz: normalizeQuizState(data.custom_fields?.quiz),
-      quiz_extra_notes: data.custom_fields?.quiz_extra_notes ?? '',
-      psychology_emotions: Array.isArray(data.custom_fields?.psychology_emotions)
-        ? (data.custom_fields.psychology_emotions as string[])
-        : [],
-      post_session_extra: normalizePostSessionExtra(data.custom_fields?.post_session_extra),
-      had_macro_news: data.custom_fields?.had_macro_news ?? null,
-      macro_news: data.custom_fields?.macro_news ?? null,
-      phase1_sealed_at: data.custom_fields?.phase1_sealed_at ?? null,
-      phase2_sealed_at: data.custom_fields?.phase2_sealed_at ?? null,
-      sealed_at: data.custom_fields?.sealed_at ?? null,
-    },
+    custom_fields: readCustomFields(data.custom_fields),
     screenshots: await refreshScreenshotUrls((data.screenshots ?? []) as ScreenshotItem[]),
     post_market_analysis: data.post_market_analysis,
     scenario_id: data.scenario_id,
@@ -735,7 +748,7 @@ export type OperationItem = {
   brokerSource: string | null;
   isAutoSynced: boolean;
   accountLabel: string | null;
-  /** Cuentas reales de Conexiones vinculadas a esta operación — el P&L se aplica a cada una al sellar Fase 2 (ver applyOperationsPnlToAccounts). */
+  /** Cuentas reales de Conexiones vinculadas a esta operación — el P&L se aplica a cada una al sellar Fase 2 (ver saveJournalOperations). */
   fundingAccountIds: string[];
 };
 
@@ -802,121 +815,39 @@ export async function getOperations(journalEntryId: string): Promise<OperationIt
       brokerSource: row.broker_source,
       isAutoSynced: Boolean(row.is_auto_synced),
       accountLabel: row.account_label,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      fundingAccountIds: ((row as any).operation_funding_accounts ?? []).map(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (link: any) => link.funding_account_id as string,
-      ),
+      fundingAccountIds: (row.operation_funding_accounts ?? []).map((link) => link.funding_account_id),
     })),
   );
 }
 
-function toNumberOrNull(value: string): number | null {
-  if (!value.trim()) return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
 /**
- * Replaces every operation tied to a journal entry — simplest way to keep a
- * client-side repeatable list (add/edit/remove rows freely) in sync with the DB
- * without diffing individual row changes.
+ * Guarda las operaciones del día en una sola transacción de Postgres (RPC
+ * `save_journal_operations`, ver supabase/sql/2026-12-09-sellado-atomico.sql):
+ * reemplaza las operaciones y sus vínculos con cuentas de fondeo, y si se
+ * pasa `fundingAccountIds` también las cuentas del journal. O se guarda todo o
+ * nada, así un corte de red ya no puede dejar el día sin operaciones.
+ *
+ * Con `sealPhase2` además aplica el P&L a cada cuenta por diferencia contra lo
+ * ya aplicado por este journal (sellar dos veces no lo duplica) y marca la
+ * Fase 2 como sellada. Devuelve la fecha de sello de la Fase 2, o null si no
+ * se pidió sellar.
  */
-export async function replaceOperations(
-  userId: string,
-  journalEntryId: string,
-  entryDate: string,
-  operations: OperationItem[],
-): Promise<void> {
-  const { error: deleteError } = await supabase
-    .from('operations')
-    .delete()
-    .eq('journal_entry_id', journalEntryId)
-    .eq('user_id', userId);
-  if (deleteError) throw deleteError;
-
-  const validOps = operations.filter(isPersistableOperation);
-  if (validOps.length === 0) return;
-
-  const rows = validOps.map((op) => ({
-    journal_entry_id: journalEntryId,
-    user_id: userId,
-    entry_date: entryDate,
-    symbol: op.symbol.trim().toUpperCase(),
-    direction: op.direction,
-    model: op.model || null,
-    quality: op.quality,
-    session: op.session,
-    entry_price: toNumberOrNull(op.entryPrice),
-    stop_loss: toNumberOrNull(op.stopLoss),
-    take_profit: toNumberOrNull(op.takeProfit),
-    risk_reward: op.riskReward || null,
-    pnl: toNumberOrNull(op.pnl),
-    outcome: op.outcome,
-    lesson: op.lesson || null,
-    broke_plan: op.brokePlan,
-    screenshots: op.screenshots,
-    lot_size: toNumberOrNull(op.lotSize),
-    entry_time: op.entryTime,
-    exit_time: op.exitTime,
-    broker_source: op.brokerSource,
-    is_auto_synced: op.isAutoSynced,
-    account_label: op.accountLabel,
-  }));
-
-  const { data: inserted, error: insertError } = await supabase.from('operations').insert(rows).select('id');
-  if (insertError) throw insertError;
-
-  // El delete de arriba ya se llevó las filas de operation_funding_accounts
-  // por CASCADE — solo hace falta reinsertar los vínculos de las operaciones
-  // que sí tienen cuenta(s) marcada(s).
-  const linkRows = (inserted ?? []).flatMap((row, index) =>
-    validOps[index].fundingAccountIds.map((fundingAccountId) => ({
-      operation_id: row.id as string,
-      funding_account_id: fundingAccountId,
-    })),
-  );
-  if (linkRows.length > 0) {
-    const { error: linkError } = await supabase.from('operation_funding_accounts').insert(linkRows);
-    if (linkError) throw linkError;
-  }
-}
-
-/**
- * Suma el P&L del día por cuenta vinculada y actualiza el balance real de
- * cada una mediante el RPC atómico apply_funding_account_pnl — una sola
- * función PL/pgSQL que hace el `update` del balance Y el `insert` del
- * evento de historial en la misma transacción implícita de Postgres (si el
- * insert fallara, el update también se revierte). Si la misma operación
- * está vinculada a varias cuentas, se le aplica el mismo P&L registrado a
- * cada una.
- */
-export async function applyOperationsPnlToAccounts(
-  userId: string,
+export async function saveJournalOperations(
   journalEntryId: string,
   operations: OperationItem[],
-): Promise<void> {
-  const pnlByAccount = new Map<string, number>();
-  for (const op of operations) {
-    const pnl = toNumberOrNull(op.pnl);
-    if (pnl === null || op.fundingAccountIds.length === 0) continue;
-    for (const accountId of op.fundingAccountIds) {
-      pnlByAccount.set(accountId, (pnlByAccount.get(accountId) ?? 0) + pnl);
-    }
-  }
-  if (pnlByAccount.size === 0) return;
-
-  for (const [accountId, delta] of pnlByAccount) {
-    if (delta === 0) continue;
-    const { error } = await supabase.rpc('apply_funding_account_pnl', {
-      p_account_id: accountId,
-      p_delta: delta,
-      p_user_id: userId,
-      p_reason: 'journal_pnl_sync',
-      p_journal_entry_id: journalEntryId,
-    });
-    if (error) throw error;
-  }
+  options: { fundingAccountIds?: string[]; sealPhase2?: boolean } = {},
+): Promise<string | null> {
+  const { data, error } = await supabase.rpc('save_journal_operations', {
+    p_journal_entry_id: journalEntryId,
+    // jsonb: los campos undefined no viajan en el JSON, así que el arreglo es
+    // un Json válido aunque TypeScript no pueda comprobarlo campo por campo.
+    p_operations: buildOperationPayloads(operations) as unknown as Json,
+    // Omitirlo equivale a null en la función (default null): no cambia las cuentas.
+    p_funding_account_ids: options.fundingAccountIds,
+    p_seal_phase2: options.sealPhase2 ?? false,
+  });
+  if (error) throw error;
+  return (data as string | null) ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -1051,7 +982,6 @@ export function computeVirtusEventsV2(
 // ---------------------------------------------------------------------------
 
 const SCREENSHOTS_BUCKET = 'journal-screenshots';
-const SIGNED_URL_TTL_SECONDS = 60 * 60 * 24 * 7;
 
 export async function uploadScreenshot(
   userId: string,
@@ -1060,8 +990,19 @@ export async function uploadScreenshot(
   filename: string,
   scope?: string,
 ): Promise<ScreenshotItem> {
-  const path = `${userId}/${entryDate}/${scope ? `${scope}/` : ''}${Date.now()}-${filename}`;
-  const { error: uploadError } = await supabase.storage.from(SCREENSHOTS_BUCKET).upload(path, file);
+  const check = checkScreenshotFile({ name: filename, type: file.type, size: file.size });
+  if (!check.ok) throw new Error(check.message);
+
+  // La ruta usa un id aleatorio, no el nombre original (auditoría M4). La
+  // primera carpeta sigue siendo el userId: es lo que exigen las políticas.
+  const objectName = storageObjectName(filename, crypto.randomUUID());
+  const path = `${userId}/${entryDate}/${scope ? `${scope}/` : ''}${objectName}`;
+  // Storage guarda el tipo del propio archivo (no la opción contentType), así
+  // que si falta o viene con un alias se sube una copia con el tipo correcto;
+  // si no, el bucket la rechaza aunque sea una imagen válida.
+  const contentType = screenshotContentType({ name: filename, type: file.type });
+  const body = contentType && contentType !== file.type ? new Blob([file], { type: contentType }) : file;
+  const { error: uploadError } = await supabase.storage.from(SCREENSHOTS_BUCKET).upload(path, body);
   if (uploadError) throw uploadError;
 
   const { data, error: signError } = await supabase.storage
@@ -1073,7 +1014,7 @@ export async function uploadScreenshot(
 }
 
 /**
- * La URL firmada guardada junto a cada captura vence (TTL de 7 días) — el
+ * La URL firmada guardada junto a cada captura vence (SIGNED_URL_TTL_SECONDS) — el
  * `path` en cambio es permanente, así que al LEER se vuelve a firmar. Si el
  * firmado falla (ej. captura de un journal compartido sin permiso de
  * storage) se conserva la URL guardada en vez de romper la carga.
@@ -1111,7 +1052,7 @@ export async function getFriends(userId: string): Promise<Friend[]> {
     .from('friend_requests')
     .select('from_user, to_user, status')
     .eq('status', 'accepted')
-    .or(`from_user.eq.${userId},to_user.eq.${userId}`);
+    .or(eitherColumnEquals('from_user', 'to_user', userId));
 
   if (error) throw error;
 
@@ -1559,25 +1500,41 @@ export type AgoraMessage = {
   createdAt: string;
 };
 
-export async function getAgoraMessages(agoraId: string): Promise<AgoraMessage[]> {
-  const { data, error } = await supabase
+/**
+ * Mensajes de un Ágora. Con `since`, trae solo los creados desde esa fecha
+ * (inclusive, para no perder dos con la misma hora; se deduplican con
+ * `mergeMessages`). Con `knownLabels`, solo consulta los perfiles de autores
+ * que todavía no tienen nombre. Así el refresco periódico baja pocas filas en
+ * vez de todo el historial cada vez (auditoría R2).
+ */
+export async function getAgoraMessages(
+  agoraId: string,
+  options: { since?: string | null; knownLabels?: ReadonlyMap<string, string> } = {},
+): Promise<AgoraMessage[]> {
+  let query = supabase
     .from('agora_messages')
     .select('id, author_id, message, created_at')
-    .eq('agora_id', agoraId)
-    .order('created_at', { ascending: true });
+    .eq('agora_id', agoraId);
+  if (options.since) query = query.gte('created_at', options.since);
+  const { data, error } = await query.order('created_at', { ascending: true });
   if (error) throw error;
 
   const rows = data ?? [];
-  const authorIds = [...new Set(rows.map((row) => row.author_id))];
-  if (authorIds.length === 0) return [];
+  if (rows.length === 0) return [];
 
-  const { data: profiles, error: profileError } = await supabase
-    .from('profiles')
-    .select('id, email, display_name')
-    .in('id', authorIds);
-  if (profileError) throw profileError;
-
-  const labelById = new Map((profiles ?? []).map((profile) => [profile.id, profile.display_name || profile.email]));
+  const labelById = new Map(options.knownLabels ?? []);
+  const missing = unknownIds(
+    rows.map((row) => row.author_id),
+    labelById,
+  );
+  if (missing.length > 0) {
+    const { data: profiles, error: profileError } = await supabase
+      .from('profiles')
+      .select('id, email, display_name')
+      .in('id', missing);
+    if (profileError) throw profileError;
+    (profiles ?? []).forEach((profile) => labelById.set(profile.id, profile.display_name || profile.email));
+  }
 
   return rows.map((row) => ({
     id: row.id,
@@ -1629,18 +1586,30 @@ export async function getAgoraFiles(agoraId: string): Promise<AgoraFile[]> {
     (profiles ?? []).forEach((profile) => labelById.set(profile.id, profile.display_name || profile.email));
   }
 
-  const signed = await Promise.all(
-    rows.map((row) =>
-      supabase.storage.from(AGORA_FILES_BUCKET).createSignedUrl(row.storage_path, SIGNED_URL_TTL_SECONDS),
-    ),
-  );
+  // Un solo pedido firma todos los archivos (antes, uno por archivo; auditoría R4).
+  const urlByPath = new Map<string, string>();
+  if (rows.length > 0) {
+    const { data: signed, error: signError } = await supabase.storage
+      .from(AGORA_FILES_BUCKET)
+      .createSignedUrls(
+        rows.map((row) => row.storage_path),
+        SIGNED_URL_TTL_SECONDS,
+      );
+    // Sin URL firmada el archivo se lista igual (con url vacía), como antes
+    // cuando fallaba la firma individual.
+    if (!signError) {
+      (signed ?? []).forEach((item) => {
+        if (item.path && item.signedUrl && !item.error) urlByPath.set(item.path, item.signedUrl);
+      });
+    }
+  }
 
-  return rows.map((row, index) => ({
+  return rows.map((row) => ({
     id: row.id,
     fileName: row.file_name,
     title: row.title,
     storagePath: row.storage_path,
-    url: signed[index].data?.signedUrl ?? '',
+    url: urlByPath.get(row.storage_path) ?? '',
     uploaderId: row.uploader_id,
     uploaderLabel: labelById.get(row.uploader_id) ?? 'Alguien',
     sizeBytes: row.size_bytes,
@@ -1654,7 +1623,11 @@ export async function uploadAgoraFile(
   file: File,
   title?: string,
 ): Promise<void> {
-  const path = `${agoraId}/${Date.now()}-${file.name}`;
+  const check = checkAgoraFile(file);
+  if (!check.ok) throw new Error(check.message);
+
+  // Id aleatorio en la ruta; el nombre original queda solo en file_name.
+  const path = `${agoraId}/${storageObjectName(file.name, crypto.randomUUID())}`;
   const { error: uploadError } = await supabase.storage.from(AGORA_FILES_BUCKET).upload(path, file);
   if (uploadError) throw uploadError;
 
@@ -1666,15 +1639,37 @@ export async function uploadAgoraFile(
     storage_path: path,
     size_bytes: file.size,
   });
-  if (error) throw error;
+  if (error) {
+    // Sin fila en la tabla nadie ve el archivo: se borra para no dejarlo
+    // huérfano. Si el borrado también falla, se informa el error original.
+    // remove() no da error si las políticas no dejan borrar: devuelve una
+    // lista vacía. Por eso se revisan las dos cosas.
+    const { data: removed, error: cleanupError } = await supabase.storage.from(AGORA_FILES_BUCKET).remove([path]);
+    if (cleanupError || !removed?.length) console.error('No se pudo borrar el archivo huérfano', path, cleanupError);
+    throw error;
+  }
 }
 
 export async function removeAgoraFile(fileId: string, storagePath: string): Promise<void> {
-  const { error: storageError } = await supabase.storage.from(AGORA_FILES_BUCKET).remove([storagePath]);
-  if (storageError) throw storageError;
-
+  // Primero la fila (lo que la app muestra) y después el archivo: si falla el
+  // segundo paso, el archivo queda sin enlace visible en vez de quedar un
+  // registro que apunta a un archivo borrado.
   const { error } = await supabase.from('agora_files').delete().eq('id', fileId);
   if (error) throw error;
+
+  const { data: removed, error: storageError } = await supabase.storage.from(AGORA_FILES_BUCKET).remove([storagePath]);
+  if (storageError || !removed?.length) {
+    console.error('No se pudo borrar el archivo de Storage', storagePath, storageError);
+  }
+}
+
+/** Enlace firmado recién hecho para abrir un archivo de Ágora. */
+export async function getAgoraFileUrl(storagePath: string): Promise<string> {
+  const { data, error } = await supabase.storage
+    .from(AGORA_FILES_BUCKET)
+    .createSignedUrl(storagePath, SIGNED_URL_TTL_SECONDS);
+  if (error || !data?.signedUrl) throw new Error('No se pudo abrir el archivo. Recarga la página e intenta de nuevo.');
+  return data.signedUrl;
 }
 
 export type AgoraSharedEntry = {
@@ -1902,8 +1897,8 @@ export async function logOperatorAndPsychMissionCompletions(
  * Medallas de setup — a diferencia de las de arriba, un setup puede
  * ejecutarse VARIAS veces el mismo día, así que en vez de upsert-e-ignorar
  * se REEMPLAZA por completo el conteo del día (borra + inserta), igual que
- * `replaceOperations`/`replaceVirtusEvents`. Esto evita depender del id de
- * cada operación (que cambia en cada re-sello, ver `replaceOperations`) y
+ * `saveJournalOperations`/`replaceVirtusEvents`. Esto evita depender del id de
+ * cada operación (que cambia en cada re-sello, ver `saveJournalOperations`) y
  * hace que editar el día corrija el conteo en vez de duplicarlo o perderlo.
  * "Válido" = se ejecutó de verdad (`quality` no nulo ni "No ejecuté") y no
  * rompió el plan — nunca mira el P&L.
@@ -1943,14 +1938,9 @@ export type WeeklyMissionsStatus = {
   cleanWeek: boolean;
 };
 
-export function getWeekBounds(referenceDate: Date): { weekStart: string; weekEnd: string } {
-  const mondayOffset = (referenceDate.getDay() + 6) % 7;
-  const monday = new Date(referenceDate);
-  monday.setDate(referenceDate.getDate() - mondayOffset);
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
-  return { weekStart: localIsoDate(monday), weekEnd: localIsoDate(sunday) };
-}
+// Vive en calendar.ts para que todas las pantallas calculen la semana igual
+// (auditoría B7); se reexporta para no cambiar los imports existentes.
+export { getWeekBounds };
 
 export type WeeklyKillSwitchStatus = {
   redDays: number;
@@ -2076,6 +2066,19 @@ export type NewMedalUnlock = {
   points: number;
 };
 
+/** Medallas ya otorgadas del usuario, como claves `medalUnlockKey`. */
+async function getUnlockedMedalKeys(userId: string): Promise<Set<string>> {
+  const rows = await fetchAllPages<{ mission_key: string; tier_index: number }>((from, to) =>
+    supabase
+      .from('medal_unlocks')
+      .select('mission_key, tier_index')
+      .eq('user_id', userId)
+      .order('id')
+      .range(from, to),
+  );
+  return new Set(rows.map((row) => medalUnlockKey(row.mission_key, row.tier_index)));
+}
+
 /**
  * Intenta otorgar la medalla — el unique (user_id, mission_key, tier_index) +
  * ignoreDuplicates la hace idempotente: si ya se había otorgado antes, el
@@ -2098,11 +2101,9 @@ async function awardMedalUnlockIfNew(
     )
     .select('id');
 
-  // Tabla nueva — tolera que todavía no exista en vez de romper el resto de la app.
-  if (error) {
-    if (error.code === '42P01') return false;
-    throw error;
-  }
+  // La tabla ya existe en producción: si faltara, mejor un error visible que
+  // mostrar 0 medallas sin aviso (auditoría B5).
+  if (error) throw error;
   return (data ?? []).length > 0;
 }
 
@@ -2166,9 +2167,20 @@ export async function checkForNewMedalUnlocks(userId: string): Promise<NewMedalU
     },
   ];
 
+  // Solo se escriben las medallas que todavía no están otorgadas: antes había
+  // un upsert por cada medalla posible en cada sello (auditoría R4). Cada
+  // escritura sigue siendo individual para que el control de la base
+  // (guard_medal_unlocks) rechace solo la medalla con problema, no todas.
+  const reached = candidates
+    .map((candidate) => ({ ...candidate, progress: getMedalProgress(candidate.count) }))
+    .filter((candidate) => candidate.progress.tierIndex >= 0 && candidate.progress.tierName)
+    .map((candidate) => ({ ...candidate, tierIndex: candidate.progress.tierIndex }));
+  if (reached.length === 0) return [];
+  const pending = pendingMedalCandidates(reached, await getUnlockedMedalKeys(userId));
+
   const results = await Promise.all(
-    candidates.map(async (candidate): Promise<NewMedalUnlock | null> => {
-      const progress = getMedalProgress(candidate.count);
+    pending.map(async (candidate): Promise<NewMedalUnlock | null> => {
+      const progress = candidate.progress;
       if (progress.tierIndex < 0 || !progress.tierName) return null;
       const points = MEDAL_TIER_XP[progress.tierName];
       const wasNew = await awardMedalUnlockIfNew(userId, candidate.key, progress.tierIndex, progress.tierName, points);
@@ -2429,7 +2441,8 @@ export async function getStreak(
   return streak;
 }
 
-export type StatsRange = 'day' | 'week' | 'month' | 'year' | 'all';
+// Vive en calendar.ts (lógica pura con test); se reexporta para no cambiar los imports existentes.
+export type { StatsRange } from './calendar';
 
 export type StatsPreview = {
   operationsCount: number;
@@ -2438,24 +2451,15 @@ export type StatsPreview = {
 };
 
 export async function getStatsPreview(userId: string, range: StatsRange = 'week'): Promise<StatsPreview> {
-  const { data, error } = await supabase.from('operations').select('pnl, entry_date').eq('user_id', userId);
-
-  if (error) throw error;
-
-  const rows = data ?? [];
-  const todayIso = localIsoDate(new Date());
-
-  const withinRange = (entryDate: string): boolean => {
-    if (range === 'all') return true;
-    if (range === 'day') return entryDate === todayIso;
-    const since = new Date();
-    if (range === 'week') since.setDate(since.getDate() - 7);
-    else if (range === 'month') since.setDate(since.getDate() - 30);
-    else since.setDate(since.getDate() - 365);
-    return entryDate >= localIsoDate(since);
-  };
-
-  const scoped = rows.filter((row) => withinRange(row.entry_date));
+  // El rango se filtra en la base (antes se bajaban todas las operaciones y se
+  // filtraban aquí) y se pide por páginas para no cortarse en 1.000 filas.
+  const sinceIso = statsRangeStart(range, new Date());
+  const scoped = await fetchAllPages<{ pnl: number | null; entry_date: string }>((from, to) => {
+    let query = supabase.from('operations').select('pnl, entry_date').eq('user_id', userId);
+    // 'day' es solo hoy: con gte entrarían también journals con fecha futura.
+    if (sinceIso) query = range === 'day' ? query.eq('entry_date', sinceIso) : query.gte('entry_date', sinceIso);
+    return query.order('id').range(from, to);
+  });
   const scored = scoped.filter((row) => row.pnl !== null);
   const wins = scored.filter((row) => (row.pnl as number) > 0).length;
   const winRatePct = scored.length === 0 ? null : Math.round((wins / scored.length) * 100);
@@ -2558,15 +2562,18 @@ export async function getOperationsInRange(
 }
 
 export async function getMacroNewsFlagsByDate(userId: string): Promise<Record<string, boolean>> {
-  const { data, error } = await supabase
-    .from('journal_entries')
-    .select('entry_date, custom_fields')
-    .eq('user_id', userId);
-
-  if (error) throw error;
+  // Por páginas: con más de 1.000 días de journal la consulta se cortaba.
+  const rows = await fetchAllPages<{ entry_date: string; custom_fields: unknown }>((from, to) =>
+    supabase
+      .from('journal_entries')
+      .select('entry_date, custom_fields')
+      .eq('user_id', userId)
+      .order('entry_date')
+      .range(from, to),
+  );
 
   const map: Record<string, boolean> = {};
-  (data ?? []).forEach((row) => {
+  rows.forEach((row) => {
     const flag = (row.custom_fields as { had_macro_news?: unknown } | null)?.had_macro_news;
     if (typeof flag === 'boolean') {
       map[row.entry_date] = flag;
@@ -2575,16 +2582,22 @@ export async function getMacroNewsFlagsByDate(userId: string): Promise<Record<st
   return map;
 }
 
-export async function getAllOperations(userId: string, limit = 2000): Promise<OperationRecord[]> {
-  const { data, error } = await supabase
-    .from('operations')
-    .select('id, entry_date, symbol, direction, model, quality, session, pnl, outcome, broke_plan')
-    .eq('user_id', userId)
-    .order('entry_date', { ascending: true })
-    .limit(limit);
-
-  if (error) throw error;
-  return (data ?? []) as OperationRecord[];
+/** Todas las operaciones del usuario, de la más vieja a la más nueva, por páginas (antes `limit(2000)`, que el servidor cortaba en 1.000). */
+export async function getAllOperations(userId: string): Promise<OperationRecord[]> {
+  return fetchAllPages<OperationRecord>((from, to) =>
+    supabase
+      .from('operations')
+      .select('id, entry_date, symbol, direction, model, quality, session, pnl, outcome, broke_plan')
+      .eq('user_id', userId)
+      .order('entry_date', { ascending: true })
+      // Desempate estable entre operaciones del mismo día: sin esto una fila
+      // podría repetirse o saltarse entre páginas.
+      .order('id', { ascending: true })
+      .range(from, to)
+      // direction, quality, session y outcome son text en la base; la app
+      // solo escribe los valores de sus tipos.
+      .overrideTypes<OperationRecord[], { merge: false }>(),
+  );
 }
 
 export type DisciplineDailyInput = {
@@ -2597,15 +2610,19 @@ export type DisciplineDailyInput = {
 // journal_entries columns already fetched per-day elsewhere, just across all
 // dates at once so Estadísticas/Dashboard can compute trends without N+1s.
 export async function getDisciplineInputsByDate(userId: string): Promise<Record<string, DisciplineDailyInput>> {
-  const { data, error } = await supabase
-    .from('journal_entries')
-    .select('entry_date, directriz, custom_fields')
-    .eq('user_id', userId);
-
-  if (error) throw error;
+  // Por páginas: con más de 1.000 días de journal la consulta se cortaba.
+  const rows = await fetchAllPages<{ entry_date: string; directriz: string | null; custom_fields: unknown }>(
+    (from, to) =>
+      supabase
+        .from('journal_entries')
+        .select('entry_date, directriz, custom_fields')
+        .eq('user_id', userId)
+        .order('entry_date')
+        .range(from, to),
+  );
 
   const map: Record<string, DisciplineDailyInput> = {};
-  (data ?? []).forEach((row) => {
+  rows.forEach((row) => {
     const customFields = row.custom_fields as
       | { quiz?: unknown; psychology_emotions?: unknown }
       | null;
@@ -2651,7 +2668,7 @@ export async function getFriendRequestBetween(
   const { data, error } = await supabase
     .from('friend_requests')
     .select('id, status')
-    .or(`and(from_user.eq.${userA},to_user.eq.${userB}),and(from_user.eq.${userB},to_user.eq.${userA})`)
+    .or(pairInEitherDirection('from_user', 'to_user', userA, userB))
     .maybeSingle();
 
   if (error) throw error;
@@ -2670,7 +2687,8 @@ export type PendingFriendRequest = {
   id: string;
   fromUserId: string;
   label: string;
-  createdAt: string;
+  /** La columna admite null en la base (tiene default now(), pero no not null). */
+  createdAt: string | null;
 };
 
 export async function getPendingFriendRequests(userId: string): Promise<PendingFriendRequest[]> {
@@ -2758,23 +2776,7 @@ export async function getJournalEntryById(entryId: string): Promise<(JournalEntr
       htf: { ...emptyTopDown().htf, ...(topDown?.htf ?? {}) },
       ltf: { ...emptyTopDown().ltf, ...(topDown?.ltf ?? {}) },
     },
-    custom_fields: {
-      dol_target: data.custom_fields?.dol_target ?? '',
-      dol_invalidation: data.custom_fields?.dol_invalidation ?? '',
-      risk_within_plan: data.custom_fields?.risk_within_plan ?? null,
-      took_trade: data.custom_fields?.took_trade ?? null,
-      quiz: normalizeQuizState(data.custom_fields?.quiz),
-      quiz_extra_notes: data.custom_fields?.quiz_extra_notes ?? '',
-      psychology_emotions: Array.isArray(data.custom_fields?.psychology_emotions)
-        ? (data.custom_fields.psychology_emotions as string[])
-        : [],
-      post_session_extra: normalizePostSessionExtra(data.custom_fields?.post_session_extra),
-      had_macro_news: data.custom_fields?.had_macro_news ?? null,
-      macro_news: data.custom_fields?.macro_news ?? null,
-      phase1_sealed_at: data.custom_fields?.phase1_sealed_at ?? null,
-      phase2_sealed_at: data.custom_fields?.phase2_sealed_at ?? null,
-      sealed_at: data.custom_fields?.sealed_at ?? null,
-    },
+    custom_fields: readCustomFields(data.custom_fields),
     screenshots: await refreshScreenshotUrls((data.screenshots ?? []) as ScreenshotItem[]),
     post_market_analysis: data.post_market_analysis,
     scenario_id: data.scenario_id,
@@ -2788,7 +2790,8 @@ export type FeedbackItem = {
   id: string;
   authorLabel: string;
   message: string;
-  createdAt: string;
+  /** La columna admite null en la base (tiene default now(), pero no not null). */
+  createdAt: string | null;
 };
 
 export async function getEntryFeedback(journalEntryId: string): Promise<FeedbackItem[]> {
@@ -2855,15 +2858,31 @@ export type FundingAccount = {
 const FUNDING_ACCOUNT_COLUMNS =
   'id, account_name, account_type, account_number, status, drawdown_type, starting_balance, current_balance, profit_target, drawdown_limit, daily_loss_limit, created_at';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function mapFundingAccountRow(row: any, tradingDays: number): FundingAccount {
+type FundingAccountRow = Pick<
+  Database['public']['Tables']['funding_accounts']['Row'],
+  | 'id'
+  | 'account_name'
+  | 'account_type'
+  | 'account_number'
+  | 'status'
+  | 'drawdown_type'
+  | 'starting_balance'
+  | 'current_balance'
+  | 'profit_target'
+  | 'drawdown_limit'
+  | 'daily_loss_limit'
+  | 'created_at'
+>;
+
+function mapFundingAccountRow(row: FundingAccountRow, tradingDays: number): FundingAccount {
   return {
     id: row.id,
     accountName: row.account_name,
-    accountType: row.account_type,
+    // Columnas text con check en la base; la app solo escribe estos valores.
+    accountType: row.account_type as FundingAccountType,
     accountNumber: row.account_number,
-    status: row.status,
-    drawdownType: row.drawdown_type,
+    status: row.status as FundingAccountStatus,
+    drawdownType: row.drawdown_type as FundingDrawdownType,
     startingBalance: row.starting_balance,
     currentBalance: row.current_balance,
     profitTarget: row.profit_target,
@@ -2893,8 +2912,7 @@ export async function getFundingAccounts(userId: string): Promise<FundingAccount
 
   const datesByAccount = new Map<string, Set<string>>();
   (links ?? []).forEach((link) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const entryDate = (link as any).journal_entries?.entry_date;
+    const entryDate = link.journal_entries?.entry_date;
     if (!entryDate) return;
     const set = datesByAccount.get(link.funding_account_id) ?? new Set<string>();
     set.add(entryDate);
@@ -3013,8 +3031,7 @@ export async function getFundingPayouts(userId: string): Promise<FundingPayout[]
   return (data ?? []).map((row) => ({
     id: row.id,
     accountId: row.funding_account_id,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    accountName: (row as any).funding_accounts?.account_name ?? null,
+    accountName: row.funding_accounts?.account_name ?? null,
     amount: row.amount,
     payoutDate: row.payout_date,
     createdAt: row.created_at,
@@ -3049,12 +3066,11 @@ export async function getJournalFundingAccountIds(journalEntryId: string): Promi
 export async function getFundingAccountsForJournalEntry(journalEntryId: string): Promise<FundingAccount[]> {
   const { data, error } = await supabase
     .from('journal_funding_accounts')
-    .select(`funding_accounts (${FUNDING_ACCOUNT_COLUMNS})`)
+    .select(`funding_accounts (${FUNDING_ACCOUNT_COLUMNS})` as const)
     .eq('journal_entry_id', journalEntryId);
 
   if (error) throw error;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return (data ?? []).filter((row: any) => row.funding_accounts).map((row: any) => mapFundingAccountRow(row.funding_accounts, 0));
+  return (data ?? []).flatMap((row) => (row.funding_accounts ? [mapFundingAccountRow(row.funding_accounts, 0)] : []));
 }
 
 export type FundingAccountTrend = FundingAccount & {
@@ -3100,31 +3116,6 @@ export async function getFundingAccountsWithTrend(userId: string, windowDays = 7
           : null,
     };
   });
-}
-
-/** Reemplaza las cuentas asociadas a un journal — mismo patrón delete+insert que replaceOperations. */
-export async function replaceJournalFundingAccounts(
-  userId: string,
-  journalEntryId: string,
-  accountIds: string[],
-): Promise<void> {
-  const { error: deleteError } = await supabase
-    .from('journal_funding_accounts')
-    .delete()
-    .eq('journal_entry_id', journalEntryId)
-    .eq('user_id', userId);
-  if (deleteError) throw deleteError;
-
-  if (accountIds.length === 0) return;
-
-  const { error: insertError } = await supabase.from('journal_funding_accounts').insert(
-    accountIds.map((accountId) => ({
-      user_id: userId,
-      journal_entry_id: journalEntryId,
-      funding_account_id: accountId,
-    })),
-  );
-  if (insertError) throw insertError;
 }
 
 // ---------------------------------------------------------------------------
@@ -3270,43 +3261,50 @@ function quizAnswerToBoolean(answer: string | null | undefined): boolean | null 
  * siguen siendo la fuente de verdad real (de ahí sale Ataraxia vía
  * computeDisciplineScore, sin cambios) — esto solo espeja esas mismas
  * respuestas, ya convertidas a los tipos reales de la tabla, en
- * post_session_responses al sellar. Se llama una única vez, al sello final
- * (inmutable, como el resto del journal).
+ * post_session_responses al sellar. Una fila por journal: upsert por
+ * (`user_id`, `journal_entry_id`) (índice único de 2026-12-09-sellado-atomico.sql), así un
+ * reintento del sello final ya no crea otra fila ni vuelve a disparar la barra
+ * de Ataraxia (que escucha solo INSERT).
  */
 export async function savePostSessionResponse(
   userId: string,
+  journalEntryId: string,
   quiz: QuizState,
   emotions: string[],
   extraNotes: string,
   reflection: PostSessionExtra,
   ataraxiaScore: number | null,
 ): Promise<void> {
-  const { error } = await supabase.from('post_session_responses').insert({
-    user_id: userId,
-    bias_correct: quizAnswerToBoolean(quiz.bias_correct?.answer),
-    notes_bias: quiz.bias_correct?.note || null,
-    dol_swept: quizAnswerToBoolean(quiz.dol_liquidated?.answer),
-    notes_dol: quiz.dol_liquidated?.note || null,
-    price_reading: quiz.price_reading?.answer ? Number(quiz.price_reading.answer) : null,
-    notes_price: quiz.price_reading?.note || null,
-    narrative_followed: quizAnswerToBoolean(quiz.narrative_respected?.answer),
-    notes_narrative: quiz.narrative_respected?.note || null,
-    setup_compliant: quiz.setup_params?.answer ?? null,
-    notes_setup: quiz.setup_params?.note || null,
-    risk_respected: quiz.risk_respected?.answer ?? null,
-    notes_risk: quiz.risk_respected?.note || null,
-    psychology_rating: quiz.psychology?.answer ?? null,
-    notes_psychology: quiz.psychology?.note || null,
-    predominant_emotions: emotions,
-    additional_comments: extraNotes || null,
-    ataraxia_score: ataraxiaScore,
-    decision_making: reflection.decision_making,
-    process_consistency: reflection.process_consistency,
-    hardest_moment: reflection.hardest_moment,
-    mental_energy: reflection.mental_energy,
-    next_morning_plan: reflection.next_morning_plan,
-    next_move: reflection.next_move,
-  });
+  const { error } = await supabase.from('post_session_responses').upsert(
+    {
+      user_id: userId,
+      journal_entry_id: journalEntryId,
+      bias_correct: quizAnswerToBoolean(quiz.bias_correct?.answer),
+      notes_bias: quiz.bias_correct?.note || null,
+      dol_swept: quizAnswerToBoolean(quiz.dol_liquidated?.answer),
+      notes_dol: quiz.dol_liquidated?.note || null,
+      price_reading: quiz.price_reading?.answer ? Number(quiz.price_reading.answer) : null,
+      notes_price: quiz.price_reading?.note || null,
+      narrative_followed: quizAnswerToBoolean(quiz.narrative_respected?.answer),
+      notes_narrative: quiz.narrative_respected?.note || null,
+      setup_compliant: quiz.setup_params?.answer ?? null,
+      notes_setup: quiz.setup_params?.note || null,
+      risk_respected: quiz.risk_respected?.answer ?? null,
+      notes_risk: quiz.risk_respected?.note || null,
+      psychology_rating: quiz.psychology?.answer ?? null,
+      notes_psychology: quiz.psychology?.note || null,
+      predominant_emotions: emotions,
+      additional_comments: extraNotes || null,
+      ataraxia_score: ataraxiaScore,
+      decision_making: reflection.decision_making,
+      process_consistency: reflection.process_consistency,
+      hardest_moment: reflection.hardest_moment,
+      mental_energy: reflection.mental_energy,
+      next_morning_plan: reflection.next_morning_plan,
+      next_move: reflection.next_move,
+    },
+    { onConflict: 'user_id,journal_entry_id' },
+  );
   if (error) throw error;
 }
 

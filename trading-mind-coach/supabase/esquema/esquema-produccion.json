@@ -1651,10 +1651,20 @@
                     "columna": "next_move",
                     "default": null,
                     "not_null": false
+                },
+                {
+                    "tipo": "uuid",
+                    "columna": "journal_entry_id",
+                    "default": null,
+                    "not_null": false
                 }
             ],
             "rls_forzado": false,
             "restricciones": [
+                {
+                    "nombre": "post_session_responses_journal_entry_id_fkey",
+                    "definicion": "FOREIGN KEY (journal_entry_id) REFERENCES journal_entries(id) ON DELETE SET NULL"
+                },
                 {
                     "nombre": "post_session_responses_pkey",
                     "definicion": "PRIMARY KEY (id)"
@@ -1791,12 +1801,6 @@
                     "columna": "peak_virtus_total",
                     "default": "0",
                     "not_null": true
-                },
-                {
-                    "tipo": "text",
-                    "columna": "perfil_psicologico_actual",
-                    "default": "'Iniciando registro de patrones psicológicos. Sin datos históricos suficientes todavía.'::text",
-                    "not_null": false
                 }
             ],
             "rls_forzado": false,
@@ -1807,63 +1811,6 @@
                 },
                 {
                     "nombre": "profiles_pkey",
-                    "definicion": "PRIMARY KEY (id)"
-                }
-            ]
-        },
-        {
-            "rls": true,
-            "tabla": "trade_embeddings",
-            "columnas": [
-                {
-                    "tipo": "uuid",
-                    "columna": "id",
-                    "default": "gen_random_uuid()",
-                    "not_null": true
-                },
-                {
-                    "tipo": "uuid",
-                    "columna": "operation_id",
-                    "default": null,
-                    "not_null": false
-                },
-                {
-                    "tipo": "uuid",
-                    "columna": "user_id",
-                    "default": null,
-                    "not_null": true
-                },
-                {
-                    "tipo": "text",
-                    "columna": "content",
-                    "default": null,
-                    "not_null": true
-                },
-                {
-                    "tipo": "vector(384)",
-                    "columna": "embedding",
-                    "default": null,
-                    "not_null": false
-                },
-                {
-                    "tipo": "timestamp with time zone",
-                    "columna": "created_at",
-                    "default": "timezone('utc'::text, now())",
-                    "not_null": true
-                }
-            ],
-            "rls_forzado": false,
-            "restricciones": [
-                {
-                    "nombre": "trade_embeddings_operation_id_fkey",
-                    "definicion": "FOREIGN KEY (operation_id) REFERENCES operations(id) ON DELETE CASCADE"
-                },
-                {
-                    "nombre": "trade_embeddings_operation_id_key",
-                    "definicion": "UNIQUE (operation_id)"
-                },
-                {
-                    "nombre": "trade_embeddings_pkey",
                     "definicion": "PRIMARY KEY (id)"
                 }
             ]
@@ -2048,49 +1995,6 @@
                 {
                     "nombre": "trading_plan_user_id_key",
                     "definicion": "UNIQUE (user_id)"
-                }
-            ]
-        },
-        {
-            "rls": true,
-            "tabla": "user_rule_chunks",
-            "columnas": [
-                {
-                    "tipo": "uuid",
-                    "columna": "id",
-                    "default": "gen_random_uuid()",
-                    "not_null": true
-                },
-                {
-                    "tipo": "uuid",
-                    "columna": "user_id",
-                    "default": null,
-                    "not_null": true
-                },
-                {
-                    "tipo": "text",
-                    "columna": "category",
-                    "default": null,
-                    "not_null": false
-                },
-                {
-                    "tipo": "text",
-                    "columna": "chunk_text",
-                    "default": null,
-                    "not_null": false
-                },
-                {
-                    "tipo": "vector",
-                    "columna": "embedding",
-                    "default": null,
-                    "not_null": false
-                }
-            ],
-            "rls_forzado": false,
-            "restricciones": [
-                {
-                    "nombre": "user_rule_chunks_pkey",
-                    "definicion": "PRIMARY KEY (id)"
                 }
             ]
         },
@@ -2321,21 +2225,39 @@
         {
             "bucket": "agora-files",
             "publico": false,
-            "limite_bytes": null,
+            "limite_bytes": 26214400,
             "tipos_permitidos": null
         },
         {
             "bucket": "journal-screenshots",
-            "publico": true,
-            "limite_bytes": null,
-            "tipos_permitidos": null
+            "publico": false,
+            "limite_bytes": 10485760,
+            "tipos_permitidos": [
+                "image/png",
+                "image/jpeg",
+                "image/webp",
+                "image/gif",
+                "image/heic",
+                "image/heif",
+                "image/avif"
+            ]
         }
     ],
     "indices": [
         {
             "tabla": "agora_files",
+            "indice": "agora_files_agora_id_idx",
+            "definicion": "CREATE INDEX agora_files_agora_id_idx ON public.agora_files USING btree (agora_id)"
+        },
+        {
+            "tabla": "agora_files",
             "indice": "agora_files_pkey",
             "definicion": "CREATE UNIQUE INDEX agora_files_pkey ON public.agora_files USING btree (id)"
+        },
+        {
+            "tabla": "agora_files",
+            "indice": "agora_files_uploader_id_idx",
+            "definicion": "CREATE INDEX agora_files_uploader_id_idx ON public.agora_files USING btree (uploader_id)"
         },
         {
             "tabla": "agora_join_requests",
@@ -2348,14 +2270,39 @@
             "definicion": "CREATE UNIQUE INDEX agora_join_requests_pkey ON public.agora_join_requests USING btree (id)"
         },
         {
+            "tabla": "agora_join_requests",
+            "indice": "agora_join_requests_user_id_idx",
+            "definicion": "CREATE INDEX agora_join_requests_user_id_idx ON public.agora_join_requests USING btree (user_id)"
+        },
+        {
             "tabla": "agora_members",
             "indice": "agora_members_pkey",
             "definicion": "CREATE UNIQUE INDEX agora_members_pkey ON public.agora_members USING btree (agora_id, user_id)"
         },
         {
+            "tabla": "agora_members",
+            "indice": "agora_members_user_id_idx",
+            "definicion": "CREATE INDEX agora_members_user_id_idx ON public.agora_members USING btree (user_id)"
+        },
+        {
+            "tabla": "agora_messages",
+            "indice": "agora_messages_agora_id_created_at_idx",
+            "definicion": "CREATE INDEX agora_messages_agora_id_created_at_idx ON public.agora_messages USING btree (agora_id, created_at)"
+        },
+        {
+            "tabla": "agora_messages",
+            "indice": "agora_messages_author_id_idx",
+            "definicion": "CREATE INDEX agora_messages_author_id_idx ON public.agora_messages USING btree (author_id)"
+        },
+        {
             "tabla": "agora_messages",
             "indice": "agora_messages_pkey",
             "definicion": "CREATE UNIQUE INDEX agora_messages_pkey ON public.agora_messages USING btree (id)"
+        },
+        {
+            "tabla": "agoras",
+            "indice": "agoras_owner_id_idx",
+            "definicion": "CREATE INDEX agoras_owner_id_idx ON public.agoras USING btree (owner_id)"
         },
         {
             "tabla": "agoras",
@@ -2368,6 +2315,11 @@
             "definicion": "CREATE UNIQUE INDEX ai_missions_pkey ON public.ai_missions USING btree (id)"
         },
         {
+            "tabla": "ai_missions",
+            "indice": "ai_missions_user_id_created_at_idx",
+            "definicion": "CREATE INDEX ai_missions_user_id_created_at_idx ON public.ai_missions USING btree (user_id, created_at)"
+        },
+        {
             "tabla": "core_mission_completions",
             "indice": "core_mission_completions_pkey",
             "definicion": "CREATE UNIQUE INDEX core_mission_completions_pkey ON public.core_mission_completions USING btree (id)"
@@ -2376,6 +2328,16 @@
             "tabla": "core_mission_completions",
             "indice": "core_mission_completions_user_id_mission_key_entry_date_key",
             "definicion": "CREATE UNIQUE INDEX core_mission_completions_user_id_mission_key_entry_date_key ON public.core_mission_completions USING btree (user_id, mission_key, entry_date)"
+        },
+        {
+            "tabla": "entry_feedback",
+            "indice": "entry_feedback_author_id_idx",
+            "definicion": "CREATE INDEX entry_feedback_author_id_idx ON public.entry_feedback USING btree (author_id)"
+        },
+        {
+            "tabla": "entry_feedback",
+            "indice": "entry_feedback_journal_entry_id_idx",
+            "definicion": "CREATE INDEX entry_feedback_journal_entry_id_idx ON public.entry_feedback USING btree (journal_entry_id)"
         },
         {
             "tabla": "entry_feedback",
@@ -2393,9 +2355,29 @@
             "definicion": "CREATE UNIQUE INDEX friend_requests_pkey ON public.friend_requests USING btree (id)"
         },
         {
+            "tabla": "friend_requests",
+            "indice": "friend_requests_to_user_idx",
+            "definicion": "CREATE INDEX friend_requests_to_user_idx ON public.friend_requests USING btree (to_user)"
+        },
+        {
+            "tabla": "funding_account_balance_events",
+            "indice": "funding_account_balance_events_funding_account_id_idx",
+            "definicion": "CREATE INDEX funding_account_balance_events_funding_account_id_idx ON public.funding_account_balance_events USING btree (funding_account_id)"
+        },
+        {
+            "tabla": "funding_account_balance_events",
+            "indice": "funding_account_balance_events_journal_entry_id_idx",
+            "definicion": "CREATE INDEX funding_account_balance_events_journal_entry_id_idx ON public.funding_account_balance_events USING btree (journal_entry_id)"
+        },
+        {
             "tabla": "funding_account_balance_events",
             "indice": "funding_account_balance_events_pkey",
             "definicion": "CREATE UNIQUE INDEX funding_account_balance_events_pkey ON public.funding_account_balance_events USING btree (id)"
+        },
+        {
+            "tabla": "funding_account_balance_events",
+            "indice": "funding_account_balance_events_user_id_idx",
+            "definicion": "CREATE INDEX funding_account_balance_events_user_id_idx ON public.funding_account_balance_events USING btree (user_id)"
         },
         {
             "tabla": "funding_accounts",
@@ -2403,9 +2385,29 @@
             "definicion": "CREATE UNIQUE INDEX funding_accounts_pkey ON public.funding_accounts USING btree (id)"
         },
         {
+            "tabla": "funding_accounts",
+            "indice": "funding_accounts_user_id_idx",
+            "definicion": "CREATE INDEX funding_accounts_user_id_idx ON public.funding_accounts USING btree (user_id)"
+        },
+        {
+            "tabla": "funding_payouts",
+            "indice": "funding_payouts_funding_account_id_idx",
+            "definicion": "CREATE INDEX funding_payouts_funding_account_id_idx ON public.funding_payouts USING btree (funding_account_id)"
+        },
+        {
             "tabla": "funding_payouts",
             "indice": "funding_payouts_pkey",
             "definicion": "CREATE UNIQUE INDEX funding_payouts_pkey ON public.funding_payouts USING btree (id)"
+        },
+        {
+            "tabla": "funding_payouts",
+            "indice": "funding_payouts_user_id_idx",
+            "definicion": "CREATE INDEX funding_payouts_user_id_idx ON public.funding_payouts USING btree (user_id)"
+        },
+        {
+            "tabla": "goal_notes",
+            "indice": "goal_notes_user_id_goal_id_idx",
+            "definicion": "CREATE INDEX goal_notes_user_id_goal_id_idx ON public.goal_notes USING btree (user_id, goal_id)"
         },
         {
             "tabla": "goal_notes",
@@ -2424,6 +2426,11 @@
         },
         {
             "tabla": "journal_funding_accounts",
+            "indice": "journal_funding_accounts_funding_account_id_idx",
+            "definicion": "CREATE INDEX journal_funding_accounts_funding_account_id_idx ON public.journal_funding_accounts USING btree (funding_account_id)"
+        },
+        {
+            "tabla": "journal_funding_accounts",
             "indice": "journal_funding_accounts_journal_entry_id_funding_account_i_key",
             "definicion": "CREATE UNIQUE INDEX journal_funding_accounts_journal_entry_id_funding_account_i_key ON public.journal_funding_accounts USING btree (journal_entry_id, funding_account_id)"
         },
@@ -2431,6 +2438,21 @@
             "tabla": "journal_funding_accounts",
             "indice": "journal_funding_accounts_pkey",
             "definicion": "CREATE UNIQUE INDEX journal_funding_accounts_pkey ON public.journal_funding_accounts USING btree (id)"
+        },
+        {
+            "tabla": "journal_funding_accounts",
+            "indice": "journal_funding_accounts_user_id_idx",
+            "definicion": "CREATE INDEX journal_funding_accounts_user_id_idx ON public.journal_funding_accounts USING btree (user_id)"
+        },
+        {
+            "tabla": "journal_shares",
+            "indice": "journal_shares_agora_id_idx",
+            "definicion": "CREATE INDEX journal_shares_agora_id_idx ON public.journal_shares USING btree (agora_id)"
+        },
+        {
+            "tabla": "journal_shares",
+            "indice": "journal_shares_from_user_idx",
+            "definicion": "CREATE INDEX journal_shares_from_user_idx ON public.journal_shares USING btree (from_user)"
         },
         {
             "tabla": "journal_shares",
@@ -2441,6 +2463,11 @@
             "tabla": "journal_shares",
             "indice": "journal_shares_pkey",
             "definicion": "CREATE UNIQUE INDEX journal_shares_pkey ON public.journal_shares USING btree (id)"
+        },
+        {
+            "tabla": "journal_shares",
+            "indice": "journal_shares_to_user_created_at_idx",
+            "definicion": "CREATE INDEX journal_shares_to_user_created_at_idx ON public.journal_shares USING btree (to_user, created_at)"
         },
         {
             "tabla": "journal_templates",
@@ -2474,8 +2501,18 @@
         },
         {
             "tabla": "operation_funding_accounts",
+            "indice": "operation_funding_accounts_funding_account_id_idx",
+            "definicion": "CREATE INDEX operation_funding_accounts_funding_account_id_idx ON public.operation_funding_accounts USING btree (funding_account_id)"
+        },
+        {
+            "tabla": "operation_funding_accounts",
             "indice": "operation_funding_accounts_pkey",
             "definicion": "CREATE UNIQUE INDEX operation_funding_accounts_pkey ON public.operation_funding_accounts USING btree (operation_id, funding_account_id)"
+        },
+        {
+            "tabla": "operations",
+            "indice": "operations_journal_entry_id_idx",
+            "definicion": "CREATE INDEX operations_journal_entry_id_idx ON public.operations USING btree (journal_entry_id)"
         },
         {
             "tabla": "operations",
@@ -2483,9 +2520,24 @@
             "definicion": "CREATE UNIQUE INDEX operations_pkey ON public.operations USING btree (id)"
         },
         {
+            "tabla": "operations",
+            "indice": "operations_user_id_entry_date_idx",
+            "definicion": "CREATE INDEX operations_user_id_entry_date_idx ON public.operations USING btree (user_id, entry_date)"
+        },
+        {
+            "tabla": "post_session_responses",
+            "indice": "post_session_responses_journal_entry_id_idx",
+            "definicion": "CREATE INDEX post_session_responses_journal_entry_id_idx ON public.post_session_responses USING btree (journal_entry_id)"
+        },
+        {
             "tabla": "post_session_responses",
             "indice": "post_session_responses_pkey",
             "definicion": "CREATE UNIQUE INDEX post_session_responses_pkey ON public.post_session_responses USING btree (id)"
+        },
+        {
+            "tabla": "post_session_responses",
+            "indice": "post_session_responses_user_journal_key",
+            "definicion": "CREATE UNIQUE INDEX post_session_responses_user_journal_key ON public.post_session_responses USING btree (user_id, journal_entry_id)"
         },
         {
             "tabla": "pre_session_responses",
@@ -2493,19 +2545,14 @@
             "definicion": "CREATE UNIQUE INDEX pre_session_responses_pkey ON public.pre_session_responses USING btree (id)"
         },
         {
+            "tabla": "pre_session_responses",
+            "indice": "pre_session_responses_user_id_created_at_idx",
+            "definicion": "CREATE INDEX pre_session_responses_user_id_created_at_idx ON public.pre_session_responses USING btree (user_id, created_at)"
+        },
+        {
             "tabla": "profiles",
             "indice": "profiles_pkey",
             "definicion": "CREATE UNIQUE INDEX profiles_pkey ON public.profiles USING btree (id)"
-        },
-        {
-            "tabla": "trade_embeddings",
-            "indice": "trade_embeddings_operation_id_key",
-            "definicion": "CREATE UNIQUE INDEX trade_embeddings_operation_id_key ON public.trade_embeddings USING btree (operation_id)"
-        },
-        {
-            "tabla": "trade_embeddings",
-            "indice": "trade_embeddings_pkey",
-            "definicion": "CREATE UNIQUE INDEX trade_embeddings_pkey ON public.trade_embeddings USING btree (id)"
         },
         {
             "tabla": "trading_plan",
@@ -2518,14 +2565,19 @@
             "definicion": "CREATE UNIQUE INDEX trading_plan_user_id_key ON public.trading_plan USING btree (user_id)"
         },
         {
-            "tabla": "user_rule_chunks",
-            "indice": "user_rule_chunks_pkey",
-            "definicion": "CREATE UNIQUE INDEX user_rule_chunks_pkey ON public.user_rule_chunks USING btree (id)"
+            "tabla": "virtus_events",
+            "indice": "virtus_events_journal_entry_id_idx",
+            "definicion": "CREATE INDEX virtus_events_journal_entry_id_idx ON public.virtus_events USING btree (journal_entry_id)"
         },
         {
             "tabla": "virtus_events",
             "indice": "virtus_events_pkey",
             "definicion": "CREATE UNIQUE INDEX virtus_events_pkey ON public.virtus_events USING btree (id)"
+        },
+        {
+            "tabla": "virtus_events",
+            "indice": "virtus_events_user_id_created_at_idx",
+            "definicion": "CREATE INDEX virtus_events_user_id_created_at_idx ON public.virtus_events USING btree (user_id, created_at)"
         },
         {
             "tabla": "weekday_playbook",
@@ -2559,26 +2611,41 @@
             "definicion": "CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION handle_new_user()"
         },
         {
-            "tabla": "public.operations",
-            "trigger": "Filtro_Omega_Reglas",
-            "definicion": "CREATE TRIGGER \"Filtro_Omega_Reglas\" AFTER INSERT ON public.operations FOR EACH ROW EXECUTE FUNCTION supabase_functions.http_request('https://sesnlesjsosxfxuzcfng.supabase.co/functions/v1/evaluador-reglas', 'POST', '{\"Content-type\":\"application/json\",\"Authorization\":\"Bearer <JWT-REDACTADO>\"}', '{}', '5000')"
+            "tabla": "public.ai_missions",
+            "trigger": "guard_ai_missions_rewards",
+            "definicion": "CREATE TRIGGER guard_ai_missions_rewards BEFORE INSERT OR UPDATE ON public.ai_missions FOR EACH ROW EXECUTE FUNCTION guard_ai_missions_rewards()"
         },
         {
-            "tabla": "public.operations",
-            "trigger": "Memoria_Omega",
-            "definicion": "CREATE TRIGGER \"Memoria_Omega\" AFTER INSERT OR UPDATE ON public.operations FOR EACH ROW EXECUTE FUNCTION supabase_functions.http_request('https://sesnlesjsosxfxuzcfng.supabase.co/functions/v1/generar-embeddings', 'POST', '{\"Content-type\":\"application/json\",\"Authorization\":\"Bearer <JWT-REDACTADO>\"}', '{}', '5000')"
+            "tabla": "public.core_mission_completions",
+            "trigger": "guard_core_mission_completions",
+            "definicion": "CREATE TRIGGER guard_core_mission_completions BEFORE INSERT OR UPDATE ON public.core_mission_completions FOR EACH ROW EXECUTE FUNCTION guard_core_mission_completions()"
         },
         {
-            "tabla": "public.operations",
-            "trigger": "Omega_Coach_Evaluador",
-            "definicion": "CREATE TRIGGER \"Omega_Coach_Evaluador\" AFTER INSERT OR UPDATE ON public.operations FOR EACH ROW EXECUTE FUNCTION supabase_functions.http_request('https://sesnlesjsosxfxuzcfng.supabase.co/functions/v1/omega-coach', 'POST', '{\"Content-type\":\"application/json\",\"Authorization\":\"Bearer <JWT-REDACTADO>\",\"x-webhook-secret\":\"<REDACTADO>\"}', '{}', '5000')"
+            "tabla": "public.medal_unlocks",
+            "trigger": "guard_medal_unlocks",
+            "definicion": "CREATE TRIGGER guard_medal_unlocks BEFORE INSERT OR UPDATE ON public.medal_unlocks FOR EACH ROW EXECUTE FUNCTION guard_medal_unlocks()"
+        },
+        {
+            "tabla": "public.weekly_missions",
+            "trigger": "guard_weekly_missions",
+            "definicion": "CREATE TRIGGER guard_weekly_missions BEFORE INSERT ON public.weekly_missions FOR EACH ROW EXECUTE FUNCTION guard_weekly_missions()"
         }
     ],
     "funciones": [
         {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "ai_mission_catalog_xp",
+            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "p_title text",
+            "definicion": "CREATE OR REPLACE FUNCTION public.ai_mission_catalog_xp(p_title text)\n RETURNS integer\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO 'public'\nAS $function$\r\n  select case p_title\r\n    when 'Escribí tu directriz operativa completa antes de tu primera operación de mañana.' then 15\r\n    when 'Antes de tu próxima entrada, nombrá por escrito qué setup de tu plan estás ejecutando.' then 15\r\n    when 'Definí por escrito el nivel que invalida tu bias de mañana, antes de la apertura.' then 15\r\n    when 'Anotá tu narrativa antes de la sesión y releela antes de cada entrada de mañana.' then 15\r\n    when 'Antes de tu próxima entrada, verificá por escrito que el setup cumple TODOS los parámetros de tu plan.' then 20\r\n    when 'Calculá y escribí tu riesgo en $ antes de cada entrada de mañana, antes de poner la orden.' then 20\r\n    when 'Contá tus operaciones en vivo mañana y parate en seco al llegar a tu máximo definido.' then 15\r\n    when 'Marcá la hora de cierre de tu ventana operativa en una alarma y respetala mañana.' then 15\r\n    when 'Identificá por escrito, antes de operar mañana, la regla que más rompiste hoy — y no la rompas mañana.' then 20\r\n    when 'Escribí, antes de operar mañana, qué emoción destructiva predominó hoy y su disparador concreto.' then 15\r\n    else null\r\n  end\r\n$function$\n",
+            "security_definer": false
+        },
+        {
             "config": null,
             "funcion": "apply_funding_account_pnl",
-            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "permisos": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
             "argumentos": "p_account_id uuid, p_delta numeric, p_user_id uuid, p_reason text, p_journal_entry_id uuid",
             "definicion": "CREATE OR REPLACE FUNCTION public.apply_funding_account_pnl(p_account_id uuid, p_delta numeric, p_user_id uuid, p_reason text, p_journal_entry_id uuid DEFAULT NULL::uuid)\n RETURNS numeric\n LANGUAGE plpgsql\nAS $function$\r\ndeclare\r\n  v_new_balance numeric;\r\nbegin\r\n  if p_user_id is distinct from auth.uid() then\r\n    raise exception 'No autorizado: p_user_id no coincide con el usuario autenticado';\r\n  end if;\r\n\r\n  update public.funding_accounts\r\n  set current_balance = current_balance + p_delta,\r\n      updated_at = now()\r\n  where id = p_account_id\r\n    and user_id = auth.uid()\r\n  returning current_balance into v_new_balance;\r\n\r\n  if v_new_balance is null then\r\n    raise exception 'Cuenta % no encontrada o no pertenece al usuario', p_account_id;\r\n  end if;\r\n\r\n  insert into public.funding_account_balance_events (\r\n    funding_account_id, user_id, delta, balance_after, reason, journal_entry_id\r\n  ) values (\r\n    p_account_id, auth.uid(), p_delta, v_new_balance, p_reason, p_journal_entry_id\r\n  );\r\n\r\n  return v_new_balance;\r\nend;\r\n$function$\n",
             "security_definer": false
@@ -2607,20 +2674,30 @@
             "config": [
                 "search_path=public"
             ],
-            "funcion": "get_agora_member_virtus_stage",
-            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
-            "argumentos": "target_user uuid",
-            "definicion": "CREATE OR REPLACE FUNCTION public.get_agora_member_virtus_stage(target_user uuid)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  shares_agora boolean;\r\n  total_points numeric;\r\nbegin\r\n  select exists (\r\n    select 1 from agora_members m1\r\n    join agora_members m2 on m1.agora_id = m2.agora_id\r\n    where m1.user_id = auth.uid() and m2.user_id = target_user\r\n  ) into shares_agora;\r\n\r\n  if not shares_agora then\r\n    return null;\r\n  end if;\r\n\r\n  select coalesce(sum(points), 0) into total_points\r\n  from (\r\n    select points from virtus_events where user_id = target_user\r\n    union all\r\n    select points from weekly_missions where user_id = target_user\r\n  ) combined;\r\n\r\n  return case\r\n    when total_points >= 7000 then 'OMEGA'\r\n    when total_points >= 3501 then 'KAIROS'\r\n    when total_points >= 1501 then 'PRAXIS'\r\n    when total_points >= 501 then 'ETHOS'\r\n    else 'LOGOS'\r\n  end;\r\nend;\r\n$function$\n",
+            "funcion": "complete_ai_mission",
+            "permisos": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "p_mission_id uuid, p_journal_entry_id uuid",
+            "definicion": "CREATE OR REPLACE FUNCTION public.complete_ai_mission(p_mission_id uuid, p_journal_entry_id uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_uid uuid := auth.uid();\r\n  v_mission public.ai_missions%rowtype;\r\n  v_xp integer;\r\nbegin\r\n  if v_uid is null then\r\n    raise exception 'No autenticado.' using errcode = '42501';\r\n  end if;\r\n\r\n  perform 1 from public.journal_entries\r\n  where id = p_journal_entry_id and user_id = v_uid\r\n  for update;\r\n  if not found then\r\n    raise exception 'El journal no existe o no es tuyo.' using errcode = '42501';\r\n  end if;\r\n\r\n  select * into v_mission\r\n  from public.ai_missions\r\n  where id = p_mission_id and user_id = v_uid\r\n  for update;\r\n  if not found then\r\n    raise exception 'La misión no existe o no es tuya.' using errcode = '42501';\r\n  end if;\r\n\r\n  v_xp := public.ai_mission_catalog_xp(v_mission.title);\r\n  if v_xp is null or v_mission.xp_awarded or v_mission.completed or v_mission.expired_at is not null then\r\n    return false;\r\n  end if;\r\n  if exists (\r\n    select 1 from public.virtus_events\r\n    where journal_entry_id = p_journal_entry_id\r\n      and label = 'MISSION_COMPLETED'\r\n      and detail = v_mission.title\r\n  ) then\r\n    return false;\r\n  end if;\r\n\r\n  update public.ai_missions\r\n  set completed = true, progress_pct = 100, xp_awarded = true\r\n  where id = p_mission_id;\r\n\r\n  insert into public.virtus_events (user_id, journal_entry_id, label, points, detail)\r\n  values (v_uid, p_journal_entry_id, 'MISSION_COMPLETED', v_xp, v_mission.title);\r\n\r\n  return true;\r\nend;\r\n$function$\n",
             "security_definer": true
         },
         {
             "config": [
                 "search_path=public"
             ],
-            "funcion": "get_friend_gamification",
-            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
-            "argumentos": "friend_id uuid",
-            "definicion": "CREATE OR REPLACE FUNCTION public.get_friend_gamification(friend_id uuid)\n RETURNS json\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  is_friend boolean;\r\n  result json;\r\nbegin\r\n  select exists (\r\n    select 1 from friend_requests\r\n    where status = 'accepted'\r\n      and (\r\n        (from_user = auth.uid() and to_user = friend_id)\r\n        or (to_user = auth.uid() and from_user = friend_id)\r\n      )\r\n  ) into is_friend;\r\n\r\n  if not is_friend then\r\n    return null;\r\n  end if;\r\n\r\n  select json_build_object(\r\n    'entries', (\r\n      select coalesce(json_agg(json_build_object(\r\n        'entry_date', entry_date,\r\n        'has_directriz', (coalesce(directriz, '') <> ''),\r\n        'has_emotion', (coalesce(emotional_state, '') <> ''),\r\n        'screenshot_count', coalesce(jsonb_array_length(screenshots), 0)\r\n      )), '[]'::json)\r\n      from journal_entries where user_id = friend_id\r\n    ),\r\n    'trades', (\r\n      select coalesce(json_agg(json_build_object(\r\n        'pnl', t.pnl,\r\n        'setup_quality', t.setup_quality,\r\n        'setup_model', t.setup_model,\r\n        'has_lesson', (coalesce(t.lesson, '') <> ''),\r\n        'broke_plan', t.broke_plan,\r\n        'entry_date', je.entry_date\r\n      )), '[]'::json)\r\n      from trades t\r\n      left join journal_entries je on je.id = t.journal_entry_id\r\n      where t.user_id = friend_id\r\n    ),\r\n    'setups', (\r\n      select coalesce(\r\n        json_agg(json_build_object(\r\n          'name', elem->>'name',\r\n          'best_days', coalesce(\r\n            (select json_agg((d.value)::int) from jsonb_array_elements(elem->'bestDays') d(value)),\r\n            '[]'::json\r\n          )\r\n        )),\r\n        '[]'::json\r\n      )\r\n      from trading_plan tp, jsonb_array_elements(tp.setups) elem\r\n      where tp.user_id = friend_id\r\n    )\r\n  ) into result;\r\n\r\n  return result;\r\nend;\r\n$function$\n",
+            "funcion": "find_profile_by_email",
+            "permisos": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "p_email text",
+            "definicion": "CREATE OR REPLACE FUNCTION public.find_profile_by_email(p_email text)\n RETURNS TABLE(id uuid, email text, display_name text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  select p.id, p.email, p.display_name\r\n  from public.profiles p\r\n  where auth.uid() is not null\r\n    and lower(p.email) = lower(trim(p_email))\r\n  limit 1;\r\n$function$\n",
+            "security_definer": true
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "get_agora_member_virtus_stage",
+            "permisos": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "target_user uuid",
+            "definicion": "CREATE OR REPLACE FUNCTION public.get_agora_member_virtus_stage(target_user uuid)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_uid uuid := auth.uid();\r\nbegin\r\n  if v_uid is null or target_user is null then\r\n    return null;\r\n  end if;\r\n\r\n  if not exists (\r\n    select 1 from public.agora_members m1\r\n    join public.agora_members m2 on m1.agora_id = m2.agora_id\r\n    where m1.user_id = v_uid and m2.user_id = target_user\r\n  ) then\r\n    return null;\r\n  end if;\r\n\r\n  return public.virtus_stage_for_points(public.virtus_total_points(target_user));\r\nend;\r\n$function$\n",
             "security_definer": true
         },
         {
@@ -2628,10 +2705,60 @@
                 "search_path=public"
             ],
             "funcion": "get_friend_virtus_stage",
-            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "permisos": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
             "argumentos": "target_user uuid",
-            "definicion": "CREATE OR REPLACE FUNCTION public.get_friend_virtus_stage(target_user uuid)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  is_friend boolean;\r\n  total_points integer;\r\n  stage text;\r\nbegin\r\n  if target_user = auth.uid() then\r\n    is_friend := true;\r\n  else\r\n    select exists (\r\n      select 1 from friend_requests\r\n      where status = 'accepted'\r\n        and ((from_user = auth.uid() and to_user = target_user)\r\n          or (from_user = target_user and to_user = auth.uid()))\r\n    ) into is_friend;\r\n  end if;\r\n\r\n  if not is_friend then\r\n    return null;\r\n  end if;\r\n\r\n  select coalesce(sum(points), 0) into total_points\r\n  from virtus_events\r\n  where user_id = target_user;\r\n\r\n  stage := case\r\n    when total_points >= 7000 then 'OMEGA'\r\n    when total_points >= 3501 then 'KAIROS'\r\n    when total_points >= 1501 then 'PRAXIS'\r\n    when total_points >= 501 then 'ETHOS'\r\n    else 'LOGOS'\r\n  end;\r\n\r\n  return stage;\r\nend;\r\n$function$\n",
+            "definicion": "CREATE OR REPLACE FUNCTION public.get_friend_virtus_stage(target_user uuid)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_uid uuid := auth.uid();\r\nbegin\r\n  if v_uid is null or target_user is null then\r\n    return null;\r\n  end if;\r\n\r\n  if target_user <> v_uid and not exists (\r\n    select 1 from public.friend_requests\r\n    where status = 'accepted'\r\n      and ((from_user = v_uid and to_user = target_user)\r\n        or (from_user = target_user and to_user = v_uid))\r\n  ) then\r\n    return null;\r\n  end if;\r\n\r\n  return public.virtus_stage_for_points(public.virtus_total_points(target_user));\r\nend;\r\n$function$\n",
             "security_definer": true
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "get_my_virtus_total",
+            "permisos": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "",
+            "definicion": "CREATE OR REPLACE FUNCTION public.get_my_virtus_total()\n RETURNS bigint\n LANGUAGE sql\n STABLE\n SET search_path TO 'public'\nAS $function$\r\n  select public.virtus_total_points((select auth.uid()));\r\n$function$\n",
+            "security_definer": false
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "guard_ai_missions_rewards",
+            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "",
+            "definicion": "CREATE OR REPLACE FUNCTION public.guard_ai_missions_rewards()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\r\nbegin\r\n  if current_user not in ('authenticated', 'anon') then\r\n    return new;\r\n  end if;\r\n\r\n  if tg_op = 'INSERT' then\r\n    -- Solo misiones del catálogo (CHECK_COPY), con su XP.\r\n    if new.reward_xp is distinct from public.ai_mission_catalog_xp(new.title) then\r\n      raise exception 'Misión no válida.' using errcode = '22023';\r\n    end if;\r\n    new.completed := false;\r\n    new.xp_awarded := false;\r\n    return new;\r\n  end if;\r\n\r\n  if new.reward_xp is distinct from old.reward_xp\r\n     or new.completed is distinct from old.completed\r\n     or new.xp_awarded is distinct from old.xp_awarded\r\n     or (old.expired_at is not null and new.expired_at is distinct from old.expired_at) then\r\n    raise exception 'La recompensa de una misión solo cambia al cobrarla.' using errcode = '42501';\r\n  end if;\r\n  return new;\r\nend;\r\n$function$\n",
+            "security_definer": false
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "guard_core_mission_completions",
+            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "",
+            "definicion": "CREATE OR REPLACE FUNCTION public.guard_core_mission_completions()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_entry public.journal_entries%rowtype;\r\n  v_quiz jsonb;\r\n  v_ok boolean;\r\nbegin\r\n  if current_user not in ('authenticated', 'anon') then\r\n    return new;\r\n  end if;\r\n\r\n  select * into v_entry\r\n  from public.journal_entries\r\n  where user_id = new.user_id and entry_date = new.entry_date;\r\n  if not found then\r\n    raise exception 'No hay journal para ese día.' using errcode = '22023';\r\n  end if;\r\n  v_quiz := coalesce(v_entry.custom_fields -> 'quiz', '{}'::jsonb);\r\n\r\n  if new.mission_key like 'setup:%' then\r\n    -- Misma regla que replaceSetupMissionCompletions: el setup está en el plan\r\n    -- y ese día hubo una operación válida con ese modelo que no rompió el plan.\r\n    v_ok := exists (\r\n      select 1\r\n      from public.trading_plan tp\r\n      cross join lateral jsonb_array_elements(\r\n        case when jsonb_typeof(tp.setups) = 'array' then tp.setups else '[]'::jsonb end\r\n      ) as s(setup)\r\n      join public.operations o\r\n        on o.journal_entry_id = v_entry.id\r\n       and o.model = s.setup ->> 'name'\r\n      where tp.user_id = new.user_id\r\n        -- Un setup guardado sin `id` recibe uno nuevo en cada carga\r\n        -- (getTradingPlan), así que en ese caso basta con el nombre.\r\n        and coalesce(s.setup ->> 'id', substr(new.mission_key, 7)) = substr(new.mission_key, 7)\r\n        and o.quality is not null\r\n        and o.quality <> 'No ejecuté'\r\n        and not o.broke_plan\r\n    );\r\n  else\r\n    v_ok := case new.mission_key\r\n      when 'MISSION_EMOTIONAL_STATE' then nullif(v_entry.emotional_state, '') is not null\r\n      when 'MISSION_DIRECTRIZ_DEFINED' then coalesce(v_entry.directriz, '') ~ '\\S'\r\n      when 'MISSION_JOURNAL_COMPLETED' then exists (\r\n        select 1 from public.operations o where o.journal_entry_id = v_entry.id\r\n      )\r\n      when 'MISSION_QUIZ_COMPLETED' then public.virtus_quiz_completed(v_quiz)\r\n      when 'ANALYSIS_CORRECT' then v_quiz -> 'bias_correct' ->> 'answer' = 'Sí'\r\n      when 'RISK_MANAGEMENT_MISSION' then v_quiz -> 'risk_respected' ->> 'answer' = 'Sí'\r\n      when 'RESPECT_ANALYSIS' then v_quiz -> 'narrative_respected' ->> 'answer' = 'Sí'\r\n      when 'NO_NEGATIVE_EMOTIONS' then (\r\n        select c.total > 0 and c.constructive = c.total\r\n        from public.virtus_emotion_counts(v_entry.custom_fields -> 'psychology_emotions') c\r\n      )\r\n      -- La Ataraxia se calcula en la app; aquí solo se exige que haya journal.\r\n      when 'DISCIPLINE_85' then true\r\n      else false\r\n    end;\r\n  end if;\r\n\r\n  if not coalesce(v_ok, false) then\r\n    raise exception 'La misión % no coincide con el journal de ese día.', new.mission_key using errcode = '22023';\r\n  end if;\r\n  return new;\r\nend;\r\n$function$\n",
+            "security_definer": false
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "guard_medal_unlocks",
+            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "",
+            "definicion": "CREATE OR REPLACE FUNCTION public.guard_medal_unlocks()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  -- MEDAL_TIER_STEPS / MEDAL_TIER_XP de src/lib/medals.ts. El umbral es el\r\n  -- acumulado de repeticiones (1, 1+15, 1+15+50, ...).\r\n  v_names text[] := array['Bronce', 'Plata', 'Oro', 'Platino', 'Diamante', 'Rubí', 'Esmeralda'];\r\n  v_xp integer[] := array[20, 50, 100, 200, 400, 800, 1500];\r\n  v_needed integer[] := array[1, 16, 66, 166, 416, 916, 1916];\r\n  v_i integer;\r\n  v_count integer;\r\nbegin\r\n  if current_user not in ('authenticated', 'anon') then\r\n    return new;\r\n  end if;\r\n\r\n  v_i := new.tier_index + 1;\r\n  if new.tier_index is null or v_i < 1 or v_i > 7\r\n     or new.tier_name is distinct from v_names[v_i]\r\n     or new.points is distinct from v_xp[v_i] then\r\n    raise exception 'Medalla no válida.' using errcode = '22023';\r\n  end if;\r\n\r\n  if new.mission_key like 'WEEKLY\\_%' then\r\n    select count(*) into v_count from public.weekly_missions\r\n    where user_id = new.user_id and mission_key = new.mission_key;\r\n  else\r\n    select count(*) into v_count from public.core_mission_completions\r\n    where user_id = new.user_id and mission_key = new.mission_key;\r\n  end if;\r\n\r\n  if v_count < v_needed[v_i] then\r\n    raise exception 'Todavía no tienes las repeticiones para esa medalla.' using errcode = '22023';\r\n  end if;\r\n  return new;\r\nend;\r\n$function$\n",
+            "security_definer": false
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "guard_weekly_missions",
+            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "",
+            "definicion": "CREATE OR REPLACE FUNCTION public.guard_weekly_missions()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_expected integer;\r\n  v_days integer;\r\n  v_broke boolean;\r\nbegin\r\n  if current_user not in ('authenticated', 'anon') then\r\n    return new;\r\n  end if;\r\n\r\n  v_expected := case new.mission_key\r\n    when 'WEEKLY_CLEAN_WEEK' then 30\r\n    when 'WEEKLY_FULL_WEEK' then 50\r\n    else null\r\n  end;\r\n  if v_expected is null or new.points is distinct from v_expected then\r\n    raise exception 'Misión semanal no válida.' using errcode = '22023';\r\n  end if;\r\n  if extract(isodow from new.week_start) <> 1 or new.week_start > current_date + 1 then\r\n    raise exception 'Semana no válida.' using errcode = '22023';\r\n  end if;\r\n\r\n  -- Misma regla que getWeeklyMissionsStatus.\r\n  select count(distinct je.entry_date), coalesce(bool_or(je.followed_scenario = false), false)\r\n  into v_days, v_broke\r\n  from public.journal_entries je\r\n  where je.user_id = new.user_id\r\n    and je.entry_date between new.week_start and new.week_start + 6;\r\n\r\n  v_broke := v_broke or exists (\r\n    select 1 from public.operations o\r\n    where o.user_id = new.user_id\r\n      and o.entry_date between new.week_start and new.week_start + 6\r\n      and o.broke_plan\r\n  );\r\n\r\n  if (new.mission_key = 'WEEKLY_FULL_WEEK' and v_days < 5)\r\n     or (new.mission_key = 'WEEKLY_CLEAN_WEEK' and (v_days = 0 or v_broke)) then\r\n    raise exception 'La misión semanal todavía no se cumplió.' using errcode = '22023';\r\n  end if;\r\n  return new;\r\nend;\r\n$function$\n",
+            "security_definer": false
         },
         {
             "config": [
@@ -2664,27 +2791,23 @@
             "security_definer": true
         },
         {
-            "config": null,
-            "funcion": "match_trade_embeddings",
-            "permisos": "{postgres=X/postgres,service_role=X/postgres}",
-            "argumentos": "p_user_id uuid, p_query_embedding vector, p_before_date date, p_match_count integer",
-            "definicion": "CREATE OR REPLACE FUNCTION public.match_trade_embeddings(p_user_id uuid, p_query_embedding vector, p_before_date date, p_match_count integer DEFAULT 3)\n RETURNS TABLE(operation_id uuid, lesson text, entry_date date, model text, symbol text, similarity double precision)\n LANGUAGE sql\n STABLE\nAS $function$\r\n  select\r\n    te.operation_id,\r\n    o.lesson,\r\n    o.created_at::date as entry_date,\r\n    o.model,\r\n    o.symbol,\r\n    1 - (te.embedding <=> p_query_embedding) as similarity\r\n  from public.trade_embeddings te\r\n  join public.operations o on o.id = te.operation_id\r\n  where te.user_id = p_user_id\r\n    and o.created_at::date < p_before_date\r\n    and o.lesson is not null\r\n    and length(trim(o.lesson)) > 0\r\n  order by te.embedding <=> p_query_embedding\r\n  limit greatest(p_match_count, 0);\r\n$function$\n",
-            "security_definer": false
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "replace_virtus_events",
+            "permisos": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "p_journal_entry_id uuid, p_events jsonb",
+            "definicion": "CREATE OR REPLACE FUNCTION public.replace_virtus_events(p_journal_entry_id uuid, p_events jsonb)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_uid uuid := auth.uid();\r\n  v_entry public.journal_entries%rowtype;\r\n  v_quiz jsonb;\r\n  v_ops_count integer;\r\n  v_ops_broke boolean;\r\n  v_ops_in_window boolean;\r\n  v_ops_outside boolean;\r\n  v_constructive integer;\r\n  v_emotions integer;\r\n  v_expected text[] := '{}';\r\n  v_event jsonb;\r\n  v_label text;\r\n  v_points integer;\r\n  v_labels text[] := '{}';\r\nbegin\r\n  if v_uid is null then\r\n    raise exception 'No autenticado.' using errcode = '42501';\r\n  end if;\r\n\r\n  -- `for update` serializa dos sellados del mismo día: sin esto, dos llamadas\r\n  -- en paralelo borran a la vez y después insertan las dos (puntos dobles).\r\n  select * into v_entry\r\n  from public.journal_entries\r\n  where id = p_journal_entry_id and user_id = v_uid\r\n  for update;\r\n  if not found then\r\n    raise exception 'El journal no existe o no es tuyo.' using errcode = '42501';\r\n  end if;\r\n\r\n  if p_events is null or jsonb_typeof(p_events) <> 'array' or jsonb_array_length(p_events) > 20 then\r\n    raise exception 'Lista de eventos Virtus no válida.' using errcode = '22023';\r\n  end if;\r\n\r\n  v_quiz := coalesce(v_entry.custom_fields -> 'quiz', '{}'::jsonb);\r\n\r\n  select\r\n    count(*),\r\n    coalesce(bool_or(o.broke_plan), false),\r\n    coalesce(bool_or(nullif(o.session, '') is not null and o.session <> 'outside_window'), false),\r\n    coalesce(bool_or(o.session = 'outside_window'), false)\r\n  into v_ops_count, v_ops_broke, v_ops_in_window, v_ops_outside\r\n  from public.operations o\r\n  where o.journal_entry_id = p_journal_entry_id and o.user_id = v_uid;\r\n\r\n  select constructive, total into v_constructive, v_emotions\r\n  from public.virtus_emotion_counts(v_entry.custom_fields -> 'psychology_emotions');\r\n\r\n  -- Etiquetas que corresponden, en el mismo orden que computeVirtusEventsV2.\r\n  if v_ops_count > 0 then\r\n    v_expected := v_expected || case when v_ops_broke then 'BROKE_PLAN' else 'PLAN_ADHERENCE' end;\r\n  end if;\r\n  v_expected := v_expected || case v_quiz -> 'risk_respected' ->> 'answer'\r\n    when 'Sí' then 'RISK_MANAGED' when 'No' then 'RISK_NOT_RESPECTED' end;\r\n  if v_emotions > 0 then\r\n    v_expected := v_expected || case when v_constructive >= v_emotions - v_constructive\r\n      then 'CONSTRUCTIVE_EMOTIONAL_STATE' else 'DESTRUCTIVE_EMOTIONAL_STATE' end;\r\n  end if;\r\n  if v_ops_in_window then v_expected := v_expected || 'OPTIMAL_TIME_DELIVERY'::text; end if;\r\n  if v_ops_outside then v_expected := v_expected || 'OUTSIDE_TIME_WINDOW'::text; end if;\r\n  v_expected := v_expected || case v_quiz -> 'bias_correct' ->> 'answer'\r\n    when 'Sí' then 'CORRECT_BIAS' when 'No' then 'WRONG_BIAS' end;\r\n  v_expected := v_expected || case v_quiz -> 'setup_params' ->> 'answer'\r\n    when 'Sí' then 'VALID_SETUP_EXECUTED' when 'No' then 'INVALID_SETUP_EXECUTED' end;\r\n  v_expected := v_expected || case v_quiz -> 'narrative_respected' ->> 'answer'\r\n    when 'Sí' then 'NARRATIVE_RESPECTED' when 'No' then 'NARRATIVE_NOT_RESPECTED' end;\r\n  if nullif(v_entry.emotional_state, '') is not null then\r\n    v_expected := v_expected || 'MISSION_EMOTIONAL_STATE'::text;\r\n  end if;\r\n  if v_ops_count > 0 then v_expected := v_expected || 'MISSION_JOURNAL_COMPLETED'::text; end if;\r\n  if coalesce(v_entry.directriz, '') ~ '\\S' then\r\n    v_expected := v_expected || 'MISSION_DIRECTRIZ_DEFINED'::text;\r\n  end if;\r\n  if public.virtus_quiz_completed(v_quiz) then\r\n    v_expected := v_expected || 'MISSION_QUIZ_COMPLETED'::text;\r\n  end if;\r\n  v_expected := array_remove(v_expected, null);\r\n\r\n  for v_event in select value from jsonb_array_elements(p_events) loop\r\n    v_label := v_event ->> 'label';\r\n    if jsonb_typeof(v_event -> 'points') is distinct from 'number' then\r\n      raise exception 'Puntos Virtus no válidos para %.', coalesce(v_label, '(sin etiqueta)') using errcode = '22023';\r\n    end if;\r\n    v_points := (v_event ->> 'points')::numeric::integer;\r\n\r\n    if not public.virtus_points_allowed(v_label, v_points) then\r\n      raise exception 'Puntos Virtus no válidos para %.', coalesce(v_label, '(sin etiqueta)') using errcode = '22023';\r\n    end if;\r\n    if v_label = any (v_labels) then\r\n      raise exception 'Evento Virtus repetido: %.', v_label using errcode = '22023';\r\n    end if;\r\n    if not (v_label = any (v_expected)) then\r\n      raise exception 'El evento Virtus % no coincide con el journal guardado.', v_label using errcode = '22023';\r\n    end if;\r\n    v_labels := v_labels || v_label;\r\n  end loop;\r\n\r\n  if cardinality(v_labels) <> cardinality(v_expected) then\r\n    raise exception 'Faltan eventos Virtus del journal guardado.' using errcode = '22023';\r\n  end if;\r\n\r\n  -- Los MISSION_COMPLETED se conservan: se cobran una sola vez (complete_ai_mission).\r\n  delete from public.virtus_events\r\n  where user_id = v_uid\r\n    and journal_entry_id = p_journal_entry_id\r\n    and label <> 'MISSION_COMPLETED';\r\n\r\n  insert into public.virtus_events (user_id, journal_entry_id, label, points)\r\n  select v_uid, p_journal_entry_id, e ->> 'label', (e ->> 'points')::numeric::integer\r\n  from jsonb_array_elements(p_events) as e;\r\nend;\r\n$function$\n",
+            "security_definer": true
         },
         {
-            "config": null,
-            "funcion": "match_trades",
-            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
-            "argumentos": "query_embedding vector, match_threshold double precision, match_count integer, p_user_id uuid",
-            "definicion": "CREATE OR REPLACE FUNCTION public.match_trades(query_embedding vector, match_threshold double precision, match_count integer, p_user_id uuid)\n RETURNS TABLE(id uuid, operation_id uuid, content text, similarity double precision)\n LANGUAGE sql\n STABLE\nAS $function$\r\n  select\r\n    trade_embeddings.id,\r\n    trade_embeddings.operation_id,\r\n    trade_embeddings.content,\r\n    1 - (trade_embeddings.embedding <=> query_embedding) as similarity\r\n  from trade_embeddings\r\n  where trade_embeddings.user_id = p_user_id\r\n    and 1 - (trade_embeddings.embedding <=> query_embedding) > match_threshold\r\n  order by trade_embeddings.embedding <=> query_embedding\r\n  limit match_count;\r\n$function$\n",
-            "security_definer": false
-        },
-        {
-            "config": null,
-            "funcion": "match_user_rule_chunks",
-            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
-            "argumentos": "query_embedding vector, match_threshold double precision, match_count integer, p_user_id uuid",
-            "definicion": "CREATE OR REPLACE FUNCTION public.match_user_rule_chunks(query_embedding vector, match_threshold double precision, match_count integer, p_user_id uuid)\n RETURNS TABLE(id uuid, category text, chunk_text text, similarity double precision)\n LANGUAGE plpgsql\nAS $function$\r\nbegin\r\n  return query\r\n  select\r\n    user_rule_chunks.id,\r\n    user_rule_chunks.category,\r\n    user_rule_chunks.chunk_text,\r\n    1 - (user_rule_chunks.embedding <=> query_embedding) as similarity\r\n  from user_rule_chunks\r\n  where user_rule_chunks.user_id = p_user_id\r\n    and 1 - (user_rule_chunks.embedding <=> query_embedding) > match_threshold\r\n  order by user_rule_chunks.embedding <=> query_embedding\r\n  limit match_count;\r\nend;\r\n$function$\n",
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "save_journal_operations",
+            "permisos": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "p_journal_entry_id uuid, p_operations jsonb, p_funding_account_ids uuid[], p_seal_phase2 boolean",
+            "definicion": "CREATE OR REPLACE FUNCTION public.save_journal_operations(p_journal_entry_id uuid, p_operations jsonb, p_funding_account_ids uuid[] DEFAULT NULL::uuid[], p_seal_phase2 boolean DEFAULT false)\n RETURNS timestamp with time zone\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_uid uuid := auth.uid();\r\n  v_entry_date date;\r\n  v_custom jsonb;\r\n  v_sealed_at timestamptz;\r\n  v_op jsonb;\r\n  v_ord bigint;\r\n  v_op_id uuid;\r\n  v_account_ids uuid[];\r\n  v_diff record;\r\nbegin\r\n  if v_uid is null then\r\n    raise exception 'No autenticado';\r\n  end if;\r\n\r\n  -- Bloquea el journal: dos sellados en paralelo del mismo día se ejecutan\r\n  -- uno detrás del otro y no pueden duplicar el P&L.\r\n  select entry_date, coalesce(custom_fields, '{}'::jsonb)\r\n    into v_entry_date, v_custom\r\n  from public.journal_entries\r\n  where id = p_journal_entry_id and user_id = v_uid\r\n  for update;\r\n\r\n  if not found then\r\n    raise exception 'Journal no encontrado';\r\n  end if;\r\n\r\n  if p_operations is null or jsonb_typeof(p_operations) <> 'array' then\r\n    raise exception 'Las operaciones deben ser una lista';\r\n  end if;\r\n  if jsonb_array_length(p_operations) > 50 then\r\n    raise exception 'Demasiadas operaciones en un día (máximo 50)';\r\n  end if;\r\n\r\n  -- Solo cuentas de fondeo del usuario. Un id que no es suyo (o de una cuenta\r\n  -- que ya borró y sigue en el borrador del navegador) se descarta en silencio\r\n  -- en vez de trabar el sellado: no hay nada que vincular. (La política de\r\n  -- operation_funding_accounts solo mira la operación, no la cuenta.)\r\n  select coalesce(array_agg(f.id), '{}')\r\n    into v_account_ids\r\n  from public.funding_accounts f\r\n  where f.user_id = v_uid\r\n    and f.id in (\r\n      select (jsonb_array_elements_text(coalesce(op -> 'funding_account_ids', '[]'::jsonb)))::uuid\r\n      from jsonb_array_elements(p_operations) as op\r\n      union all\r\n      select unnest(coalesce(p_funding_account_ids, '{}'::uuid[]))\r\n    );\r\n\r\n  -- Reemplazar las operaciones. Los vínculos con cuentas se van por CASCADE.\r\n  delete from public.operations\r\n  where journal_entry_id = p_journal_entry_id and user_id = v_uid;\r\n\r\n  for v_op, v_ord in\r\n    select value, ordinality from jsonb_array_elements(p_operations) with ordinality\r\n  loop\r\n    -- Misma regla que isPersistableOperation: sin símbolo o sin dirección la\r\n    -- fila no se guarda (la app tampoco la cuenta).\r\n    continue when coalesce(btrim(v_op ->> 'symbol'), '') = ''\r\n      or coalesce(v_op ->> 'direction', '') = '';\r\n\r\n    insert into public.operations (\r\n      journal_entry_id, user_id, entry_date, symbol, direction, model, quality,\r\n      session, entry_price, stop_loss, take_profit, risk_reward, pnl, outcome,\r\n      lesson, broke_plan, screenshots, lot_size, entry_time, exit_time,\r\n      broker_source, is_auto_synced, account_label, created_at\r\n    ) values (\r\n      p_journal_entry_id, v_uid, v_entry_date,\r\n      upper(btrim(v_op ->> 'symbol')),\r\n      v_op ->> 'direction',\r\n      nullif(v_op ->> 'model', ''),\r\n      v_op ->> 'quality',\r\n      v_op ->> 'session',\r\n      (v_op ->> 'entry_price')::numeric,\r\n      (v_op ->> 'stop_loss')::numeric,\r\n      (v_op ->> 'take_profit')::numeric,\r\n      nullif(v_op ->> 'risk_reward', ''),\r\n      (v_op ->> 'pnl')::numeric,\r\n      v_op ->> 'outcome',\r\n      nullif(v_op ->> 'lesson', ''),\r\n      coalesce((v_op ->> 'broke_plan')::boolean, false),\r\n      -- Un null de JSON no es NULL de SQL: sin este case quedaría `null` en una\r\n      -- columna que las pantallas recorren como lista.\r\n      case when jsonb_typeof(v_op -> 'screenshots') = 'array' then v_op -> 'screenshots' else '[]'::jsonb end,\r\n      (v_op ->> 'lot_size')::numeric,\r\n      (v_op ->> 'entry_time')::timestamptz,\r\n      (v_op ->> 'exit_time')::timestamptz,\r\n      v_op ->> 'broker_source',\r\n      coalesce((v_op ->> 'is_auto_synced')::boolean, false),\r\n      v_op ->> 'account_label',\r\n      -- Todas las filas de una transacción comparten now(); el microsegundo\r\n      -- extra conserva el orden en que el usuario las cargó (getOperations\r\n      -- ordena por created_at).\r\n      now() + make_interval(secs => v_ord / 1000000.0)\r\n    )\r\n    returning id into v_op_id;\r\n\r\n    insert into public.operation_funding_accounts (operation_id, funding_account_id)\r\n    select distinct v_op_id, (x)::uuid\r\n    from jsonb_array_elements_text(coalesce(v_op -> 'funding_account_ids', '[]'::jsonb)) as x\r\n    where (x)::uuid = any (v_account_ids);\r\n  end loop;\r\n\r\n  -- Cuentas asociadas al journal (null = no tocarlas).\r\n  if p_funding_account_ids is not null then\r\n    delete from public.journal_funding_accounts\r\n    where journal_entry_id = p_journal_entry_id and user_id = v_uid;\r\n\r\n    insert into public.journal_funding_accounts (user_id, journal_entry_id, funding_account_id)\r\n    select distinct v_uid, p_journal_entry_id, a\r\n    from unnest(p_funding_account_ids) as a\r\n    where a = any (v_account_ids);\r\n  end if;\r\n\r\n  if not p_seal_phase2 then\r\n    return null;\r\n  end if;\r\n\r\n  -- P&L por diferencia: lo que dicen las operaciones guardadas menos lo que\r\n  -- ya se aplicó por este journal a cada cuenta.\r\n  for v_diff in\r\n    with objetivo as (\r\n      select ofa.funding_account_id as account_id, sum(o.pnl) as amount\r\n      from public.operations o\r\n      join public.operation_funding_accounts ofa on ofa.operation_id = o.id\r\n      where o.journal_entry_id = p_journal_entry_id\r\n        and o.user_id = v_uid\r\n        and o.pnl is not null\r\n      group by ofa.funding_account_id\r\n    ),\r\n    aplicado as (\r\n      select e.funding_account_id as account_id, sum(e.delta) as amount\r\n      from public.funding_account_balance_events e\r\n      where e.journal_entry_id = p_journal_entry_id\r\n        and e.user_id = v_uid\r\n        and e.reason = 'journal_pnl_sync'\r\n      group by e.funding_account_id\r\n    )\r\n    select coalesce(o.account_id, a.account_id) as account_id,\r\n           coalesce(o.amount, 0) - coalesce(a.amount, 0) as delta\r\n    from objetivo o\r\n    full join aplicado a on a.account_id = o.account_id\r\n    order by 1\r\n  loop\r\n    if v_diff.delta <> 0 then\r\n      perform public.apply_funding_account_pnl(\r\n        v_diff.account_id, v_diff.delta, v_uid, 'journal_pnl_sync', p_journal_entry_id\r\n      );\r\n    end if;\r\n  end loop;\r\n\r\n  -- Marca de Fase 2 sellada, en la misma transacción: nunca queda un día\r\n  -- \"sellado\" sin sus operaciones. Si ya estaba sellada se conserva la fecha.\r\n  v_sealed_at := coalesce((v_custom ->> 'phase2_sealed_at')::timestamptz, now());\r\n  update public.journal_entries\r\n  set custom_fields = v_custom || jsonb_build_object('phase2_sealed_at', v_sealed_at)\r\n  where id = p_journal_entry_id;\r\n\r\n  return v_sealed_at;\r\nend;\r\n$function$\n",
             "security_definer": false
         },
         {
@@ -2692,10 +2815,70 @@
                 "search_path=public"
             ],
             "funcion": "search_agoras",
-            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "permisos": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
             "argumentos": "query text",
             "definicion": "CREATE OR REPLACE FUNCTION public.search_agoras(query text)\n RETURNS TABLE(id uuid, name text, member_count bigint)\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  select a.id, a.name, (select count(*) from agora_members m where m.agora_id = a.id) as member_count\r\n  from agoras a\r\n  where a.name ilike '%' || query || '%'\r\n    and a.id not in (select agora_id from agora_members where user_id = auth.uid())\r\n  order by a.name asc\r\n  limit 20;\r\n$function$\n",
             "security_definer": true
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "virtus_emotion_counts",
+            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "p_emotions jsonb, OUT constructive integer, OUT total integer",
+            "definicion": "CREATE OR REPLACE FUNCTION public.virtus_emotion_counts(p_emotions jsonb, OUT constructive integer, OUT total integer)\n RETURNS record\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO 'public'\nAS $function$\r\n  select\r\n    count(*) filter (where e in ('Calma', 'Disciplina', 'Seguridad', 'Paciencia'))::integer,\r\n    count(*)::integer\r\n  from jsonb_array_elements_text(\r\n    case when jsonb_typeof(p_emotions) = 'array' then p_emotions else '[]'::jsonb end\r\n  ) as x(e)\r\n$function$\n",
+            "security_definer": false
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "virtus_points_allowed",
+            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "p_label text, p_points integer",
+            "definicion": "CREATE OR REPLACE FUNCTION public.virtus_points_allowed(p_label text, p_points integer)\n RETURNS boolean\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO 'public'\nAS $function$\r\n  select exists (\r\n    select 1\r\n    from (select public.virtus_seal_base_points(p_label) as base) b\r\n    cross join lateral unnest(\r\n      case\r\n        when b.base > 0 then array[1.0, 1.2]::numeric[]\r\n        else array[1.0, 1.1, 1.25, 1.45, 1.7, 1.5, 1.65, 1.875, 2.175, 2.55]::numeric[]\r\n      end\r\n    ) as m(multiplier)\r\n    where b.base is not null\r\n      and p_points is not null\r\n      and abs(p_points - b.base * m.multiplier) <= 0.5\r\n  )\r\n$function$\n",
+            "security_definer": false
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "virtus_quiz_completed",
+            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "p_quiz jsonb",
+            "definicion": "CREATE OR REPLACE FUNCTION public.virtus_quiz_completed(p_quiz jsonb)\n RETURNS boolean\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO 'public'\nAS $function$\r\n  select bool_and(jsonb_typeof(coalesce(p_quiz, '{}'::jsonb) -> k -> 'answer') is distinct from 'null')\r\n  from unnest(array[\r\n    'bias_correct', 'dol_liquidated', 'price_reading', 'narrative_respected',\r\n    'setup_params', 'risk_respected', 'psychology'\r\n  ]) as q(k)\r\n$function$\n",
+            "security_definer": false
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "virtus_seal_base_points",
+            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "p_label text",
+            "definicion": "CREATE OR REPLACE FUNCTION public.virtus_seal_base_points(p_label text)\n RETURNS integer\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO 'public'\nAS $function$\r\n  select case p_label\r\n    when 'PLAN_ADHERENCE' then 50\r\n    when 'BROKE_PLAN' then -50\r\n    when 'RISK_MANAGED' then 40\r\n    when 'RISK_NOT_RESPECTED' then -40\r\n    when 'CONSTRUCTIVE_EMOTIONAL_STATE' then 20\r\n    when 'DESTRUCTIVE_EMOTIONAL_STATE' then -20\r\n    when 'OPTIMAL_TIME_DELIVERY' then 30\r\n    when 'OUTSIDE_TIME_WINDOW' then -30\r\n    when 'CORRECT_BIAS' then 15\r\n    when 'WRONG_BIAS' then -15\r\n    when 'VALID_SETUP_EXECUTED' then 25\r\n    when 'INVALID_SETUP_EXECUTED' then -25\r\n    when 'NARRATIVE_RESPECTED' then 20\r\n    when 'NARRATIVE_NOT_RESPECTED' then -20\r\n    when 'MISSION_EMOTIONAL_STATE' then 5\r\n    when 'MISSION_JOURNAL_COMPLETED' then 10\r\n    when 'MISSION_DIRECTRIZ_DEFINED' then 5\r\n    when 'MISSION_QUIZ_COMPLETED' then 15\r\n    else null\r\n  end\r\n$function$\n",
+            "security_definer": false
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "virtus_stage_for_points",
+            "permisos": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "p_points bigint",
+            "definicion": "CREATE OR REPLACE FUNCTION public.virtus_stage_for_points(p_points bigint)\n RETURNS text\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO 'public'\nAS $function$\r\n  select case\r\n    when p_points >= 37500 then 'OMEGA'\r\n    when p_points >= 17500 then 'KAIROS'\r\n    when p_points >= 7500 then 'PRAXIS'\r\n    when p_points >= 2500 then 'ETHOS'\r\n    else 'LOGOS'\r\n  end;\r\n$function$\n",
+            "security_definer": false
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "virtus_total_points",
+            "permisos": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "p_user uuid",
+            "definicion": "CREATE OR REPLACE FUNCTION public.virtus_total_points(p_user uuid)\n RETURNS bigint\n LANGUAGE sql\n STABLE\n SET search_path TO 'public'\nAS $function$\r\n  select coalesce((select sum(points) from public.virtus_events where user_id = p_user), 0)\r\n       + coalesce((select sum(points) from public.weekly_missions where user_id = p_user), 0)\r\n       + coalesce((select sum(points) from public.medal_unlocks where user_id = p_user), 0);\r\n$function$\n",
+            "security_definer": false
         }
     ],
     "politicas": [
@@ -2705,7 +2888,7 @@
                 "public"
             ],
             "tabla": "agora_files",
-            "using": "(agora_id IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE ((agora_members.user_id = auth.uid()) AND (agora_members.role = 'admin'::text))))",
+            "using": "(agora_id IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE ((agora_members.user_id = ( SELECT auth.uid() AS uid)) AND (agora_members.role = 'admin'::text))))",
             "comando": "DELETE",
             "esquema": "public",
             "politica": "agora_files_admin_delete",
@@ -2717,7 +2900,7 @@
                 "public"
             ],
             "tabla": "agora_files",
-            "using": "((uploader_id = auth.uid()) OR (agora_id IN ( SELECT agoras.id\n   FROM agoras\n  WHERE (agoras.owner_id = auth.uid()))))",
+            "using": "((uploader_id = ( SELECT auth.uid() AS uid)) OR (agora_id IN ( SELECT agoras.id\n   FROM agoras\n  WHERE (agoras.owner_id = ( SELECT auth.uid() AS uid)))))",
             "comando": "DELETE",
             "esquema": "public",
             "politica": "agora_files_delete",
@@ -2733,7 +2916,7 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "agora_files_insert",
-            "with_check": "((uploader_id = auth.uid()) AND (agora_id IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE (agora_members.user_id = auth.uid()))))"
+            "with_check": "((uploader_id = ( SELECT auth.uid() AS uid)) AND (agora_id IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE (agora_members.user_id = ( SELECT auth.uid() AS uid)))))"
         },
         {
             "tipo": "PERMISSIVE",
@@ -2741,7 +2924,7 @@
                 "public"
             ],
             "tabla": "agora_files",
-            "using": "(agora_id IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE (agora_members.user_id = auth.uid())))",
+            "using": "(agora_id IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE (agora_members.user_id = ( SELECT auth.uid() AS uid))))",
             "comando": "SELECT",
             "esquema": "public",
             "politica": "agora_files_select",
@@ -2757,7 +2940,7 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "agora_join_requests_insert",
-            "with_check": "(user_id = auth.uid())"
+            "with_check": "(user_id = ( SELECT auth.uid() AS uid))"
         },
         {
             "tipo": "PERMISSIVE",
@@ -2765,7 +2948,7 @@
                 "public"
             ],
             "tabla": "agora_join_requests",
-            "using": "((user_id = auth.uid()) OR (agora_id IN ( SELECT agoras.id\n   FROM agoras\n  WHERE (agoras.owner_id = auth.uid()))))",
+            "using": "((user_id = ( SELECT auth.uid() AS uid)) OR (agora_id IN ( SELECT agoras.id\n   FROM agoras\n  WHERE (agoras.owner_id = ( SELECT auth.uid() AS uid)))))",
             "comando": "SELECT",
             "esquema": "public",
             "politica": "agora_join_requests_select",
@@ -2777,7 +2960,7 @@
                 "public"
             ],
             "tabla": "agora_join_requests",
-            "using": "(agora_id IN ( SELECT agoras.id\n   FROM agoras\n  WHERE (agoras.owner_id = auth.uid())))",
+            "using": "(agora_id IN ( SELECT agoras.id\n   FROM agoras\n  WHERE (agoras.owner_id = ( SELECT auth.uid() AS uid))))",
             "comando": "UPDATE",
             "esquema": "public",
             "politica": "agora_join_requests_update",
@@ -2789,7 +2972,7 @@
                 "public"
             ],
             "tabla": "agora_members",
-            "using": "((agora_id IN ( SELECT agora_members_1.agora_id\n   FROM agora_members agora_members_1\n  WHERE ((agora_members_1.user_id = auth.uid()) AND (agora_members_1.role = 'admin'::text)))) AND (user_id <> ( SELECT agoras.owner_id\n   FROM agoras\n  WHERE (agoras.id = agora_members.agora_id))))",
+            "using": "((agora_id IN ( SELECT agora_members_1.agora_id\n   FROM agora_members agora_members_1\n  WHERE ((agora_members_1.user_id = ( SELECT auth.uid() AS uid)) AND (agora_members_1.role = 'admin'::text)))) AND (user_id <> ( SELECT agoras.owner_id\n   FROM agoras\n  WHERE (agoras.id = agora_members.agora_id))))",
             "comando": "DELETE",
             "esquema": "public",
             "politica": "agora_members_admin_delete",
@@ -2805,7 +2988,7 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "agora_members_admin_insert",
-            "with_check": "(agora_id IN ( SELECT agora_members_1.agora_id\n   FROM agora_members agora_members_1\n  WHERE ((agora_members_1.user_id = auth.uid()) AND (agora_members_1.role = 'admin'::text))))"
+            "with_check": "(agora_id IN ( SELECT agora_members_1.agora_id\n   FROM agora_members agora_members_1\n  WHERE ((agora_members_1.user_id = ( SELECT auth.uid() AS uid)) AND (agora_members_1.role = 'admin'::text))))"
         },
         {
             "tipo": "PERMISSIVE",
@@ -2813,11 +2996,11 @@
                 "public"
             ],
             "tabla": "agora_members",
-            "using": "(agora_id IN ( SELECT agoras.id\n   FROM agoras\n  WHERE (agoras.owner_id = auth.uid())))",
+            "using": "(agora_id IN ( SELECT agoras.id\n   FROM agoras\n  WHERE (agoras.owner_id = ( SELECT auth.uid() AS uid))))",
             "comando": "UPDATE",
             "esquema": "public",
             "politica": "agora_members_owner_update_role",
-            "with_check": "(agora_id IN ( SELECT agoras.id\n   FROM agoras\n  WHERE (agoras.owner_id = auth.uid())))"
+            "with_check": "(agora_id IN ( SELECT agoras.id\n   FROM agoras\n  WHERE (agoras.owner_id = ( SELECT auth.uid() AS uid))))"
         },
         {
             "tipo": "PERMISSIVE",
@@ -2825,7 +3008,7 @@
                 "public"
             ],
             "tabla": "agora_members",
-            "using": "((user_id = auth.uid()) OR is_agora_owner(agora_id, auth.uid()))",
+            "using": "((user_id = ( SELECT auth.uid() AS uid)) OR is_agora_owner(agora_id, ( SELECT auth.uid() AS uid)))",
             "comando": "DELETE",
             "esquema": "public",
             "politica": "leave or owner removes",
@@ -2837,7 +3020,7 @@
                 "public"
             ],
             "tabla": "agora_members",
-            "using": "((user_id = auth.uid()) OR is_agora_owner(agora_id, auth.uid()))",
+            "using": "((user_id = ( SELECT auth.uid() AS uid)) OR is_agora_owner(agora_id, ( SELECT auth.uid() AS uid)))",
             "comando": "SELECT",
             "esquema": "public",
             "politica": "members can view membership of their agoras",
@@ -2853,7 +3036,7 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "owner can add members",
-            "with_check": "is_agora_owner(agora_id, auth.uid())"
+            "with_check": "is_agora_owner(agora_id, ( SELECT auth.uid() AS uid))"
         },
         {
             "tipo": "PERMISSIVE",
@@ -2865,7 +3048,7 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "agora_messages_insert",
-            "with_check": "((author_id = auth.uid()) AND (agora_id IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE (agora_members.user_id = auth.uid()))))"
+            "with_check": "((author_id = ( SELECT auth.uid() AS uid)) AND (agora_id IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE (agora_members.user_id = ( SELECT auth.uid() AS uid)))))"
         },
         {
             "tipo": "PERMISSIVE",
@@ -2873,7 +3056,7 @@
                 "public"
             ],
             "tabla": "agora_messages",
-            "using": "(agora_id IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE (agora_members.user_id = auth.uid())))",
+            "using": "(agora_id IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE (agora_members.user_id = ( SELECT auth.uid() AS uid))))",
             "comando": "SELECT",
             "esquema": "public",
             "politica": "agora_messages_select",
@@ -2885,7 +3068,7 @@
                 "public"
             ],
             "tabla": "agoras",
-            "using": "((owner_id = auth.uid()) OR is_agora_member(id, auth.uid()))",
+            "using": "((owner_id = ( SELECT auth.uid() AS uid)) OR is_agora_member(id, ( SELECT auth.uid() AS uid)))",
             "comando": "SELECT",
             "esquema": "public",
             "politica": "members can view their agoras",
@@ -2901,7 +3084,7 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "owner can create agoras",
-            "with_check": "(owner_id = auth.uid())"
+            "with_check": "(owner_id = ( SELECT auth.uid() AS uid))"
         },
         {
             "tipo": "PERMISSIVE",
@@ -2909,7 +3092,7 @@
                 "public"
             ],
             "tabla": "agoras",
-            "using": "(owner_id = auth.uid())",
+            "using": "(owner_id = ( SELECT auth.uid() AS uid))",
             "comando": "DELETE",
             "esquema": "public",
             "politica": "owner can delete own agoras",
@@ -2921,11 +3104,11 @@
                 "public"
             ],
             "tabla": "ai_missions",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "UPDATE",
             "esquema": "public",
             "politica": "answer own mission reflection",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -2937,7 +3120,7 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "insert own ai_missions",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -2945,7 +3128,7 @@
                 "public"
             ],
             "tabla": "ai_missions",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "SELECT",
             "esquema": "public",
             "politica": "select own ai_missions",
@@ -2957,11 +3140,23 @@
                 "public"
             ],
             "tabla": "ai_missions",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "UPDATE",
             "esquema": "public",
             "politica": "update own ai_missions",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "core_mission_completions",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
+            "comando": "DELETE",
+            "esquema": "public",
+            "politica": "delete own core_mission_completions",
+            "with_check": null
         },
         {
             "tipo": "PERMISSIVE",
@@ -2973,7 +3168,7 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "insert own core_mission_completions",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -2981,7 +3176,7 @@
                 "public"
             ],
             "tabla": "core_mission_completions",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "SELECT",
             "esquema": "public",
             "politica": "select own core_mission_completions",
@@ -2997,7 +3192,7 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "add feedback on visible entries",
-            "with_check": "((auth.uid() = author_id) AND (EXISTS ( SELECT 1\n   FROM journal_entries je\n  WHERE (je.id = entry_feedback.journal_entry_id))))"
+            "with_check": "((( SELECT auth.uid() AS uid) = author_id) AND (EXISTS ( SELECT 1\n   FROM journal_entries je\n  WHERE (je.id = entry_feedback.journal_entry_id))))"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3005,7 +3200,7 @@
                 "public"
             ],
             "tabla": "entry_feedback",
-            "using": "(auth.uid() = author_id)",
+            "using": "(( SELECT auth.uid() AS uid) = author_id)",
             "comando": "DELETE",
             "esquema": "public",
             "politica": "delete own feedback",
@@ -3029,7 +3224,7 @@
                 "public"
             ],
             "tabla": "friend_requests",
-            "using": "((auth.uid() = from_user) OR (auth.uid() = to_user))",
+            "using": "((( SELECT auth.uid() AS uid) = from_user) OR (( SELECT auth.uid() AS uid) = to_user))",
             "comando": "DELETE",
             "esquema": "public",
             "politica": "delete own friend requests",
@@ -3041,11 +3236,11 @@
                 "public"
             ],
             "tabla": "friend_requests",
-            "using": "(auth.uid() = to_user)",
+            "using": "(( SELECT auth.uid() AS uid) = to_user)",
             "comando": "UPDATE",
             "esquema": "public",
             "politica": "respond to friend requests",
-            "with_check": "(auth.uid() = to_user)"
+            "with_check": "(( SELECT auth.uid() AS uid) = to_user)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3057,7 +3252,7 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "send friend requests",
-            "with_check": "((auth.uid() = from_user) AND (from_user <> to_user))"
+            "with_check": "((( SELECT auth.uid() AS uid) = from_user) AND (from_user <> to_user))"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3065,7 +3260,7 @@
                 "public"
             ],
             "tabla": "friend_requests",
-            "using": "((auth.uid() = from_user) OR (auth.uid() = to_user))",
+            "using": "((( SELECT auth.uid() AS uid) = from_user) OR (( SELECT auth.uid() AS uid) = to_user))",
             "comando": "SELECT",
             "esquema": "public",
             "politica": "view own friend requests",
@@ -3081,7 +3276,7 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "insert own funding_account_balance_events",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3089,7 +3284,7 @@
                 "public"
             ],
             "tabla": "funding_account_balance_events",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "SELECT",
             "esquema": "public",
             "politica": "select own funding_account_balance_events",
@@ -3101,7 +3296,7 @@
                 "public"
             ],
             "tabla": "funding_accounts",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "DELETE",
             "esquema": "public",
             "politica": "delete own funding_accounts",
@@ -3117,7 +3312,7 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "insert own funding_accounts",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3125,7 +3320,7 @@
                 "public"
             ],
             "tabla": "funding_accounts",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "SELECT",
             "esquema": "public",
             "politica": "select own funding_accounts",
@@ -3137,11 +3332,11 @@
                 "public"
             ],
             "tabla": "funding_accounts",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "UPDATE",
             "esquema": "public",
             "politica": "update own funding_accounts",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3149,11 +3344,35 @@
                 "public"
             ],
             "tabla": "funding_payouts",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "DELETE",
             "esquema": "public",
             "politica": "delete own funding_payouts",
             "with_check": null
+        },
+        {
+            "tipo": "RESTRICTIVE",
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "funding_payouts",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "funding_payouts own account",
+            "with_check": "((funding_account_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM funding_accounts f\n  WHERE ((f.id = funding_payouts.funding_account_id) AND (f.user_id = ( SELECT auth.uid() AS uid))))))"
+        },
+        {
+            "tipo": "RESTRICTIVE",
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "funding_payouts",
+            "using": "true",
+            "comando": "UPDATE",
+            "esquema": "public",
+            "politica": "funding_payouts own account update",
+            "with_check": "((funding_account_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM funding_accounts f\n  WHERE ((f.id = funding_payouts.funding_account_id) AND (f.user_id = ( SELECT auth.uid() AS uid))))))"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3165,7 +3384,7 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "insert own funding_payouts",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3173,7 +3392,7 @@
                 "public"
             ],
             "tabla": "funding_payouts",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "SELECT",
             "esquema": "public",
             "politica": "select own funding_payouts",
@@ -3189,7 +3408,7 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "insert own goal_notes",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3197,7 +3416,7 @@
                 "public"
             ],
             "tabla": "goal_notes",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "SELECT",
             "esquema": "public",
             "politica": "select own goal_progress_events",
@@ -3209,7 +3428,7 @@
                 "public"
             ],
             "tabla": "journal_entries",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "DELETE",
             "esquema": "public",
             "politica": "delete own journal_entries",
@@ -3225,7 +3444,7 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "insert own journal_entries",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3233,7 +3452,7 @@
                 "public"
             ],
             "tabla": "journal_entries",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "SELECT",
             "esquema": "public",
             "politica": "select own journal_entries",
@@ -3245,7 +3464,7 @@
                 "public"
             ],
             "tabla": "journal_entries",
-            "using": "(EXISTS ( SELECT 1\n   FROM journal_shares js\n  WHERE ((js.journal_entry_id = journal_entries.id) AND (js.to_user = auth.uid()))))",
+            "using": "(EXISTS ( SELECT 1\n   FROM journal_shares js\n  WHERE ((js.journal_entry_id = journal_entries.id) AND (js.to_user = ( SELECT auth.uid() AS uid)))))",
             "comando": "SELECT",
             "esquema": "public",
             "politica": "shared entries readable by recipient",
@@ -3257,11 +3476,11 @@
                 "public"
             ],
             "tabla": "journal_entries",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "UPDATE",
             "esquema": "public",
             "politica": "update own journal_entries",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3269,11 +3488,11 @@
                 "public"
             ],
             "tabla": "journal_entries",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "ALL",
             "esquema": "public",
             "politica": "users manage their own journal entries",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3281,7 +3500,7 @@
                 "public"
             ],
             "tabla": "journal_funding_accounts",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "DELETE",
             "esquema": "public",
             "politica": "delete own journal_funding_accounts",
@@ -3297,7 +3516,31 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "insert own journal_funding_accounts",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+        },
+        {
+            "tipo": "RESTRICTIVE",
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "journal_funding_accounts",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "journal_funding_accounts own journal and account",
+            "with_check": "((EXISTS ( SELECT 1\n   FROM journal_entries j\n  WHERE ((j.id = journal_funding_accounts.journal_entry_id) AND (j.user_id = ( SELECT auth.uid() AS uid))))) AND (EXISTS ( SELECT 1\n   FROM funding_accounts f\n  WHERE ((f.id = journal_funding_accounts.funding_account_id) AND (f.user_id = ( SELECT auth.uid() AS uid))))))"
+        },
+        {
+            "tipo": "RESTRICTIVE",
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "journal_funding_accounts",
+            "using": "true",
+            "comando": "UPDATE",
+            "esquema": "public",
+            "politica": "journal_funding_accounts own journal and account update",
+            "with_check": "((EXISTS ( SELECT 1\n   FROM journal_entries j\n  WHERE ((j.id = journal_funding_accounts.journal_entry_id) AND (j.user_id = ( SELECT auth.uid() AS uid))))) AND (EXISTS ( SELECT 1\n   FROM funding_accounts f\n  WHERE ((f.id = journal_funding_accounts.funding_account_id) AND (f.user_id = ( SELECT auth.uid() AS uid))))))"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3305,7 +3548,7 @@
                 "public"
             ],
             "tabla": "journal_funding_accounts",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "SELECT",
             "esquema": "public",
             "politica": "select own journal_funding_accounts",
@@ -3321,7 +3564,7 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "create shares with accepted friends",
-            "with_check": "((auth.uid() = from_user) AND (EXISTS ( SELECT 1\n   FROM journal_entries je\n  WHERE ((je.id = journal_shares.journal_entry_id) AND (je.user_id = auth.uid())))) AND (EXISTS ( SELECT 1\n   FROM friend_requests fr\n  WHERE ((fr.status = 'accepted'::text) AND (((fr.from_user = auth.uid()) AND (fr.to_user = journal_shares.to_user)) OR ((fr.to_user = auth.uid()) AND (fr.from_user = journal_shares.to_user)))))))"
+            "with_check": "((( SELECT auth.uid() AS uid) = from_user) AND (EXISTS ( SELECT 1\n   FROM journal_entries je\n  WHERE ((je.id = journal_shares.journal_entry_id) AND (je.user_id = ( SELECT auth.uid() AS uid))))) AND (EXISTS ( SELECT 1\n   FROM friend_requests fr\n  WHERE ((fr.status = 'accepted'::text) AND (((fr.from_user = ( SELECT auth.uid() AS uid)) AND (fr.to_user = journal_shares.to_user)) OR ((fr.to_user = ( SELECT auth.uid() AS uid)) AND (fr.from_user = journal_shares.to_user)))))))"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3329,7 +3572,7 @@
                 "public"
             ],
             "tabla": "journal_shares",
-            "using": "(auth.uid() = from_user)",
+            "using": "(( SELECT auth.uid() AS uid) = from_user)",
             "comando": "DELETE",
             "esquema": "public",
             "politica": "delete own shares",
@@ -3341,7 +3584,7 @@
                 "public"
             ],
             "tabla": "journal_shares",
-            "using": "((auth.uid() = from_user) OR (auth.uid() = to_user))",
+            "using": "((( SELECT auth.uid() AS uid) = from_user) OR (( SELECT auth.uid() AS uid) = to_user))",
             "comando": "SELECT",
             "esquema": "public",
             "politica": "view own shares",
@@ -3353,11 +3596,11 @@
                 "public"
             ],
             "tabla": "journal_templates",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "ALL",
             "esquema": "public",
             "politica": "users manage their own journal template",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3369,7 +3612,7 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "insert own medal_unlocks",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3377,7 +3620,7 @@
                 "public"
             ],
             "tabla": "medal_unlocks",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "SELECT",
             "esquema": "public",
             "politica": "select own medal_unlocks",
@@ -3389,11 +3632,11 @@
                 "public"
             ],
             "tabla": "omega_briefings",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "UPDATE",
             "esquema": "public",
             "politica": "acknowledge own omega_briefings",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3405,7 +3648,7 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "insert own omega_briefings",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3413,7 +3656,7 @@
                 "public"
             ],
             "tabla": "omega_briefings",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "SELECT",
             "esquema": "public",
             "politica": "select own omega_briefings",
@@ -3425,11 +3668,11 @@
                 "public"
             ],
             "tabla": "omega_briefings",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "UPDATE",
             "esquema": "public",
             "politica": "update own omega_briefings",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3437,11 +3680,35 @@
                 "public"
             ],
             "tabla": "operation_funding_accounts",
-            "using": "(auth.uid() = ( SELECT operations.user_id\n   FROM operations\n  WHERE (operations.id = operation_funding_accounts.operation_id)))",
+            "using": "(( SELECT auth.uid() AS uid) = ( SELECT operations.user_id\n   FROM operations\n  WHERE (operations.id = operation_funding_accounts.operation_id)))",
             "comando": "ALL",
             "esquema": "public",
             "politica": "manage own operation_funding_accounts",
-            "with_check": "(auth.uid() = ( SELECT operations.user_id\n   FROM operations\n  WHERE (operations.id = operation_funding_accounts.operation_id)))"
+            "with_check": "(( SELECT auth.uid() AS uid) = ( SELECT operations.user_id\n   FROM operations\n  WHERE (operations.id = operation_funding_accounts.operation_id)))"
+        },
+        {
+            "tipo": "RESTRICTIVE",
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "operation_funding_accounts",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "operation_funding_accounts own account insert",
+            "with_check": "(EXISTS ( SELECT 1\n   FROM funding_accounts f\n  WHERE ((f.id = operation_funding_accounts.funding_account_id) AND (f.user_id = ( SELECT auth.uid() AS uid)))))"
+        },
+        {
+            "tipo": "RESTRICTIVE",
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "operation_funding_accounts",
+            "using": "true",
+            "comando": "UPDATE",
+            "esquema": "public",
+            "politica": "operation_funding_accounts own account update",
+            "with_check": "(EXISTS ( SELECT 1\n   FROM funding_accounts f\n  WHERE ((f.id = operation_funding_accounts.funding_account_id) AND (f.user_id = ( SELECT auth.uid() AS uid)))))"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3449,11 +3716,11 @@
                 "public"
             ],
             "tabla": "operations",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "ALL",
             "esquema": "public",
             "politica": "own operations",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3461,7 +3728,7 @@
                 "public"
             ],
             "tabla": "operations",
-            "using": "(EXISTS ( SELECT 1\n   FROM journal_shares js\n  WHERE ((js.journal_entry_id = operations.journal_entry_id) AND (js.to_user = auth.uid()))))",
+            "using": "(EXISTS ( SELECT 1\n   FROM journal_shares js\n  WHERE ((js.journal_entry_id = operations.journal_entry_id) AND (js.to_user = ( SELECT auth.uid() AS uid)))))",
             "comando": "SELECT",
             "esquema": "public",
             "politica": "shared operations readable by recipient",
@@ -3473,11 +3740,35 @@
                 "public"
             ],
             "tabla": "post_session_responses",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "ALL",
             "esquema": "public",
             "politica": "Users can manage their own post_session_responses",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+        },
+        {
+            "tipo": "RESTRICTIVE",
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "post_session_responses",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "post_session_responses insert own journal",
+            "with_check": "((journal_entry_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM journal_entries j\n  WHERE ((j.id = post_session_responses.journal_entry_id) AND (j.user_id = ( SELECT auth.uid() AS uid))))))"
+        },
+        {
+            "tipo": "RESTRICTIVE",
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "post_session_responses",
+            "using": "true",
+            "comando": "UPDATE",
+            "esquema": "public",
+            "politica": "post_session_responses update own journal",
+            "with_check": "((journal_entry_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM journal_entries j\n  WHERE ((j.id = post_session_responses.journal_entry_id) AND (j.user_id = ( SELECT auth.uid() AS uid))))))"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3485,22 +3776,22 @@
                 "public"
             ],
             "tabla": "pre_session_responses",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "ALL",
             "esquema": "public",
             "politica": "Users can manage their own pre_session_responses",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         },
         {
             "tipo": "PERMISSIVE",
             "roles": [
-                "public"
+                "authenticated"
             ],
             "tabla": "profiles",
-            "using": "(auth.role() = 'authenticated'::text)",
+            "using": "((id = ( SELECT auth.uid() AS uid)) OR (EXISTS ( SELECT 1\n   FROM friend_requests fr\n  WHERE ((fr.status = ANY (ARRAY['pending'::text, 'accepted'::text])) AND (((fr.from_user = ( SELECT auth.uid() AS uid)) AND (fr.to_user = profiles.id)) OR ((fr.to_user = ( SELECT auth.uid() AS uid)) AND (fr.from_user = profiles.id)))))) OR (EXISTS ( SELECT 1\n   FROM agora_members m1\n  WHERE ((m1.user_id = ( SELECT auth.uid() AS uid)) AND is_agora_member(m1.agora_id, profiles.id)))) OR (EXISTS ( SELECT 1\n   FROM (agora_join_requests r\n     JOIN agoras a ON ((a.id = r.agora_id)))\n  WHERE ((a.owner_id = ( SELECT auth.uid() AS uid)) AND (r.user_id = profiles.id)))))",
             "comando": "SELECT",
             "esquema": "public",
-            "politica": "profiles are viewable by any authenticated user",
+            "politica": "profiles viewable by related users",
             "with_check": null
         },
         {
@@ -3509,11 +3800,11 @@
                 "public"
             ],
             "tabla": "profiles",
-            "using": "(auth.uid() = id)",
+            "using": "(( SELECT auth.uid() AS uid) = id)",
             "comando": "UPDATE",
             "esquema": "public",
             "politica": "users can update own profile",
-            "with_check": "(auth.uid() = id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = id)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3521,11 +3812,11 @@
                 "public"
             ],
             "tabla": "profiles",
-            "using": "(auth.uid() = id)",
+            "using": "(( SELECT auth.uid() AS uid) = id)",
             "comando": "UPDATE",
             "esquema": "public",
             "politica": "users manage their own profile",
-            "with_check": "(auth.uid() = id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = id)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3533,23 +3824,23 @@
                 "public"
             ],
             "tabla": "trading_plan",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "ALL",
             "esquema": "public",
             "politica": "users manage their own trading plan",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         },
         {
             "tipo": "PERMISSIVE",
             "roles": [
-                "public"
+                "authenticated"
             ],
             "tabla": "virtus_events",
-            "using": "(auth.uid() = user_id)",
-            "comando": "ALL",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
+            "comando": "SELECT",
             "esquema": "public",
-            "politica": "own virtus events",
-            "with_check": "(auth.uid() = user_id)"
+            "politica": "select own virtus events",
+            "with_check": null
         },
         {
             "tipo": "PERMISSIVE",
@@ -3557,23 +3848,35 @@
                 "public"
             ],
             "tabla": "weekday_playbook",
-            "using": "(auth.uid() = user_id)",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
             "comando": "ALL",
             "esquema": "public",
             "politica": "users manage their own playbook",
-            "with_check": "(auth.uid() = user_id)"
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
         },
         {
             "tipo": "PERMISSIVE",
             "roles": [
-                "public"
+                "authenticated"
             ],
             "tabla": "weekly_missions",
-            "using": "(auth.uid() = user_id)",
-            "comando": "ALL",
+            "using": null,
+            "comando": "INSERT",
             "esquema": "public",
-            "politica": "own weekly missions",
-            "with_check": "(auth.uid() = user_id)"
+            "politica": "insert own weekly missions",
+            "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
+                "authenticated"
+            ],
+            "tabla": "weekly_missions",
+            "using": "(( SELECT auth.uid() AS uid) = user_id)",
+            "comando": "SELECT",
+            "esquema": "public",
+            "politica": "select own weekly missions",
+            "with_check": null
         },
         {
             "tipo": "PERMISSIVE",
@@ -3581,7 +3884,7 @@
                 "public"
             ],
             "tabla": "objects",
-            "using": "((bucket_id = 'agora-files'::text) AND (((storage.foldername(name))[1])::uuid IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE ((agora_members.user_id = auth.uid()) AND (agora_members.role = 'admin'::text)))))",
+            "using": "((bucket_id = 'agora-files'::text) AND (((storage.foldername(name))[1])::uuid IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE ((agora_members.user_id = ( SELECT auth.uid() AS uid)) AND (agora_members.role = 'admin'::text)))))",
             "comando": "DELETE",
             "esquema": "storage",
             "politica": "agora_files_storage_admin_delete",
@@ -3593,7 +3896,7 @@
                 "public"
             ],
             "tabla": "objects",
-            "using": "((bucket_id = 'agora-files'::text) AND ((owner = auth.uid()) OR (((storage.foldername(name))[1])::uuid IN ( SELECT agoras.id\n   FROM agoras\n  WHERE (agoras.owner_id = auth.uid())))))",
+            "using": "((bucket_id = 'agora-files'::text) AND ((owner = ( SELECT auth.uid() AS uid)) OR (((storage.foldername(name))[1])::uuid IN ( SELECT agoras.id\n   FROM agoras\n  WHERE (agoras.owner_id = ( SELECT auth.uid() AS uid))))))",
             "comando": "DELETE",
             "esquema": "storage",
             "politica": "agora_files_storage_delete",
@@ -3609,7 +3912,7 @@
             "comando": "INSERT",
             "esquema": "storage",
             "politica": "agora_files_storage_insert",
-            "with_check": "((bucket_id = 'agora-files'::text) AND (((storage.foldername(name))[1])::uuid IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE (agora_members.user_id = auth.uid()))))"
+            "with_check": "((bucket_id = 'agora-files'::text) AND (((storage.foldername(name))[1])::uuid IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE (agora_members.user_id = ( SELECT auth.uid() AS uid)))))"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3617,7 +3920,7 @@
                 "public"
             ],
             "tabla": "objects",
-            "using": "((bucket_id = 'agora-files'::text) AND (((storage.foldername(name))[1])::uuid IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE (agora_members.user_id = auth.uid()))))",
+            "using": "((bucket_id = 'agora-files'::text) AND (((storage.foldername(name))[1])::uuid IN ( SELECT agora_members.agora_id\n   FROM agora_members\n  WHERE (agora_members.user_id = ( SELECT auth.uid() AS uid)))))",
             "comando": "SELECT",
             "esquema": "storage",
             "politica": "agora_files_storage_select",
@@ -3629,7 +3932,7 @@
                 "public"
             ],
             "tabla": "objects",
-            "using": "((bucket_id = 'journal-screenshots'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))",
+            "using": "((bucket_id = 'journal-screenshots'::text) AND ((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text))",
             "comando": "DELETE",
             "esquema": "storage",
             "politica": "own screenshots delete",
@@ -3645,7 +3948,7 @@
             "comando": "INSERT",
             "esquema": "storage",
             "politica": "own screenshots insert",
-            "with_check": "((bucket_id = 'journal-screenshots'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))"
+            "with_check": "((bucket_id = 'journal-screenshots'::text) AND ((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text))"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3653,7 +3956,7 @@
                 "public"
             ],
             "tabla": "objects",
-            "using": "((bucket_id = 'journal-screenshots'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))",
+            "using": "((bucket_id = 'journal-screenshots'::text) AND ((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text))",
             "comando": "SELECT",
             "esquema": "storage",
             "politica": "own screenshots read",
@@ -3662,10 +3965,22 @@
         {
             "tipo": "PERMISSIVE",
             "roles": [
+                "authenticated"
+            ],
+            "tabla": "objects",
+            "using": "((bucket_id = 'journal-screenshots'::text) AND (EXISTS ( SELECT 1\n   FROM (journal_entries je\n     JOIN journal_shares js ON ((js.journal_entry_id = je.id)))\n  WHERE (((je.user_id)::text = (storage.foldername(objects.name))[1]) AND ((je.entry_date)::text = (storage.foldername(objects.name))[2]) AND (js.to_user = ( SELECT auth.uid() AS uid))))))",
+            "comando": "SELECT",
+            "esquema": "storage",
+            "politica": "shared screenshots readable by recipient",
+            "with_check": null
+        },
+        {
+            "tipo": "PERMISSIVE",
+            "roles": [
                 "public"
             ],
             "tabla": "objects",
-            "using": "((bucket_id = 'journal-screenshots'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))",
+            "using": "((bucket_id = 'journal-screenshots'::text) AND ((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text))",
             "comando": "DELETE",
             "esquema": "storage",
             "politica": "users delete their own screenshots",
@@ -3681,7 +3996,7 @@
             "comando": "INSERT",
             "esquema": "storage",
             "politica": "users upload their own screenshots",
-            "with_check": "((bucket_id = 'journal-screenshots'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))"
+            "with_check": "((bucket_id = 'journal-screenshots'::text) AND ((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text))"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3689,7 +4004,7 @@
                 "public"
             ],
             "tabla": "objects",
-            "using": "((bucket_id = 'journal-screenshots'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text))",
+            "using": "((bucket_id = 'journal-screenshots'::text) AND ((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text))",
             "comando": "SELECT",
             "esquema": "storage",
             "politica": "users view their own screenshots",
@@ -3726,6 +4041,6 @@
             "extension": "vector"
         }
     ],
-    "exportado_en": "2026-12-08T16:14:11.153798+00:00",
+    "exportado_en": "2026-12-11T15:07:21.07673+00:00",
     "permisos_tablas": null
 }

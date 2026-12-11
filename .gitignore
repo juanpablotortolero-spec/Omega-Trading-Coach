@@ -4,3 +4,7 @@
 .env
 .env.*
 node_modules/
+
+# Archivos de estado del CLI de Supabase (project-ref, URL del pooler): no se comparten.
+supabase/.temp/
+**/supabase/.temp/

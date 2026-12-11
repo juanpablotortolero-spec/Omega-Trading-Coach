@@ -31,10 +31,14 @@ export function tallyLabels(lists: string[][], limit = 5): { label: string; coun
 
 /** Clave de semana ISO-ish (lunes de esa semana, YYYY-MM-DD) — agrupa por semana calendario real. */
 export function weekBucketKey(dateStr: string): string {
+  // Mismo cálculo que getWeekBounds de calendar.ts, sin importarlo: los tests
+  // corren con node --test, que no resuelve imports sin extensión. Se arma
+  // con los campos locales; toISOString() pasaba a UTC y podía caer en el
+  // domingo anterior lejos de UTC (auditoría B7).
   const date = new Date(`${dateStr}T12:00:00`);
-  const mondayOffset = (date.getDay() + 6) % 7;
-  date.setDate(date.getDate() - mondayOffset);
-  return date.toISOString().slice(0, 10);
+  date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 export function monthBucketKey(dateStr: string): string {
