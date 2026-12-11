@@ -16,8 +16,14 @@
 --   where perfil_psicologico_actual is distinct from
 --     'Iniciando registro de patrones psicológicos. Sin datos históricos suficientes todavía.';
 --
+-- Volver atrás, exacto (todas las filas tenían el default):
+--   alter table public.profiles add column perfil_psicologico_actual text
+--     default 'Iniciando registro de patrones psicológicos. Sin datos históricos suficientes todavía.';
+--
 -- Seguro de repetir: si la columna ya no existe, no hace nada.
 -- Después: regenerar database.types.ts (docs/OPERACIONES.md §8).
+
+begin;
 
 set local lock_timeout = '5s';
 
@@ -30,6 +36,9 @@ begin
     where table_schema = 'public' and table_name = 'profiles'
       and column_name = 'perfil_psicologico_actual'
   ) then
+    -- Bloquea la tabla antes de contar: así nadie escribe un valor entre la
+    -- comprobación y el borrado (y lock_timeout cubre todo el bloque).
+    lock table public.profiles in access exclusive mode;
     execute $q$
       select count(*) from public.profiles
       where perfil_psicologico_actual is distinct from
@@ -42,3 +51,5 @@ begin
   end if;
 end;
 $$;
+
+commit;

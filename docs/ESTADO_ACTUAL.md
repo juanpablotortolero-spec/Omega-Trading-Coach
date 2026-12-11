@@ -20,7 +20,8 @@
 - **[C] Consultado (solo lectura, 11/12/2026).** 5 perfiles, todos con el texto por defecto (nunca guardó datos reales); ninguna función, política ni trigger la usa; la app tampoco.
 - **[C] Decisión B7 (Ricardo, 11/12/2026).** "Hoy" sigue siendo la hora local del dispositivo; no se guarda zona en `profiles`. Tras el PR 26 todos los cálculos de fecha usan la hora local.
 - **[C] Pruebas.** Réplica local en Postgres 16: con un valor propio falla sin borrar; con el default, borra; segunda corrida sin errores.
-- **[P] Pendiente.** Aplicar el SQL (Ricardo) y regenerar `database.types.ts` (OPERACIONES §8).
+- **[C] Revisión.** Revisión con contexto limpio: default idéntico al de la base y nada depende de la columna. Corregido: bloqueo de la tabla antes de contar, `begin`/`commit` explícitos y vuelta atrás exacta en el comentario.
+- **[P] Pendiente.** Aplicar el SQL (Ricardo), regenerar `database.types.ts` (OPERACIONES §8) y volver a exportar `supabase/esquema/esquema-produccion.json` (es del 8/12; OPERACIONES §6).
 
 ## Borrar restos de la IA en la base (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
 
