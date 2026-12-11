@@ -52,10 +52,50 @@ const BLOCKED_AGORA_EXTENSIONS = new Set([
 ]);
 
 /**
- * Extensiones de imagen aceptadas cuando el navegador no informa el tipo
- * (pasa con algunos .webp o .avif en Windows).
+ * Tipos de imagen que acepta el bucket journal-screenshots
+ * (allowed_mime_types en supabase/sql/2026-12-08-seguridad-esquema.sql). Si
+ * cambian allí, hay que cambiarlos aquí: un tipo que la app acepta y el
+ * bucket no termina en un error confuso de Storage al subir.
+ * storageRules.test.ts compara las dos listas.
  */
-const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'heic', 'bmp']);
+export const SCREENSHOT_MIME_TYPES = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'image/heic',
+  'image/heif',
+  'image/avif',
+] as const;
+
+/**
+ * Tipo según la extensión, para cuando el navegador no informa el tipo (pasa
+ * con algunos .webp, .avif o .heic en Windows) o informa uno no estándar.
+ */
+const SCREENSHOT_MIME_BY_EXTENSION: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  avif: 'image/avif',
+};
+
+/** Alias que algunos navegadores usan en lugar del tipo estándar. */
+const MIME_ALIASES: Record<string, string> = { 'image/jpg': 'image/jpeg', 'image/pjpeg': 'image/jpeg' };
+
+/**
+ * Tipo con el que se sube una captura, o null si el bucket no lo aceptaría.
+ * Storage guarda el tipo del propio archivo, así que la app lo corrige antes
+ * de subir cuando falta o viene con un alias.
+ */
+export function screenshotContentType(file: { name: string; type: string }): string | null {
+  const reported = file.type.trim().toLowerCase();
+  const type = reported ? (MIME_ALIASES[reported] ?? reported) : SCREENSHOT_MIME_BY_EXTENSION[fileExtension(file.name)];
+  return type && (SCREENSHOT_MIME_TYPES as readonly string[]).includes(type) ? type : null;
+}
 
 /** Extensión en minúsculas, solo letras y números, o '' si no tiene una válida. */
 export function fileExtension(name: string): string {
@@ -77,14 +117,10 @@ export type UploadCheck = { ok: true } | { ok: false; message: string };
 
 type FileInfo = { name: string; type: string; size: number };
 
-/** Una captura tiene que ser una imagen (no SVG) y no pasar el tamaño máximo. */
+/** Una captura tiene que ser de un tipo que acepte el bucket y no pasar el tamaño máximo. */
 export function checkScreenshotFile(file: FileInfo): UploadCheck {
-  const type = file.type.toLowerCase();
-  const isImage = type
-    ? type.startsWith('image/') && type !== 'image/svg+xml'
-    : IMAGE_EXTENSIONS.has(fileExtension(file.name));
-  if (!isImage) {
-    return { ok: false, message: 'La captura tiene que ser una imagen (PNG, JPG, WEBP o GIF).' };
+  if (!screenshotContentType(file)) {
+    return { ok: false, message: 'La captura tiene que ser una imagen PNG, JPG, WEBP, GIF, HEIC o AVIF.' };
   }
   if (file.size > MAX_SCREENSHOT_BYTES) {
     return { ok: false, message: 'La captura pesa más de 10 MB.' };
@@ -94,8 +130,10 @@ export function checkScreenshotFile(file: FileInfo): UploadCheck {
 
 /**
  * Un archivo de Ágora no puede ser una página o un ejecutable ni pasar el
- * máximo. Es solo una ayuda en el navegador: el límite real tendría que ir en
- * la configuración del bucket (allowed_mime_types, file_size_limit).
+ * máximo. El tamaño también lo limita el bucket (file_size_limit en
+ * supabase/sql/2026-12-11-limite-bucket-agoras.sql, el mismo valor que
+ * MAX_AGORA_FILE_BYTES). Los tipos bloqueados solo se revisan aquí: el bucket
+ * solo admite una lista de tipos permitidos, no de prohibidos.
  */
 export function checkAgoraFile(file: FileInfo): UploadCheck {
   if (BLOCKED_AGORA_MIME_TYPES.has(file.type.toLowerCase()) || BLOCKED_AGORA_EXTENSIONS.has(fileExtension(file.name))) {

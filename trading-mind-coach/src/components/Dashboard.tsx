@@ -176,7 +176,7 @@ function Dashboard() {
         await awardWeeklyMissions(user!.id, weekStart, weekly);
         const [completedKeys, total] = await Promise.all([
           getCompletedWeeklyMissionKeys(user!.id, weekStart),
-          getVirtusTotal(user!.id),
+          getVirtusTotal(),
         ]);
 
         if (cancelled) return;

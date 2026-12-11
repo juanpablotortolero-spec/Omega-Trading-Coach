@@ -3,7 +3,7 @@
 // querer, estos tests lo avisan.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { currentStage, rankPenaltyMultiplier, stageBadges, stageProgressPct } from './virtus.ts';
+import { currentStage, parseVirtusTotal, rankPenaltyMultiplier, stageBadges, stageProgressPct } from './virtus.ts';
 
 test('los 5 rangos están en orden y con sus puntos mínimos', () => {
   assert.deepEqual(
@@ -48,4 +48,16 @@ test('rankPenaltyMultiplier: mayor rango, mayor castigo; nivel desconocido = 1',
     [...multipliers].sort((a, b) => a - b),
     multipliers,
   );
+});
+
+test('parseVirtusTotal: acepta número, texto y vacío; rechaza lo demás', () => {
+  assert.equal(parseVirtusTotal(3000), 3000);
+  assert.equal(parseVirtusTotal('3000'), 3000);
+  assert.equal(parseVirtusTotal(-150), -150);
+  assert.equal(parseVirtusTotal(null), 0);
+  assert.equal(parseVirtusTotal(undefined), 0);
+  assert.throws(() => parseVirtusTotal('abc'));
+  assert.throws(() => parseVirtusTotal(12.5));
+  assert.throws(() => parseVirtusTotal({ total: 1 }));
+  assert.throws(() => parseVirtusTotal(''));
 });

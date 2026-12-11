@@ -1338,6 +1338,7 @@ export type Database = {
         Args: { target_user: string }
         Returns: string
       }
+      get_my_virtus_total: { Args: Record<PropertyKey, never>; Returns: number }
       is_agora_member: {
         Args: { target_agora: string; target_user: string }
         Returns: boolean
@@ -1377,6 +1378,8 @@ export type Database = {
       }
       virtus_quiz_completed: { Args: { p_quiz: Json }; Returns: boolean }
       virtus_seal_base_points: { Args: { p_label: string }; Returns: number }
+      virtus_stage_for_points: { Args: { p_points: number }; Returns: string }
+      virtus_total_points: { Args: { p_user: string }; Returns: number }
     }
     Enums: {
       [_ in never]: never

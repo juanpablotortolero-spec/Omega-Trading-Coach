@@ -42,7 +42,7 @@ function Perfil() {
     try {
       const [profile, total, delta] = await Promise.all([
         getMyProfile(user.id),
-        getVirtusTotal(user.id),
+        getVirtusTotal(),
         getTodaySessionVirtusDelta(user.id, todayIso()),
       ]);
       const peak = await getVirtusPeak(user.id, total);
