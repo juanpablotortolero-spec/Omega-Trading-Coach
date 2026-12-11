@@ -13,6 +13,13 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Quitar el aviso al dueño de las reglas (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-htgqqp` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** El dueño le dio a Ricardo control total para mejorar el proyecto. Las reglas ya no piden avisar al dueño ni su visto bueno.
+- **[C] Cambios.** `CLAUDE.md` §6.7 (borrar tablas o columnas con datos lo aprueba Ricardo), §9 (Ricardo responsable técnico y nota del 11/12), §10 (publicar en `main`: solo el dueño avisa a Ricardo), §16; `docs/FLUJO_DE_RAMAS.md`, `docs/OPERACIONES.md` §2, §3 y §5, `docs/PIRAMIDE_TESTING.md`. Se mantiene traer `desarrollo` antes de cada tarea y que el SQL lo aplica una persona a mano.
+- **[P] No ejecutado.** Comprobaciones de la app: el PR solo cambia documentación.
+- **Siguiente paso.** Ricardo revisa y mergea a `desarrollo`.
+
 ## Quitar la columna `perfil_psicologico_actual` y cerrar B7 (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Objetivo.** Último resto de la IA en la base y cierre de B7.

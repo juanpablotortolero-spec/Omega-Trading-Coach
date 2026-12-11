@@ -170,7 +170,7 @@ Hoy **no** hay carpeta `supabase/migrations/` ni entorno de desarrollo separado:
 4. El PR que trae un `.sql` lo dice claramente en la descripción ("**Toca la base de datos: sí**") y explica en qué orden se aplica respecto del merge.
 5. Claude revisa el SQL con cuidado y se recomienda que el otro colaborador también lo mire. Lo aplica en el SQL Editor quien abrió el PR (nunca Claude). Un PR cuyo código depende de un SQL no se mergea hasta que ese SQL esté aplicado.
 6. Toda tabla con datos de usuario tiene RLS activado y políticas que limitan cada fila a su dueño (`user_id = auth.uid()`). Si el cliente necesita escribir en una tabla, la política de `insert`/`update` tiene que existir (ver `supabase/fix_briefing_rls.sql` como ejemplo).
-7. Nunca borres tablas ni columnas con datos sin que el dueño del proyecto lo apruebe por escrito; prefiere renombrar o dejar de usar.
+7. Nunca borres tablas ni columnas con datos sin que Ricardo lo apruebe por escrito en la conversación, porque el borrado no se puede deshacer; prefiere renombrar o dejar de usar. Con una tabla o columna vacía basta revisarlo en el PR.
 8. Los Previews de Vercel probablemente usan la **misma base de producción**. Probar un Preview escribe datos reales: usa una cuenta de prueba.
 
 ## 7. Seguridad
@@ -209,9 +209,11 @@ La guía completa está en `trading-mind-coach/.claude/CLAUDE_INSTRUCTIONS.md`. 
 | Persona | GitHub | Rol |
 |---|---|---|
 | **Dueño del proyecto** (mantenedor principal) | `juanpablotortolero-spec` | No es técnico. Desarrolla apoyándose en Claude: pide cambios, abre PRs, prueba el Preview de Vercel y hace merge. |
-| **Ricardo** (colaborador) | `ricarditodev` | Desarrollador con base técnica. Desarrolla apoyándose en Claude: abre PRs, revisa código y hace merge. |
+| **Ricardo** (responsable técnico) | `ricarditodev` | Desarrollador con base técnica. Desarrolla apoyándose en Claude: abre PRs, revisa código, hace merge y publica en producción. |
 
-Los dos usan Claude Code, cada uno en su copia local del repo, y **los dos tienen los mismos permisos**: cada uno puede hacer los cambios que crea convenientes, abrir PRs y hacer merge de sus PRs. No hay un único aprobador.
+Los dos usan Claude Code, cada uno en su copia local del repo, y **los dos tienen los mismos permisos**: cada uno puede hacer los cambios que crea convenientes, abrir PRs y hacer merge de sus PRs.
+
+Desde el 11/12/2026 el dueño le dio a Ricardo control total para mejorar el proyecto según su criterio: lo que Ricardo decide (publicar `desarrollo` en `main`, borrar datos, dependencias nuevas, cambios de Virtus o P&L) no necesita aviso ni visto bueno del dueño. El dueño sigue haciendo cambios, así que traer `desarrollo` antes de cada tarea (sección 10) sigue valiendo.
 
 ### Cómo saber con quién hablas
 
@@ -283,7 +285,7 @@ Los dos están haciendo cambios **en paralelo**, así que `desarrollo` cambia se
 ### Publicar en producción (`desarrollo` → `main`)
 
 1. Cuando `desarrollo` tiene un conjunto de cambios listo, cualquiera de los dos abre un PR **de `desarrollo` a `main`**. Su descripción lista los PRs que incluye y los `.sql` que necesitan estar aplicados.
-2. Se prueba el Preview de `desarrollo` (o del PR) con una cuenta de prueba. **Avisar al otro antes de mergear**: ese merge publica también su trabajo.
+2. Se prueba el Preview de `desarrollo` (o del PR) con una cuenta de prueba. Si publica el dueño, antes avisa a Ricardo, porque ese merge publica también su trabajo y Ricardo es quien responde por producción. Si publica Ricardo, no hace falta avisar al dueño.
 3. Merge con **"Create a merge commit"** (no squash), para que `desarrollo` y `main` sigan compartiendo historia. **No se borra `desarrollo`.**
 4. Si algo sale mal en producción: rollback desde Vercel al despliegue anterior y un `hotfix/` (ver `docs/FLUJO_DE_RAMAS.md`).
 
@@ -294,7 +296,7 @@ Los dos están haciendo cambios **en paralelo**, así que `desarrollo` cambia se
 | Visual o funcional | Quien abrió el PR | Claude (revisión de la sección 13) antes de pasar a listo | Quien abrió el PR, a `desarrollo` |
 | Base de datos (SQL), auth o borrado de datos | Quien abrió el PR | Claude, con la revisión con contexto limpio del paso 4 de la sección 13; recomendable que el otro también lo mire | Quien abrió el PR, después de aplicar el SQL |
 | Solo documentación | No hace falta | Claude | Quien abrió el PR, a `desarrollo` |
-| Publicar `desarrollo` → `main` | Quien abre ese PR | Claude revisa que no falte ningún SQL | Quien abrió el PR, después de avisar al otro |
+| Publicar `desarrollo` → `main` | Quien abre ese PR | Claude revisa que no falte ningún SQL | Quien abrió el PR (el dueño, después de avisar a Ricardo) |
 
 Cualquiera de los dos puede pedir la opinión del otro en un PR, pero no es obligatorio. No mergees PRs del otro salvo que él lo pida.
 
@@ -307,7 +309,7 @@ Claude **puede hacer el merge** de un PR a `desarrollo` (en sesión local o en u
 3. Que `npm run build` pasó en el último commit (o que el PR es solo de documentación o configuración y no toca la app) y que el check de Vercel no está en rojo.
 4. Que la revisión de la sección 13 está hecha y, si el PR trae `.sql`, que quien le habla confirmó que ya está aplicado.
 
-Merge con squash y borrando la rama: `gh pr merge <número> --squash --delete-branch` (o la API de GitHub con `merge_method=squash`). Si algo de la lista falla, no mergea y explica qué falta. No mergea a `main` sin que quien le habla lo pida explícitamente para ese PR y confirme que avisó al otro.
+Merge con squash y borrando la rama: `gh pr merge <número> --squash --delete-branch` (o la API de GitHub con `merge_method=squash`). Si algo de la lista falla, no mergea y explica qué falta. No mergea a `main` sin que quien le habla lo pida explícitamente para ese PR; si es el dueño, además confirma que avisó a Ricardo.
 
 ### Cómo no pisarse trabajando en paralelo
 
@@ -397,5 +399,5 @@ Rige para código **nuevo o tocado**. Modelos a imitar: `src/lib/tradeMetrics.ts
 ### Código heredado
 
 - No reordenarlo ni reformatearlo por estética ni como parte de otra tarea: mejorarlo solo cuando una tarea lo toca, con cambios pequeños y su test.
-- `api.ts`, `JournalEntry.tsx` y `Estadisticas.tsx` son grandes y "calientes" (sección 10): separarlos por partes, una parte por PR y avisando al otro, nunca de una vez.
+- `api.ts`, `JournalEntry.tsx` y `Estadisticas.tsx` son grandes y "calientes" (sección 10): separarlos por partes, una parte por PR y revisando antes si hay PRs abiertos que los toquen, nunca de una vez.
 - El plan de pruebas y rendimiento está en [`docs/PIRAMIDE_TESTING.md`](docs/PIRAMIDE_TESTING.md).
