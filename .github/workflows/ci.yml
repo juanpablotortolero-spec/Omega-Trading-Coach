@@ -50,3 +50,32 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  e2e:
+    # Paso 9 de docs/PIRAMIDE_TESTING.md: recorridos en un navegador real
+    # contra un Supabase falso (trading-mind-coach/e2e/supabaseFalso.ts).
+    # No usa secretos ni toca producción.
+    name: Tests E2E (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: trading-mind-coach
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: trading-mind-coach/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- --trace off
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: trading-mind-coach/playwright-report
+          retention-days: 7

@@ -1,0 +1,14 @@
+{
+  // Tipos de los tests E2E de Playwright (corren en Node, no en el navegador).
+  "compilerOptions": {
+    "noEmit": true,
+    "skipLibCheck": true,
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["node"],
+    "strict": true
+  },
+  "include": ["e2e", "playwright.config.ts"]
+}
