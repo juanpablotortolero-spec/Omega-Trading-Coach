@@ -1,5 +1,5 @@
 // Ayudas comunes de los recorridos E2E.
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { SupabaseFalso } from './supabaseFalso';
 
 export const ANA = { id: '11111111-1111-4111-8111-111111111111', email: 'ana@test.local' };
@@ -25,4 +25,8 @@ export async function entrar(page: Page, db: SupabaseFalso, clave = 'secreta123'
   await page.getByPlaceholder('nombre@dominio.com').fill(db.usuario.email);
   await page.getByPlaceholder('••••••••').fill(clave);
   await page.locator('button[type=submit]').click();
+  // Con la clave buena, esperar a que el login termine (sesión guardada y
+  // formulario fuera): si el test navega antes, la recarga cae otra vez en el
+  // login. En el CI, más lento, pasaba justo eso.
+  if (clave === db.clave) await expect(page.getByPlaceholder('••••••••')).toBeHidden();
 }
