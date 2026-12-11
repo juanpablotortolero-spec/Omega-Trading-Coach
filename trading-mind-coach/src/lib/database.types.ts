@@ -1067,7 +1067,6 @@ export type Database = {
           id: string
           last_seen_at: string | null
           peak_virtus_total: number
-          perfil_psicologico_actual: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1077,7 +1076,6 @@ export type Database = {
           id: string
           last_seen_at?: string | null
           peak_virtus_total?: number
-          perfil_psicologico_actual?: string | null
         }
         Update: {
           created_at?: string | null
@@ -1086,7 +1084,6 @@ export type Database = {
           id?: string
           last_seen_at?: string | null
           peak_virtus_total?: number
-          perfil_psicologico_actual?: string | null
         }
         Relationships: []
       }

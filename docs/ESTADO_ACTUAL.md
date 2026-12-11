@@ -13,6 +13,16 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Quitar la columna `perfil_psicologico_actual` y cerrar B7 (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Último resto de la IA en la base y cierre de B7.
+- **[C] Cambios.** `supabase/sql/2026-12-11-quitar-perfil-psicologico.sql`: borra `profiles.perfil_psicologico_actual`. Si algún perfil tiene un valor distinto del texto por defecto, falla sin borrar nada.
+- **[C] Consultado (solo lectura, 11/12/2026).** 5 perfiles, todos con el texto por defecto (nunca guardó datos reales); ninguna función, política ni trigger la usa; la app tampoco.
+- **[C] Decisión B7 (Ricardo, 11/12/2026).** "Hoy" sigue siendo la hora local del dispositivo; no se guarda zona en `profiles`. Tras el PR 26 todos los cálculos de fecha usan la hora local.
+- **[C] Pruebas.** Réplica local en Postgres 16: con un valor propio falla sin borrar; con el default, borra; segunda corrida sin errores.
+- **[C] Revisión.** Revisión con contexto limpio: default idéntico al de la base y nada depende de la columna. Corregido: bloqueo de la tabla antes de contar, `begin`/`commit` explícitos y vuelta atrás exacta en el comentario.
+- **[C] Aplicado (11/12/2026).** Ricardo lo aplicó; consulta de solo lectura posterior: la columna ya no existe. `database.types.ts` regenerado (solo quita la columna) y `supabase/esquema/esquema-produccion.json` exportado de nuevo (28 tablas, 25 funciones, 94 políticas).
+
 ## Rango Virtus único, límite del bucket de Ágoras y caché del calendario (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-kj5alz` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Objetivo.** Hallazgos N5, M4 (lo que faltaba) y R6 de la auditoría.
