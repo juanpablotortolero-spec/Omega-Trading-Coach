@@ -12,6 +12,7 @@ import {
   type FundingAccountType,
   type FundingDrawdownType,
 } from '../lib/api';
+import { validateFundingAccountInput } from '../lib/fundingRules';
 
 const accountTypeOptions: FundingAccountType[] = ['EVAL', 'PA'];
 const drawdownTypeOptions: FundingDrawdownType[] = ['EOD', 'TRAILING', 'DAILY'];
@@ -62,12 +63,15 @@ function Conexiones() {
 
   const handleCreate = async () => {
     if (!user) return;
-    const starting = Number(startingBalance);
-    const target = Number(profitTarget);
-    const drawdown = Number(drawdownLimit);
-    const dll = dailyLossLimit.trim() ? Number(dailyLossLimit) : null;
-    if (!accountName.trim() || !Number.isFinite(starting) || !Number.isFinite(target) || !Number.isFinite(drawdown)) {
-      setError('Completa todos los campos con valores válidos.');
+    const validation = validateFundingAccountInput({
+      accountName,
+      startingBalance,
+      profitTarget,
+      drawdownLimit,
+      dailyLossLimit,
+    });
+    if (!validation.ok) {
+      setError(validation.error);
       return;
     }
 
@@ -75,14 +79,10 @@ function Conexiones() {
     setError(null);
     try {
       const account = await createFundingAccount(user.id, {
-        accountName: accountName.trim(),
+        ...validation.value,
         accountType,
         accountNumber: accountNumber.trim() || null,
         drawdownType,
-        startingBalance: starting,
-        profitTarget: target,
-        drawdownLimit: drawdown,
-        dailyLossLimit: dll,
       });
       setAccounts((current) => [account, ...current]);
       resetForm();
@@ -127,8 +127,8 @@ function Conexiones() {
           <p className="eyebrow">Gestión de capital</p>
           <h2>Gestor de Cuentas de Fondeo</h2>
           <p className="page-description">
-            Lleva el registro de tus cuentas activas — balance, meta de profit y límite de drawdown, todo en un
-            solo lugar.
+            Lleva el registro de tus cuentas activas — balance, meta de profit y límite de drawdown, todo en un solo
+            lugar.
           </p>
         </div>
         <div className="funding-header-actions">

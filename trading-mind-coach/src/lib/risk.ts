@@ -1,14 +1,16 @@
 /**
- * % de distancia ya consumida hacia la quema de una cuenta de fondeo —
- * misma fórmula usada tanto por el candado de riesgo de Omega
- * (useOmegaAgent.ts) como por el panel de Gestor de Riesgo, para que nunca
- * se desincronicen entre sí.
+ * % de distancia ya consumida hacia la quema de una cuenta de fondeo — misma
+ * fórmula para la tarjeta de Conexiones, el Gestor de Riesgo de Omega Coach y
+ * el aviso de escritorio, para que nunca se desincronicen entre sí.
  */
 export function computeDangerPct(startingBalance: number, currentBalance: number, drawdownLimit: number): number {
-  return Math.round(
-    Math.min(100, Math.max(0, ((startingBalance - currentBalance) / (startingBalance - drawdownLimit)) * 100)),
-  );
+  const cushion = startingBalance - drawdownLimit;
+  // Sin colchón (MLL igual o por encima del saldo inicial, cuenta mal cargada o
+  // vieja) no hay distancia que repartir: dividir daría NaN o un % invertido.
+  // Solo importa de qué lado del límite está el saldo.
+  if (cushion <= 0) return currentBalance <= drawdownLimit ? 100 : 0;
+  return Math.round(Math.min(100, Math.max(0, ((startingBalance - currentBalance) / cushion) * 100)));
 }
 
-/** Mismo umbral que RISK_LOCK_DANGER_PCT en supabase/functions/_shared/omega.ts — duplicado porque corren en runtimes distintos (Deno vs. navegador). */
+/** Desde este % una cuenta se marca «en riesgo» (tarjeta, Gestor de Riesgo y aviso de escritorio). */
 export const RISK_LOCK_DANGER_PCT = 80;
