@@ -40,6 +40,13 @@ psql_run -f "$dir/00-entorno-supabase.sql"
 node "$dir/generarEsquema.mjs" | psql_run
 psql_run -f "$dir/01-ayudas.sql"
 
+# Para probar un .sql de supabase/sql/ antes de aplicarlo en producción:
+# OMEGA_TESTS_EXTRA="ruta1.sql ruta2.sql" (rutas desde donde se corre el script).
+for extra in ${OMEGA_TESTS_EXTRA:-}; do
+  echo "Aplicando $extra…"
+  psql_run -f "$extra"
+done
+
 # La base se borra al terminar (pasen o no los tests), salvo OMEGA_TESTS_MANTENER=1.
 limpiar() { [[ "${OMEGA_TESTS_MANTENER:-}" == 1 ]] || psql_run -d postgres -c "drop database if exists omega_test" || true; }
 trap limpiar EXIT
