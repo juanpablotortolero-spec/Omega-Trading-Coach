@@ -10,6 +10,7 @@ Qué se comprueba, cómo y qué falta. Las reglas generales están en [CLAUDE.md
 | `npm run lint` | ESLint sobre `src/`. Meta: **0 errores**; los avisos viejos se corrigen cuando una tarea toca ese archivo. | Ninguno |
 | `npm test` | Tests de `src/lib/*.test.ts` con el test runner de Node (`node --test`). | Ninguno: no tocan Supabase ni la red |
 | `npm run build` | Tipos + build de Vite. | Ninguno |
+| `npm run size` | Después de `build`: falla si el JS de entrada, una página o el CSS pasan su tope en gzip ([abajo](#tamaño-del-build-y-lighthouse)). | Ninguno |
 | `npm run format -- <archivo>` | Formatea con Prettier **solo los archivos que tocaste**. | Reescribe el archivo |
 
 Requiere **Node 22.18 o más nuevo** (Node lee TypeScript directamente desde esa versión). El CI usa Node 24.
@@ -43,6 +44,26 @@ Comando: `node --test --experimental-test-coverage src/lib/*.test.ts` (sin depen
 - **Módulos con tests:** `virtus.ts`, `tradeMetrics.ts`, `risk.ts` al 100 % de líneas; `disciplineScore.ts` al 98 % (sin cubrir: el último tramo de `scoreToColor` y la rama `null` de la línea de tiempo).
 - **Ojo con el 99 % que muestra el informe:** Node solo cuenta los archivos que los tests importan. Medido sobre todo `src/lib/` (sin `database.types.ts` ni los tests), las líneas cubiertas son unas 360 de unas 5.100 (**~7 %**). Páginas, componentes y Edge Functions: 0 %.
 - Uso: elegir qué probar después (ver [PIRAMIDE_TESTING.md](PIRAMIDE_TESTING.md)), no como meta.
+
+## Tamaño del build y Lighthouse
+
+**Tope en CI** (`scripts/checkBundleSize.mjs`, `npm run size` después de `npm run build`). Mide en gzip, que es lo que viaja por la red:
+
+| Archivo | Medido 11/12/2026 | Tope |
+|---|---|---|
+| JS de entrada (el que carga `index.html`) | 146,5 kB | 155 kB |
+| Página más grande (`JournalEntry`, con `lazy()`) | 16,5 kB | 35 kB por página |
+| CSS | 18,1 kB | 20 kB |
+
+Si un PR sube un tope a propósito, lo dice en su descripción y corrige esta tabla.
+
+**Lighthouse en local** (11/12/2026, Login, móvil simulado, 3 corridas sobre `vite build` + `vite preview` con variables de Supabase falsas): rendimiento 91-97, FCP 1,5 s, LCP 2,6-3,5 s, TBT 10-60 ms, CLS 0,008. El LCP alto viene de cargar los 146 kB del JS de entrada antes de pintar: es lo primero a bajar (separar código común en otro archivo).
+
+Pantallas con sesión (Dashboard, Journal, Estadísticas): las mide Ricardo con una cuenta de prueba, porque necesitan iniciar sesión.
+
+1. `npm run build && npm run preview` (usa el `.env.local`, o sea, producción: solo mirar, sin crear datos).
+2. Chrome en `http://localhost:4173`, iniciar sesión con la cuenta de prueba e ir a la pantalla.
+3. DevTools → Lighthouse → «Navigation», «Mobile», solo «Performance» → Analyze. Repetir 3 veces y anotar aquí LCP, CLS y TBT.
 
 ## Auditoría de dependencias
 
