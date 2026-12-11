@@ -3,32 +3,31 @@ import { getMedalProgress, MEDAL_TIER_XP, type MedalTierName } from './medals';
 import { CHECK_COPY } from './missionCatalog';
 import type { CheckId } from './disciplineScore';
 import { buildOperationPayloads } from './operationRules';
-import { fetchAllPages, sumColumn } from './pagination';
+import { fetchAllPages } from './pagination';
 import { medalUnlockKey, pendingMedalCandidates, unknownIds } from './socialRules';
-import { SIGNED_URL_TTL_SECONDS, checkAgoraFile, checkScreenshotFile, storageObjectName } from './storageRules';
+import {
+  SIGNED_URL_TTL_SECONDS,
+  checkAgoraFile,
+  checkScreenshotFile,
+  screenshotContentType,
+  storageObjectName,
+} from './storageRules';
 import { computeDangerPct } from './risk';
 import { supabase } from './supabaseClient';
-import { currentStage, rankPenaltyMultiplier } from './virtus';
+import { currentStage, parseVirtusTotal, rankPenaltyMultiplier } from './virtus';
 
 /**
- * Total de Virtus del usuario. Se pide por páginas (fetchAllPages): con varios
- * eventos por día, un usuario activo pasa las 1.000 filas de virtus_events en
- * pocos meses y antes su total dejaba de subir.
+ * Total de Virtus del usuario con sesión: virtus_events + weekly_missions +
+ * medal_unlocks, sumado en Postgres (get_my_virtus_total, en
+ * supabase/sql/2026-12-11-rango-virtus-unico.sql). Es la misma suma que usan
+ * get_friend_virtus_stage y get_agora_member_virtus_stage, así que amigos y
+ * miembros de Ágoras ven el mismo rango que el usuario (auditoría N5). Antes
+ * se bajaban todas las filas de las tres tablas y se sumaban aquí.
  */
-export async function getVirtusTotal(userId: string): Promise<number> {
-  type PointsRow = { points: number };
-  const pointsOf = (table: 'virtus_events' | 'weekly_missions' | 'medal_unlocks') =>
-    fetchAllPages<PointsRow>((from, to) =>
-      supabase.from(table).select('points').eq('user_id', userId).order('id').range(from, to),
-    );
-
-  const [events, weekly, medals] = await Promise.all([
-    pointsOf('virtus_events'),
-    pointsOf('weekly_missions'),
-    pointsOf('medal_unlocks'),
-  ]);
-  const points = (row: PointsRow) => row.points;
-  return sumColumn(events, points) + sumColumn(weekly, points) + sumColumn(medals, points);
+export async function getVirtusTotal(): Promise<number> {
+  const { data, error } = await supabase.rpc('get_my_virtus_total');
+  if (error) throw error;
+  return parseVirtusTotal(data);
 }
 
 export async function getVirtusDelta(userId: string, sinceDays = 7): Promise<number> {
@@ -985,8 +984,12 @@ export async function uploadScreenshot(
   // primera carpeta sigue siendo el userId: es lo que exigen las políticas.
   const objectName = storageObjectName(filename, crypto.randomUUID());
   const path = `${userId}/${entryDate}/${scope ? `${scope}/` : ''}${objectName}`;
-  // El tipo (content-type) lo toma Storage del propio archivo.
-  const { error: uploadError } = await supabase.storage.from(SCREENSHOTS_BUCKET).upload(path, file);
+  // Storage guarda el tipo del propio archivo (no la opción contentType), así
+  // que si falta o viene con un alias se sube una copia con el tipo correcto;
+  // si no, el bucket la rechaza aunque sea una imagen válida.
+  const contentType = screenshotContentType({ name: filename, type: file.type });
+  const body = contentType && contentType !== file.type ? new Blob([file], { type: contentType }) : file;
+  const { error: uploadError } = await supabase.storage.from(SCREENSHOTS_BUCKET).upload(path, body);
   if (uploadError) throw uploadError;
 
   const { data, error: signError } = await supabase.storage

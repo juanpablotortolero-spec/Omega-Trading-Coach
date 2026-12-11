@@ -1,6 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkAgoraFile, checkScreenshotFile, fileExtension, storageObjectName } from './storageRules.ts';
+import { readFileSync } from 'node:fs';
+import {
+  MAX_AGORA_FILE_BYTES,
+  MAX_SCREENSHOT_BYTES,
+  SCREENSHOT_MIME_TYPES,
+  checkAgoraFile,
+  checkScreenshotFile,
+  fileExtension,
+  screenshotContentType,
+  storageObjectName,
+} from './storageRules.ts';
 
 test('fileExtension toma la extensión en minúsculas o vacío', () => {
   assert.equal(fileExtension('Captura NQ.PNG'), 'png');
@@ -34,4 +44,43 @@ test('checkAgoraFile acepta documentos y rechaza páginas, ejecutables y archivo
   assert.equal(checkAgoraFile({ name: 'app.hta', type: '', size: 10 }).ok, false);
   assert.equal(checkAgoraFile({ name: 'datos.xml', type: 'text/xml', size: 10 }).ok, false);
   assert.equal(checkAgoraFile({ name: 'big.zip', type: 'application/zip', size: 26 * 1024 * 1024 }).ok, false);
+});
+
+test('screenshotContentType corrige tipos que faltan o vienen con alias', () => {
+  assert.equal(screenshotContentType({ name: 'a.png', type: 'image/png' }), 'image/png');
+  assert.equal(screenshotContentType({ name: 'a.jpg', type: 'image/jpg' }), 'image/jpeg');
+  assert.equal(screenshotContentType({ name: 'Foto.HEIC', type: '' }), 'image/heic');
+  assert.equal(screenshotContentType({ name: 'a.jpeg', type: '' }), 'image/jpeg');
+});
+
+test('screenshotContentType rechaza imágenes que el bucket no acepta', () => {
+  // Antes la app aceptaba cualquier image/* y el bucket las rechazaba al subir.
+  assert.equal(screenshotContentType({ name: 'a.bmp', type: 'image/bmp' }), null);
+  assert.equal(screenshotContentType({ name: 'a.bmp', type: '' }), null);
+  assert.equal(screenshotContentType({ name: 'a.tiff', type: 'image/tiff' }), null);
+  assert.equal(screenshotContentType({ name: 'a.svg', type: 'image/svg+xml' }), null);
+  // El tipo que informa el navegador manda sobre la extensión.
+  assert.equal(screenshotContentType({ name: 'a.png', type: 'text/html' }), null);
+  assert.equal(checkScreenshotFile({ name: 'a.bmp', type: 'image/bmp', size: 1000 }).ok, false);
+});
+
+// Los límites del navegador están copiados en la configuración de los buckets
+// (SQL aplicado a mano). Si no coinciden, la app deja pasar un archivo que
+// Storage rechaza con un error confuso, o al revés.
+const sqlDir = new URL('../../supabase/sql/', import.meta.url);
+
+test('tipos y tamaño de capturas coinciden con el bucket journal-screenshots', () => {
+  const sql = readFileSync(new URL('2026-12-08-seguridad-esquema.sql', sqlDir), 'utf8');
+  const block = sql.slice(sql.indexOf('update storage.buckets'));
+  const types = block
+    .match(/allowed_mime_types = array\[([^\]]*)\]/)?.[1]
+    .split(',')
+    .map((value) => value.trim().replace(/^'|'$/g, ''));
+  assert.deepEqual(types, [...SCREENSHOT_MIME_TYPES]);
+  assert.equal(Number(block.match(/file_size_limit = (\d+)/)?.[1]), MAX_SCREENSHOT_BYTES);
+});
+
+test('tamaño de archivos de Ágora coincide con el bucket agora-files', () => {
+  const sql = readFileSync(new URL('2026-12-11-limite-bucket-agoras.sql', sqlDir), 'utf8');
+  assert.equal(Number(sql.match(/set file_size_limit = (\d+)/)?.[1]), MAX_AGORA_FILE_BYTES);
 });

@@ -11,6 +11,63 @@ import { corsHeaders } from '../_shared/cors.ts';
 
 const FEED_URL = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json';
 
+// Caché en memoria del feed (auditoría R6). Antes cada apertura de cada
+// usuario descargaba el feed: cambia pocas veces por hora y ForexFactory
+// bloquea a quien lo pide seguido, y entonces nadie veía el calendario.
+// - FEED_FRESH_MS: durante 10 minutos se responde con la copia guardada.
+// - FEED_STALE_MAX_MS: si el feed falla, se responde con la última copia
+//   buena si tiene menos de 6 horas; mejor un calendario de hace un rato que
+//   ninguno. Más vieja, se devuelve el error.
+// - FEED_RETRY_MS: después de un fallo, si hay copia guardada, se espera un
+//   minuto antes de volver a pedir el feed, para no insistir justo cuando
+//   ForexFactory está limitando los pedidos.
+// La memoria es por instancia de la función: si Supabase la recicla o abre
+// otra, esa vuelve a descargar una vez. Es una caché de ayuda, no un registro.
+const FEED_FRESH_MS = 10 * 60 * 1000;
+const FEED_STALE_MAX_MS = 6 * 60 * 60 * 1000;
+const FEED_RETRY_MS = 60 * 1000;
+
+type CachedFeed = { body: string; fetchedAt: number };
+let cachedFeed: CachedFeed | null = null;
+let lastFailureAt = 0;
+// Si llegan varios pedidos mientras se descarga, comparten la misma descarga.
+let feedInFlight: Promise<CachedFeed> | null = null;
+
+async function downloadFeed(): Promise<CachedFeed> {
+  const feedResponse = await fetch(FEED_URL);
+  if (!feedResponse.ok) {
+    throw new Error(`El feed de ForexFactory respondió ${feedResponse.status}.`);
+  }
+  const events: unknown = await feedResponse.json();
+  // Validar antes de guardar: una respuesta rara no debe quedar 10 minutos en caché.
+  if (!Array.isArray(events)) {
+    throw new Error('El feed de ForexFactory no devolvió una lista de eventos.');
+  }
+  return { body: JSON.stringify(events), fetchedAt: Date.now() };
+}
+
+async function loadFeedBody(): Promise<string> {
+  const now = Date.now();
+  if (cachedFeed && now - cachedFeed.fetchedAt < FEED_FRESH_MS) return cachedFeed.body;
+  const usableStale = cachedFeed && now - cachedFeed.fetchedAt < FEED_STALE_MAX_MS ? cachedFeed : null;
+  if (usableStale && now - lastFailureAt < FEED_RETRY_MS) return usableStale.body;
+
+  try {
+    feedInFlight ??= downloadFeed().finally(() => {
+      feedInFlight = null;
+    });
+    cachedFeed = await feedInFlight;
+    return cachedFeed.body;
+  } catch (error) {
+    lastFailureAt = Date.now();
+    if (usableStale) {
+      console.error('economic-calendar: feed sin respuesta, se usa la copia guardada:', error);
+      return usableStale.body;
+    }
+    throw error;
+  }
+}
+
 // Clave pública con la que esta función crea su cliente para validar al usuario.
 // Se prefiere la clave publishable nueva (SUPABASE_PUBLISHABLE_KEYS, un JSON con
 // las claves por nombre) porque al rotar la llave filtrada se desactivan las
@@ -68,13 +125,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const feedResponse = await fetch(FEED_URL);
-    if (!feedResponse.ok) {
-      throw new Error(`El feed de ForexFactory respondió ${feedResponse.status}.`);
-    }
-    const events = await feedResponse.json();
-
-    return new Response(JSON.stringify(events), {
+    return new Response(await loadFeedBody(), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (error) {

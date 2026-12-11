@@ -113,3 +113,14 @@ test('misiones semanales: claves y puntos coinciden con el SQL', () => {
   }
   assert.equal(fromCode.length, 2);
 });
+
+test('rangos: los umbrales de virtus_stage_for_points coinciden con stageBadges', () => {
+  const rangoSql = readFileSync(new URL('2026-12-11-rango-virtus-unico.sql', sqlDir), 'utf8');
+  const body = rangoSql.slice(rangoSql.indexOf('function public.virtus_stage_for_points'));
+  const sqlStages = [...body.slice(0, body.indexOf('end;')).matchAll(/when p_points >= (\d+) then '([A-Z]+)'/g)]
+    .map(([, points, level]) => [level, Number(points)])
+    .reverse();
+  const fromCode = stageBadges.filter((badge) => badge.minPoints > 0).map((badge) => [badge.level, badge.minPoints]);
+  assert.deepEqual(sqlStages, fromCode);
+  assert.match(body, new RegExp(`else '${stageBadges[0].level}'`));
+});
