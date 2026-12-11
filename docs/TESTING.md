@@ -25,6 +25,7 @@ Solo lógica pura de `src/lib/`, la que cambia lo que el usuario ya ganó o ve e
 | `virtus.test.ts` | Umbrales de los 5 rangos, progreso dentro del rango, multiplicador de castigo. |
 | `tradeMetrics.test.ts` | Profit Factor, win rate, conteo de etiquetas, agrupación por semana y mes. |
 | `risk.test.ts` | % de drawdown consumido (también sin colchón o con el MLL mal cargado) y el umbral de «en riesgo» (80). |
+| `supabase/functions/economic-calendar/feedCache.test.ts` (Deno) | Caché del calendario: 10 min fresca, una descarga para pedidos simultáneos, copia de hasta 6 h si el feed falla, reintento al minuto, límite de tiempo, validación del feed y clave pública. |
 | `fundingRules.test.ts` | Cuentas de fondeo: barra MLL→meta, ganancia hacia la meta, conteo por estado, Trading Days, variación de 7 días y validación del formulario, del saldo y del payout. |
 | `disciplineScore.test.ts` | Puntaje de disciplina (Ataraxia), bandas A/B/C, colores, línea de tiempo y racha de flujo. |
 
@@ -35,6 +36,14 @@ Solo lógica pura de `src/lib/`, la que cambia lo que el usuario ya ganó o ve e
 - Solo funciones puras: nada que importe `supabaseClient` ni llame a la red. Si una función mezcla lógica y datos, separar la lógica antes de probarla.
 - Toda lógica nueva o arreglada en `src/lib/` lleva su test. Un arreglo de bug empieza por un test que falla.
 - Los tests están fuera de `tsconfig.app.json` (no entran al build); ESLint sí los revisa.
+
+## Edge Functions (Deno)
+
+`supabase/functions/economic-calendar/feedCache.ts` tiene la descarga y la caché del feed, con la descarga y el reloj como parámetros: `feedCache.test.ts` las prueba con un feed falso, sin red. `index.ts` solo arma el servidor y valida al usuario.
+
+- En CI: job «Tests de Edge Functions (Deno)» con `deno test` y `deno check` de `index.ts`.
+- En local (opcional, necesita Deno 2): desde `trading-mind-coach/supabase/functions/`, `deno test --no-config .`.
+- Un cambio en `supabase/functions/` solo llega a producción cuando alguien despliega la función ([OPERACIONES §4](OPERACIONES.md)).
 
 ## Cobertura medida una vez (8 de diciembre de 2026)
 
