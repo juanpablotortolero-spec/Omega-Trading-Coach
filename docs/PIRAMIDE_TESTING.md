@@ -21,7 +21,7 @@ Documento vivo, adaptado del de Mi bella dama. Cada PR que cierra un paso marca 
 
 ## Plan en orden (marcar al cerrar cada paso)
 
-Un PR pequeño por paso. Los pasos con **(OK)** necesitan el visto bueno de Ricardo y del dueño antes de empezar: dependencia nueva, Docker o algo que toque producción.
+Un PR pequeño por paso. Los pasos con **(OK)** necesitan el visto bueno de Ricardo antes de empezar: dependencia nueva, Docker o algo que toque producción.
 
 | Paso | Qué | Estado |
 |---|---|---|

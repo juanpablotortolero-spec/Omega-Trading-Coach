@@ -19,7 +19,7 @@ Ojo: todos los Previews usan la misma base de Supabase que producción. Probar u
 2. Desarrollar y verificar en esa rama (`npm run build` y la revisión de CLAUDE.md sección 13).
 3. PR contra `desarrollo`, en borrador hasta que la verificación pase. Quien lo abrió prueba su Preview y lo mergea con **squash**.
 4. Probar el conjunto en el Preview de `desarrollo`.
-5. Publicar: PR de `desarrollo` a `main`, avisando al otro antes (publica también su trabajo). Merge con **merge commit**, no squash, para que las dos ramas sigan compartiendo historia. `desarrollo` no se borra.
+5. Publicar: PR de `desarrollo` a `main`. Si publica el dueño, avisa antes a Ricardo (publica también su trabajo); Ricardo publica sin avisar al dueño (CLAUDE.md, sección 9). Merge con **merge commit**, no squash, para que las dos ramas sigan compartiendo historia. `desarrollo` no se borra.
 
 ## Hotfix
 
