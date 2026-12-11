@@ -1090,42 +1090,6 @@ export type Database = {
         }
         Relationships: []
       }
-      trade_embeddings: {
-        Row: {
-          content: string
-          created_at: string
-          embedding: string | null
-          id: string
-          operation_id: string | null
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          content: string
-          created_at?: string
-          embedding?: string | null
-          id?: string
-          operation_id?: string | null
-          user_id: string
-        }
-        Update: {
-          content?: string
-          created_at?: string
-          embedding?: string | null
-          id?: string
-          operation_id?: string | null
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "trade_embeddings_operation_id_fkey"
-            columns: ["operation_id"]
-            isOneToOne: true
-            referencedRelation: "operations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       trading_plan: {
         Row: {
           capital_preservation_rules: string | null
@@ -1213,31 +1177,6 @@ export type Database = {
           trader_type?: string | null
           trades_crypto?: boolean
           updated_at?: string | null
-          user_id?: string
-        }
-        Relationships: []
-      }
-      user_rule_chunks: {
-        Row: {
-          category: string | null
-          chunk_text: string | null
-          embedding: string | null
-          id: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          category?: string | null
-          chunk_text?: string | null
-          embedding?: string | null
-          id?: string
-          user_id: string
-        }
-        Update: {
-          category?: string | null
-          chunk_text?: string | null
-          embedding?: string | null
-          id?: string
           user_id?: string
         }
         Relationships: []
@@ -1395,7 +1334,6 @@ export type Database = {
         Args: { target_user: string }
         Returns: string
       }
-      get_friend_gamification: { Args: { friend_id: string }; Returns: Json }
       get_friend_virtus_stage: {
         Args: { target_user: string }
         Returns: string
@@ -1407,50 +1345,6 @@ export type Database = {
       is_agora_owner: {
         Args: { target_agora: string; target_user: string }
         Returns: boolean
-      }
-      match_trade_embeddings: {
-        Args: {
-          p_before_date: string
-          p_match_count?: number
-          p_query_embedding: string
-          p_user_id: string
-        }
-        Returns: {
-          entry_date: string
-          lesson: string
-          model: string
-          operation_id: string
-          similarity: number
-          symbol: string
-        }[]
-      }
-      match_trades: {
-        Args: {
-          match_count: number
-          match_threshold: number
-          p_user_id: string
-          query_embedding: string
-        }
-        Returns: {
-          content: string
-          id: string
-          operation_id: string
-          similarity: number
-        }[]
-      }
-      match_user_rule_chunks: {
-        Args: {
-          match_count: number
-          match_threshold: number
-          p_user_id: string
-          query_embedding: string
-        }
-        Returns: {
-          category: string
-          chunk_text: string
-          id: string
-          similarity: number
-        }[]
       }
       replace_virtus_events: {
         Args: { p_events: Json; p_journal_entry_id: string }

@@ -19,7 +19,8 @@
 - **[C] Cambios.** `supabase/sql/2026-12-10-borrar-restos-ia.sql`: borra `trade_embeddings`, `user_rule_chunks`, `match_trades`, `match_user_rule_chunks`, `match_trade_embeddings` y `get_friend_gamification`. Si alguna tabla tiene filas, falla sin borrar nada. Deja la extensión `vector` y el nombre `ai_missions` (en uso).
 - **[C] Consultado (solo lectura, 10/12/2026).** Las dos tablas tienen 0 filas y ninguna vista depende de ellas; por eso no aplica §6.7.
 - **[C] Pruebas.** Réplica local en Postgres 16: con una fila falla y no borra nada; vacías, borra todo; segunda corrida sin errores.
-- **[P] Pendiente.** Aplicar el SQL (Ricardo) y después regenerar `database.types.ts` (OPERACIONES §8). Otros restos posibles, sin tocar: `profiles.perfil_psicologico_actual`.
+- **[C] Aplicado (11/12/2026).** Ricardo lo aplicó con éxito. Consulta de solo lectura posterior: las 2 tablas y las 4 funciones ya no existen. `database.types.ts` regenerado sin ellas (solo bajas); `typecheck`, `lint`, `npm test` (62) y `build` OK.
+- **[P] Pendiente.** Otros restos posibles, sin tocar: `profiles.perfil_psicologico_actual`.
 
 ## Tipos reales de la base en el cliente (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
 
@@ -30,7 +31,6 @@
   - `createdAt` de `PendingFriendRequest` y `FeedbackItem` pasa a `string | null` (la columna admite null; ninguna pantalla lo usa).
   - Docs: CLAUDE.md §5, REVIEW.md y OPERACIONES §8 (cómo regenerar los tipos).
 - **[C] Pruebas.** `typecheck`, `lint` (0 errores, 11 avisos previos), `npm test` (62) y `build` OK.
-- **[P] Pendiente.** Regenerar los tipos después de aplicar el SQL de B6.
 
 ## Limpieza de configuración, errores, fechas y filtros (10 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
 
