@@ -1,6 +1,8 @@
 {
+  // noEmit: tsc -b solo revisa tipos. Antes generaba vite.config.js, que Vite
+  // carga antes que el .ts y dejaba la configuración real desactualizada.
   "compilerOptions": {
-    "composite": true,
+    "noEmit": true,
     "skipLibCheck": true,
     "module": "ESNext",
     "moduleResolution": "Node",
