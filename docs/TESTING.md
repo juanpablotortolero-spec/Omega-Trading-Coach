@@ -42,7 +42,7 @@ Solo lógica pura de `src/lib/`, la que cambia lo que el usuario ya ganó o ve e
 `supabase/functions/economic-calendar/feedCache.ts` tiene la descarga y la caché del feed, con la descarga y el reloj como parámetros: `feedCache.test.ts` las prueba con un feed falso, sin red. `index.ts` solo arma el servidor y valida al usuario.
 
 - En CI: job «Tests de Edge Functions (Deno)» con `deno test` y `deno check` de `index.ts`.
-- En local (opcional, necesita Deno 2): desde `trading-mind-coach/supabase/functions/`, `deno test --no-config .`.
+- En local (opcional, necesita Deno 2): desde `trading-mind-coach/supabase/functions/`, `DENO_NO_PACKAGE_JSON=1 deno test --no-config .` (igual que el CI).
 - Un cambio en `supabase/functions/` solo llega a producción cuando alguien despliega la función ([OPERACIONES §4](OPERACIONES.md)).
 
 ## Cobertura medida una vez (8 de diciembre de 2026)
