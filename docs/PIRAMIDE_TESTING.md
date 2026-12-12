@@ -1,46 +1,71 @@
 # Pirámide de testing y rendimiento: estado, huecos y plan
 
-Documento vivo, adaptado del de Mi bella dama. Cada PR que cierra un paso marca aquí su estado y deja el detalle en [TESTING.md](TESTING.md) y en [ESTADO_ACTUAL.md](ESTADO_ACTUAL.md). Las reglas de trabajo siguen en [CLAUDE.md](../CLAUDE.md).
+Documento vivo, adaptado del de Mi bella dama. Cada PR que cierra un paso marca aquí su estado y deja el detalle en [TESTING.md](TESTING.md) (cómo se corre cada capa) y en [ESTADO_ACTUAL.md](ESTADO_ACTUAL.md). Las reglas de trabajo siguen en [CLAUDE.md](../CLAUDE.md).
 
 **Por qué una pirámide.** Muchas pruebas pequeñas y rápidas abajo (lógica pura), menos de integración en el medio (base de datos, Edge Functions) y muy pocas de punta a punta arriba (navegador). Las de abajo cuestan poco, corren en segundos y dicen exactamente qué se rompió. Las de arriba son lentas y frágiles; se reservan para los recorridos que no pueden fallar.
 
-## Qué hay y qué falta (8 de diciembre de 2026)
+## Cómo se trabaja desde ahora: TDD
 
-| Capa | Estado | Evidencia o hueco |
+Decisión de Ricardo (12/12/2026): con la pirámide cubierta, **toda funcionalidad nueva y todo arreglo empiezan por un test que falla** (TDD, *test-driven development*). El ciclo es corto y se repite:
+
+1. **Rojo.** Escribir el test de la regla tal como debería funcionar y verlo fallar. Si pasa sin código nuevo, el test no prueba nada.
+2. **Verde.** Escribir el código mínimo para que pase.
+3. **Ordenar.** Mejorar nombres y estructura con los tests en verde.
+
+En qué capa va el test:
+
+| Si el cambio es… | El primer test va en… |
+|---|---|
+| Una regla o un cálculo (P&L, drawdown, Virtus, misiones, validaciones) | `src/lib/<tema>.test.ts` (unitaria). Es lo normal: la lógica se saca del componente o de `api.ts` a `src/lib/`. |
+| Un `.sql` con tablas, políticas RLS o funciones | `supabase/tests/rls/*.sql` sobre el Postgres desechable. |
+| La Edge Function del calendario | `supabase/functions/economic-calendar/*.test.ts` (Deno). |
+| Un recorrido nuevo que no puede fallar (una pantalla clave, un paso del flujo de sesión) | `e2e/*.spec.ts` (Playwright), además de las unitarias de sus reglas. |
+
+Un bug se arregla igual: primero el test que lo reproduce y falla, después el arreglo.
+
+## Qué hay hoy (12 de diciembre de 2026)
+
+| Capa | Estado | Qué hay |
 |---|---|---|
-| Unitarias (`src/lib/`) | **Empezada** | 23 tests en 4 módulos (`virtus`, `tradeMetrics`, `risk`, `disciplineScore`). Sin tests: `missionCatalog`, `medals`, `omegaCoachTemplates`, `omegaRecap`, `journalExport`, `calendar`, `economicCalendar`, y la lógica que vive dentro de `api.ts` (3.482 líneas) y de las páginas. |
+| Unitarias (`src/lib/`) | **Hecho** | 111 tests en 17 archivos (`npm test`): Virtus, medallas, misiones, plantillas y recaps del Coach, puntaje de disciplina, métricas de trades, riesgo, fondeo, operaciones, Storage, Social, calendario, paginación y filtros. Sin tests todavía: `journalExport`, `economicCalendar` (lado del navegador), `presence`, `desktopNotifications` y la lógica que sigue dentro de `api.ts` y de las páginas (paso 5). |
 | Tipos y lint | **Hecho** | `typecheck` y `lint` (0 errores) en CI. |
 | Dependencias | **Hecho (paso 1)** | `npm audit --omit=dev --audit-level=high` en CI. |
-| Cobertura | **Medida una vez (paso 2)** | [Informe](TESTING.md#cobertura-medida-una-vez-8-de-diciembre-de-2026). Sin meta de porcentaje. |
-| Base de datos y RLS | **Hueco** | Las políticas solo se revisan a mano. No hay base de pruebas: la única es producción. |
-| Edge Functions (Deno) | **Hueco** | Sin tests de `economic-calendar` (la única Edge Function desde que se quitó Tradovate). |
-| Componentes React | **Hueco, no prioritario** | Se cubren mejor sacando la lógica a `src/lib/` (ver «Código limpio» en CLAUDE.md). |
-| E2E en navegador | **Hueco** | Ningún recorrido automático. |
-| Rendimiento | **Sin medir** | JS principal ~496 kB sin comprimir (~144 kB gzip) en el build del 7/12; sin presupuesto ni Lighthouse. |
+| Cobertura | **Medida una vez (paso 2)** | [Informe del 8/12](TESTING.md#cobertura-medida-una-vez-8-de-diciembre-de-2026). Sin meta de porcentaje. |
+| Base de datos y RLS | **Hecho (paso 8)** | 110 comprobaciones sobre un Postgres desechable armado con la foto del esquema, en CI (PR #37). Encontraron 6 fallos reales, arreglados con el SQL del PR #38 (aplicado el 12/12/2026). Con la foto del 12/12 (PR #41) no queda ninguna «PENDIENTE»: si un fallo vuelve, el CI falla. |
+| Edge Functions (Deno) | **Hecho (paso 7)** | 9 tests de la caché de `economic-calendar` con un feed falso, y `deno check` de la función, en CI. |
+| Componentes React | **No prioritario** | Se cubren mejor sacando la lógica a `src/lib/` (ver «Código limpio» en CLAUDE.md). |
+| E2E en navegador | **Hecho (paso 9)** | 6 tests de Playwright en CI contra un Supabase falso: login (4), sesión del día de punta a punta y quiz post-sesión con sellado ([TESTING](TESTING.md#tests-e2e-con-playwright-paso-9)). |
+| Rendimiento | **Medido (paso 6)** | Tope de tamaño del build en CI (`npm run size`). JS de entrada 146,5 kB gzip. Lighthouse de Login 91-97 (11/12). Falta medir las pantallas con sesión. |
 | Carga y concurrencia | **No se hará** | Solo hay base de producción (ver abajo). |
 
-## Plan en orden (marcar al cerrar cada paso)
-
-Un PR pequeño por paso. Los pasos con **(OK)** necesitan el visto bueno de Ricardo y del dueño antes de empezar: dependencia nueva, Docker o algo que toque producción.
+## Plan de la pirámide
 
 | Paso | Qué | Estado |
 |---|---|---|
-| 1 | `npm audit` de dependencias de producción en CI | **Hecho** (este PR) |
-| 2 | Medir la cobertura una vez | **Hecho** (este PR) |
-| 3 | Unitarias de las cuentas de fondeo cargadas a mano: distancia al drawdown por tipo (EOD, trailing, diario), objetivo de ganancia, payouts; separar las reglas a `src/lib/` | Pendiente |
-| 4 | Unitarias de misiones, medallas y plantillas del Coach (`missionCatalog`, `medals`, `omegaCoachTemplates`, `omegaRecap`) | Pendiente |
-| 5 | Sacar lógica pura de `api.ts` y de `JournalEntry`/`Estadisticas` a `src/lib/*-rules.ts`, con tests, **solo cuando una tarea toque esa parte** | Continuo |
-| 6 | Presupuesto de tamaño del build en CI y medición con Lighthouse en local (rendimiento de una persona) | Pendiente |
-| 7 | Tests de `economic-calendar` con `deno test` y un proveedor falso (OK: Deno en CI) | Pendiente |
-| 8 | Tests de RLS y de los `.sql` sobre un Postgres desechable en Docker, nunca contra producción (OK: Docker) | Pendiente |
-| 9 | 3 o 4 recorridos E2E con Playwright y Supabase simulado: login, journal del día, quiz post-sesión (OK: dependencia nueva) | Pendiente |
-| Después | Accesibilidad automática (axe), regresión visual | Sin fecha |
+| 1 | `npm audit` de dependencias de producción en CI | **Hecho** (8/12/2026) |
+| 2 | Medir la cobertura una vez | **Hecho** (8/12/2026) |
+| 3 | Unitarias de las cuentas de fondeo cargadas a mano, con las reglas en `src/lib/fundingRules.ts` | **Hecho** (11/12/2026, PR #33). El MLL es fijo para los tres tipos de drawdown: el cálculo por tipo es una funcionalidad aparte |
+| 4 | Unitarias de misiones, medallas y plantillas del Coach | **Hecho** (11/12/2026, PR #34) |
+| 5 | Sacar lógica pura de `api.ts` y de `JournalEntry`/`Estadisticas` a `src/lib/`, con tests, **solo cuando una tarea toque esa parte** | Continuo |
+| 6 | Tope de tamaño del build en CI y Lighthouse en local | **Hecho** (11/12/2026, PR #35). Falta Lighthouse de Dashboard, Journal y Estadísticas con una cuenta de prueba |
+| 7 | Tests de `economic-calendar` con `deno test` y un feed falso | **Hecho** (11/12/2026, PR #36). Hay que volver a desplegar la función cuando llegue a `main` |
+| 8 | Tests de RLS y de los `.sql` sobre un Postgres desechable, nunca contra producción | **Hecho** (12/12/2026, PR #37; arreglos en el PR #38) |
+| 9 | Recorridos E2E con Playwright y Supabase simulado: login, sesión del día, quiz post-sesión | **Hecho** (11/12/2026, PR #39) |
+
+## Qué sigue
+
+1. **Regenerar `database.types.ts`.** La foto del esquema y los tests de RLS ya están al día (PR #41); falta regenerar los tipos desde Claude Code local por las dos funciones nuevas del PR #38 (no bloquea: la app no las usa).
+2. **Tests con cada funcionalidad nueva (TDD).** Ninguna funcionalidad entra sin su test escrito antes, en la capa de la tabla de arriba. REVIEW.md lo revisa en cada PR.
+3. **Un test por cada bug.** Primero el test que lo reproduce; así ese bug no puede volver sin que el CI lo note.
+4. **Cobertura otra vez.** Volver a medirla para encontrar módulos sin tests (empezar por `journalExport` y lo que quede en `api.ts`). Sirve para ver huecos, no para perseguir un porcentaje.
+5. **Un E2E contra el Preview.** Hoy los E2E corren contra un Supabase falso. Falta uno de humo que entre al Preview de Vercel con una cuenta de prueba y abra las pantallas principales, sin crear datos (la base del Preview es la de producción). Antes hay que decidir dónde se guarda la clave de la cuenta de prueba.
+6. **Después, sin fecha:** accesibilidad automática (axe) y regresión visual.
 
 Los hallazgos de la auditoría del backend se suman aquí como pasos nuevos o como prioridad de los existentes.
 
 ## Rendimiento: qué medir y cómo
 
-- **Tamaño del build** (paso 6): fijar un tope para el JS principal y que el CI avise si lo pasa. Hoy todo lo común cae en un solo archivo de ~496 kB.
+- **Tamaño del build:** el CI falla si el JS de entrada, una página o el CSS pasan su tope (`scripts/checkBundleSize.mjs`).
 - **Lighthouse en local** sobre `npm run build && npm run preview`, con una cuenta de prueba: LCP, CLS e INP de Dashboard, Journal y Estadísticas. Se anotan las cifras en TESTING.md antes y después de cada mejora.
 - **Consultas a Supabase**: contar cuántas consultas hace cada pantalla al abrir (pestaña Red del navegador). Una pantalla que pide lo mismo dos veces o una consulta por fila es la primera mejora a buscar.
 - Toda mejora de rendimiento se mide **antes y después**; sin medición no se da por hecha.
@@ -50,4 +75,4 @@ Los hallazgos de la auditoría del backend se suman aquí como pasos nuevos o co
 - **Pruebas de carga** contra Supabase o Vercel: la única base es producción; gastarían cuota y arriesgarían datos reales.
 - **Perseguir un porcentaje de cobertura**: sirve para encontrar huecos, no para puntuar.
 - **Tests que leen el código como texto**: un test ejecuta el código real o no sirve.
-- **Un gran refactor de `api.ts` de una vez**: chocaría con el trabajo en paralelo; se separa por partes, cuando una tarea toca esa parte.
+- **Un gran refactor de `api.ts` de una vez**: chocaría con el trabajo en paralelo. Excepción decidida por Ricardo el 12/12/2026: `api.ts` se separó en módulos de `src/lib/api/` moviendo el código tal cual, sin PRs abiertos que lo tocaran; sacar lógica pura de esos módulos sigue yendo por partes.

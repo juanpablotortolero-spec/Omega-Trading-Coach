@@ -10,6 +10,7 @@ Qué se comprueba, cómo y qué falta. Las reglas generales están en [CLAUDE.md
 | `npm run lint` | ESLint sobre `src/`. Meta: **0 errores**; los avisos viejos se corrigen cuando una tarea toca ese archivo. | Ninguno |
 | `npm test` | Tests de `src/lib/*.test.ts` con el test runner de Node (`node --test`). | Ninguno: no tocan Supabase ni la red |
 | `npm run build` | Tipos + build de Vite. | Ninguno |
+| `npm run size` | Después de `build`: falla si el JS inicial (suma), un archivo con `lazy()` o el CSS pasan su tope en gzip ([abajo](#tamaño-del-build-y-lighthouse)). | Ninguno |
 | `npm run format -- <archivo>` | Formatea con Prettier **solo los archivos que tocaste**. | Reescribe el archivo |
 
 Requiere **Node 22.18 o más nuevo** (Node lee TypeScript directamente desde esa versión). El CI usa Node 24.
@@ -18,22 +19,39 @@ Los cuatro primeros corren solos en cada PR a `desarrollo` o `main` ([.github/wo
 
 ## Qué se prueba hoy
 
-Solo lógica pura de `src/lib/`, la que cambia lo que el usuario ya ganó o ve en sus números:
+Unitarias de lógica pura de `src/lib/` (la que cambia lo que el usuario ya ganó o ve en sus números), la Edge Function del calendario y los recorridos E2E (secciones de abajo). Unitarias principales:
 
 | Archivo | Qué cubre |
 |---|---|
 | `virtus.test.ts` | Umbrales de los 5 rangos, progreso dentro del rango, multiplicador de castigo. |
 | `tradeMetrics.test.ts` | Profit Factor, win rate, conteo de etiquetas, agrupación por semana y mes. |
-| `risk.test.ts` | % de drawdown consumido y el umbral del candado (80). |
+| `risk.test.ts` | % de drawdown consumido (también sin colchón o con el MLL mal cargado) y el umbral de «en riesgo» (80). |
+| `medals.test.ts` | Progreso de medallas con contador que se reinicia en cada escalón, Esmeralda como tope y XP creciente. |
+| `missionCatalog.test.ts` | Que cada regla del puntaje de disciplina tenga su texto y misión en `CHECK_COPY`, con XP positivo. |
+| `omegaCoachTemplates.test.ts` | Auditoría del día (banda A/B/C, debilidades, 2 misiones), Briefing (diagnóstico, «ayer», regla de oro, noticia macro) y veredictos semanal y mensual. |
+| `omegaRecapRules.test.ts` | Recap Semanal y Cierre Mensual (fuga principal, plan de acción, estadísticas del mes) y el «ayer» del Briefing. |
+| `supabase/functions/economic-calendar/feedCache.test.ts` (Deno) | Caché del calendario: 10 min fresca, una descarga para pedidos simultáneos, copia de hasta 6 h si el feed falla, reintento al minuto, límite de tiempo, validación del feed y clave pública. |
+| `fundingRules.test.ts` | Cuentas de fondeo: barra MLL→meta, ganancia hacia la meta, conteo por estado, Trading Days, variación de 7 días y validación del formulario, del saldo y del payout. |
 | `disciplineScore.test.ts` | Puntaje de disciplina (Ataraxia), bandas A/B/C, colores, línea de tiempo y racha de flujo. |
+
+También tienen tests `operationRules`, `storageRules`, `socialRules`, `calendar`, `pagination`, `postgrestFilters`, `virtusSqlCatalog` y la zona horaria de `tradeMetrics` (`tradeMetrics.timezone.test.ts`): 111 tests en 17 archivos al 12/12/2026.
 
 ## Cómo escribir un test
 
-- Archivo `src/lib/<modulo>.test.ts` junto al módulo. Importar con extensión: `from './virtus.ts'`.
+- Archivo `src/lib/<modulo>.test.ts` junto al módulo. En el test, importar con extensión: `from './virtus.ts'`.
+- Los módulos de `src/lib/` pueden importarse entre sí sin extensión (como los resuelve Vite): `npm test` carga `test/registerTsResolve.mjs`, que prueba con `.ts` cuando el import relativo no existe. Antes de eso, un módulo que importaba a otro no se podía probar.
 - Usar `node:test` y `node:assert/strict`. Nombres de tests en español que digan la regla, no el código.
 - Solo funciones puras: nada que importe `supabaseClient` ni llame a la red. Si una función mezcla lógica y datos, separar la lógica antes de probarla.
-- Toda lógica nueva o arreglada en `src/lib/` lleva su test. Un arreglo de bug empieza por un test que falla.
+- TDD (CLAUDE.md §16): primero el test, verlo fallar, después el código. Un arreglo de bug empieza por un test que reproduce el bug.
 - Los tests están fuera de `tsconfig.app.json` (no entran al build); ESLint sí los revisa.
+
+## Edge Functions (Deno)
+
+`supabase/functions/economic-calendar/feedCache.ts` tiene la descarga y la caché del feed, con la descarga y el reloj como parámetros: `feedCache.test.ts` las prueba con un feed falso, sin red. `index.ts` solo arma el servidor y valida al usuario.
+
+- En CI: job «Tests de Edge Functions (Deno)» con `deno test` y `deno check` de `index.ts`.
+- En local (opcional, necesita Deno 2): desde `trading-mind-coach/supabase/functions/`, `DENO_NO_PACKAGE_JSON=1 deno test --no-config .` (igual que el CI).
+- Un cambio en `supabase/functions/` solo llega a producción cuando alguien despliega la función ([OPERACIONES §4](OPERACIONES.md)).
 
 ## Cobertura medida una vez (8 de diciembre de 2026)
 
@@ -43,14 +61,81 @@ Comando: `node --test --experimental-test-coverage src/lib/*.test.ts` (sin depen
 - **Ojo con el 99 % que muestra el informe:** Node solo cuenta los archivos que los tests importan. Medido sobre todo `src/lib/` (sin `database.types.ts` ni los tests), las líneas cubiertas son unas 360 de unas 5.100 (**~7 %**). Páginas, componentes y Edge Functions: 0 %.
 - Uso: elegir qué probar después (ver [PIRAMIDE_TESTING.md](PIRAMIDE_TESTING.md)), no como meta.
 
+## Tamaño del build y Lighthouse
+
+**Tope en CI** (`scripts/checkBundleSize.mjs`, `npm run size` después de `npm run build`). Mide en gzip, que es lo que viaja por la red:
+
+| Archivo | Medido 12/12/2026 | Tope |
+|---|---|---|
+| JS inicial: entrada + `vendor-react` + `vendor-supabase` (lo que `index.html` carga antes de pintar) | 121,4 kB (4,2 + 59,7 + 57,4) | 130 kB en total |
+| Archivo con `lazy()` más grande (`AppAutenticada`: plan, layout, `api.ts`) | 26,8 kB | 35 kB por archivo |
+| CSS | 18,1 kB | 20 kB |
+
+Antes del 12/12/2026 todo el JS inicial era un solo archivo de 146,5 kB. Cómo se partió: la parte con sesión (`src/components/AppAutenticada.tsx`) se carga con `lazy()` y se precarga cuando el navegador queda libre; React, React Router y supabase-js van en archivos propios (`manualChunks` en `vite.config.ts`), que no cambian entre despliegues y quedan en la caché del navegador.
+
+Si un PR sube un tope a propósito, lo dice en su descripción y corrige esta tabla.
+
+**Lighthouse en local** (Login, móvil simulado, `vite build` + `vite preview` con variables de Supabase falsas):
+
+| Fecha | Corridas | Rendimiento | FCP | LCP | TBT | CLS |
+|---|---|---|---|---|---|---|
+| 11/12/2026 (un solo JS) | 3 | 91-97 | 1,5 s | 2,6-3,5 s | 10-60 ms | 0,008 |
+| 12/12/2026 antes de partir (mismo día y máquina) | 5 | 93-97 | 1,4-1,5 s | 2,6-3,1 s | 0-10 ms | 0,008 |
+| 12/12/2026 después de partir | 4 | 96-97 | 1,4-1,6 s | 2,4-2,8 s | 0-10 ms | 0,008 |
+
+El elemento del LCP es el logo (`public/assets/omega-logo.png`, 320×320 y 208 kB, se ve a 84 px), que el navegador recién descubre cuando el JS pinta el Login, y la hoja de Google Fonts bloquea el primer pintado. **[P]** Lo siguiente para bajar el LCP es achicar ese PNG (o pasarlo a WebP) y precargarlo; ya no es el JS.
+
+Pantallas con sesión (Dashboard, Journal, Estadísticas): las mide Ricardo con una cuenta de prueba, porque necesitan iniciar sesión.
+
+1. `npm run build && npm run preview` (usa el `.env.local`, o sea, producción: solo mirar, sin crear datos).
+2. Chrome en `http://localhost:4173`, iniciar sesión con la cuenta de prueba e ir a la pantalla.
+3. DevTools → Lighthouse → «Navigation», «Mobile», solo «Performance» → Analyze. Repetir 3 veces y anotar aquí LCP, CLS y TBT.
+
 ## Auditoría de dependencias
 
 - CI: `npm audit --omit=dev --audit-level=high` (solo dependencias que llegan al navegador; falla con «high» o «critical»).
 - 8/12/2026: `react-router` 7.18.2 tenía avisos «high» (uno aplica a una SPA: ReDoS en `matchPath`). Se subió a 7.18.7 con `npm audit fix` (solo `package-lock.json`). También `source-map-js` (desarrollo).
 - **[P]** Queda `esbuild` (moderado, solo afecta al servidor de desarrollo `npm run dev`): se arregla subiendo Vite a una versión mayor, que es un cambio aparte.
 
+## Tests de RLS sobre un Postgres desechable (paso 8)
+
+Prueban que cada usuario ve y cambia solo lo suyo, con las políticas RLS **reales** de producción, sin tocar Supabase.
+
+- **Cómo se arma la base.** `supabase/tests/correr.sh` crea una base `omega_test` vacía y la borra al terminar (se niega a correr con otro nombre, con un `PGHOST` de Supabase o con uno que no sea local sin `OMEGA_TESTS_OTRO_HOST=1`), carga `00-entorno-supabase.sql` (roles `anon`, `authenticated` y `service_role`, `auth.uid()` leído del JWT, `auth.users`, `storage.objects`), el esquema que `generarEsquema.mjs` arma desde la foto `supabase/esquema/esquema-produccion.json` (tablas, restricciones, funciones y tablas con sus permisos de producción, triggers, políticas y buckets) y las ayudas de `01-ayudas.sql`.
+- **Cómo se escribe un test.** Un archivo `supabase/tests/rls/NN-tema.sql` dentro de `begin; … rollback;`. `tests.crear_usuario(correo)` crea un usuario; `tests.como(id)` actúa como ese usuario (igual que una consulta de la app); `tests.como_anon()` y `tests.como_admin()` cambian de rol. Las comprobaciones son `tests.afirmar(condición, mensaje)`, `tests.debe_fallar(sql, mensaje, código)` y `tests.filas(sql)` (cuántas filas tocó un `update` o `delete`: RLS no da error, devuelve 0). `debe_fallar` exige el código de error (por defecto `42501`, rechazo de RLS o de permiso; `22023`/`P0001` para validaciones de funciones): sin eso, un test pasaría por un error distinto, como una recursión de políticas.
+- **Hallazgos pendientes.** `tests.pendiente(condición_segura, mensaje)` marca un fallo conocido sin hacer fallar el CI (con `tests.falla_con(sql, código)` o `tests.funciona(sql)`), porque el arreglo es un `.sql` que se aplica a mano. Cuando se aplique y se refresque la foto del esquema, se cambia por `tests.afirmar` o `tests.debe_fallar`. Hoy no queda ninguno.
+- **Correrlo en local** (opcional; el CI lo corre en cada PR): necesita Postgres 15 o más nuevo, `psql` y Node. Con Docker: `docker run -d --name omega-pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17` y después, desde `trading-mind-coach/`, `PGHOST=localhost PGUSER=postgres PGPASSWORD=postgres bash supabase/tests/correr.sh`.
+- **Probar un `.sql` antes de aplicarlo.** `OMEGA_TESTS_EXTRA=supabase/sql/<archivo>.sql bash supabase/tests/correr.sh` lo aplica sobre la réplica antes de los tests: un arreglo de RLS tiene que convertir sus PENDIENTE en ok sin romper nada más.
+- **Qué cubre** (12/12/2026, 110 comprobaciones, sin PENDIENTE): toda tabla de `public` con RLS y nada visible para `anon` (`01`); journal, operaciones, compartir y feedback (`02`); cuentas de fondeo, payouts, enlaces y `apply_funding_account_pnl` (`03`); perfiles, amistades y Ágoras (`04`); capturas y archivos en Storage (`05`); Virtus, sellado y medallas (`06`).
+- **Límite.** La foto del esquema es la del 12/12/2026: si alguien cambia políticas en el dashboard sin refrescarla, los tests prueban la versión vieja. Refrescarla con `supabase/diagnostico/exportar-esquema.sql`.
+
+### Hallazgos del 11/12/2026 (arreglados con el SQL del PR #38, aplicado en producción el 12/12/2026)
+
+Con la foto del 12/12/2026 los tests de estos hallazgos pasaron de PENDIENTE a comprobaciones normales: si alguno vuelve, el CI falla.
+
+| Test | Hallazgo | Efecto en la app |
+|---|---|---|
+| `02` | La política de insert de `journal_shares` lee `journal_entries`, y la de lectura de `journal_entries` vuelve a leer `journal_shares`. Postgres corta ese ciclo con «infinite recursion detected in policy». | Compartir un journal con un amigo o con un Ágora da error. Mientras siga, los rechazos de compartir (no amigos) tampoco se pueden probar. |
+| `04` | `agora_members_admin_insert` y `agora_members_admin_delete` leen `agora_members` desde una política de `agora_members`: el mismo error de recursión. | Nadie puede sumar miembros (tampoco la dueña al crear el Ágora, que queda huérfana, ni al aceptar una solicitud) ni salir de un Ágora. |
+| `04` | `respondToFriendRequest` (api.ts) guarda `status = 'rejected'`, pero la restricción de `friend_requests` solo admite `pending`, `accepted` y `declined`. | Rechazar una solicitud de amistad da error. |
+| `04` | La política de insert de `friend_requests` no mira `status`. | Alguien puede crear una amistad ya aceptada sin que la otra persona diga que sí (ve su rango Virtus y le puede compartir journals). |
+| `04` | Quien recibe una solicitud puede cambiar `from_user` al responderla. | Lo mismo: una amistad aceptada con un tercero que no la pidió. |
+| `02` | La política de `operations` solo mira `user_id`, no de quién es el journal. | Alguien puede colgar una operación suya del journal de otro; quien reciba ese journal compartido la ve. |
+
+## Tests E2E con Playwright (paso 9)
+
+Recorren la app en un Chromium real, como un usuario, **sin tocar Supabase**.
+
+- **Cómo.** `playwright.config.ts` construye la app con `VITE_SUPABASE_URL=http://supabase.test` en `dist-e2e/` y la sirve en el puerto 4174. Cada test crea un `SupabaseFalso` (`e2e/supabaseFalso.ts`) que intercepta esas peticiones con `page.route`: login, tablas (filtros `eq`, `is`, `in`, `gt/gte/lt/lte`, orden y límite), RPC, Storage y Realtime responden desde una memoria del test. Lo que la app escribe queda en `db.tablas` y `db.escrituras` para afirmarlo.
+- **Qué cubre** (11/12/2026, 6 tests):
+  - `login.spec.ts`: con Manual Operativo entra al Inicio; sin él va a la Bienvenida; con contraseña equivocada muestra el error; cerrar sesión vuelve al login.
+  - `sesion-del-dia.spec.ts`: el journal de hoy está bloqueado sin check-in; check-in en 4 pasos, briefing aceptado, Fase 1 sellada, una operación NQ long con captura y Fase 2 sellada; comprueba lo que se guarda (journal, `save_journal_operations`).
+  - `quiz-post-sesion.spec.ts`: con la ejecución ya sellada, las 16 pantallas del quiz, el análisis post-mercado y el sellado; comprueba `sealed_at`, las respuestas, `post_session_responses` y que `replace_virtus_events` incluya `MISSION_QUIZ_COMPLETED`.
+- **Correrlo en local:** `npx playwright install chromium` (una vez) y `npm run test:e2e`. No necesita `.env.local`.
+- **Escribir uno nuevo.** `baseConPlan()` y `entrar(page, db)` de `e2e/ayudas.ts` dejan al usuario dentro de la app; cargar datos con `db.tabla('nombre').push({...})` y responder RPC con `db.rpcs.nombre = (args) => …`. `db.sinRespuesta` lista lo que la app pidió y el falso no supo contestar. Buscar elementos por texto o rol, como los ve el usuario.
+- **Límite.** El falso no aplica RLS ni restricciones: eso lo cubren los tests del paso 8. Si una pantalla nueva usa otro filtro de PostgREST, hay que sumarlo en `cumpleFiltro`.
+
 ## Pendiente [P]
 
 - Sin tests de componentes ni de páginas (no hay librería para eso; agregar una requiere aprobación).
-- Sin pruebas de las políticas RLS ni de los `.sql`: se revisan a mano (REVIEW.md).
-- `computeDangerPct` con `startingBalance === drawdownLimit` divide por cero y devuelve `NaN`. No se cambió; anotado para una tarea propia.
+- Sin pruebas de los `.sql` de `supabase/sql/` (las políticas RLS sí, desde el paso 8).

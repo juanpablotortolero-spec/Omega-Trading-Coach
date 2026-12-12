@@ -1,7 +1,6 @@
-import { computeDisciplineTimeline, gameStateFromScore, type DisciplineOperationInput } from './disciplineScore';
+import { gameStateFromScore } from './disciplineScore';
 import type { DailyDisciplineScore, DisciplineScoreResult } from './disciplineScore';
 import type { EconomicEvent } from './economicCalendar';
-import { getAllOperations, getDisciplineInputsByDate, getTradingPlan } from './api';
 import type { PreSessionResponse, TradingPlan } from './api';
 import { CHECK_COPY } from './missionCatalog';
 
@@ -12,7 +11,9 @@ export { CHECK_COPY };
 // cada pieza de texto sale de una tabla fija anclada a una de las 10 reglas
 // de computeDisciplineScore, nunca de un modelo de lenguaje. El catálogo
 // CHECK_COPY vive en missionCatalog.ts (no acá) para que api.ts pueda
-// importarlo sin crear un ciclo de módulos con este archivo.
+// importarlo sin crear un ciclo de módulos con este archivo. Aquí no hay
+// consultas a Supabase (solo tipos de api.ts), para poder probarlo con
+// node --test; las lecturas están en omegaRecap.ts.
 
 export const STRENGTH_SUSTAIN_FIX = 'Sostené esto — repetilo mañana exactamente igual.';
 
@@ -70,33 +71,6 @@ export function buildDeterministicAudit(result: DisciplineScoreResult): HeadCoac
 }
 
 /**
- * Día anterior más reciente con datos suficientes para calcular Ataraxia —
- * reemplaza al "último veredicto guardado" que antes escribía la IA
- * (ai_session_verdicts, ya eliminada): mismo rol de arrastre para el
- * Briefing, derivado 100% de computeDisciplineTimeline sobre datos reales.
- */
-export async function getLatestPriorDisciplineDay(userId: string, beforeDate: string): Promise<DailyDisciplineScore | null> {
-  const [disciplineInputs, allOps, plan] = await Promise.all([
-    getDisciplineInputsByDate(userId),
-    getAllOperations(userId),
-    getTradingPlan(userId),
-  ]);
-
-  const priorOpsByDate = new Map<string, DisciplineOperationInput[]>();
-  allOps.forEach((op) => {
-    if (op.entry_date >= beforeDate) return;
-    const list = priorOpsByDate.get(op.entry_date) ?? [];
-    list.push({ model: op.model, session: op.session, brokePlan: op.broke_plan });
-    priorOpsByDate.set(op.entry_date, list);
-  });
-  const priorEntries = Object.fromEntries(Object.entries(disciplineInputs).filter(([date]) => date < beforeDate));
-
-  const timeline = computeDisciplineTimeline(priorEntries, priorOpsByDate, plan?.max_trades_per_session ?? null);
-  if (timeline.length === 0) return null;
-  return [...timeline].sort((a, b) => a.date.localeCompare(b.date)).pop() ?? null;
-}
-
-/**
  * Reemplaza al Briefing Pre-Sesión de IA — 3 líneas fijas: diagnóstico
  * (check-in de hoy), correlación (arrastre del día anterior) y regla de oro
  * (el fix de la regla que más se rompió ayer, o una regla genérica si ayer
@@ -149,7 +123,10 @@ export function buildMonthlyVerdict(
   pnlTotal: number,
   ataraxiaAvg: number | null,
 ): string {
-  const pnlClause = pnlTotal >= 0 ? `P&L neto positivo de $${pnlTotal.toFixed(2)}` : `P&L neto negativo de $${pnlTotal.toFixed(2)}`;
+  const pnlClause =
+    pnlTotal >= 0
+      ? `P&L neto positivo de $${pnlTotal.toFixed(2)}`
+      : `P&L neto negativo de $${Math.abs(pnlTotal).toFixed(2)}`;
   const ataraxiaClause =
     ataraxiaAvg === null
       ? 'sin datos suficientes de Ataraxia este mes'

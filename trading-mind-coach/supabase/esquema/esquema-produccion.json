@@ -552,7 +552,7 @@
                 },
                 {
                     "nombre": "friend_requests_status_check",
-                    "definicion": "CHECK ((status = ANY (ARRAY['pending'::text, 'accepted'::text, 'declined'::text])))"
+                    "definicion": "CHECK ((status = ANY (ARRAY['pending'::text, 'accepted'::text, 'rejected'::text, 'declined'::text])))"
                 },
                 {
                     "nombre": "friend_requests_to_user_fkey",
@@ -2621,6 +2621,11 @@
             "definicion": "CREATE TRIGGER guard_core_mission_completions BEFORE INSERT OR UPDATE ON public.core_mission_completions FOR EACH ROW EXECUTE FUNCTION guard_core_mission_completions()"
         },
         {
+            "tabla": "public.friend_requests",
+            "trigger": "guard_friend_requests",
+            "definicion": "CREATE TRIGGER guard_friend_requests BEFORE UPDATE ON public.friend_requests FOR EACH ROW EXECUTE FUNCTION guard_friend_requests()"
+        },
+        {
             "tabla": "public.medal_unlocks",
             "trigger": "guard_medal_unlocks",
             "definicion": "CREATE TRIGGER guard_medal_unlocks BEFORE INSERT OR UPDATE ON public.medal_unlocks FOR EACH ROW EXECUTE FUNCTION guard_medal_unlocks()"
@@ -2742,6 +2747,16 @@
         },
         {
             "config": [
+                "search_path=\"\""
+            ],
+            "funcion": "guard_friend_requests",
+            "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "",
+            "definicion": "CREATE OR REPLACE FUNCTION public.guard_friend_requests()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\r\nbegin\r\n  -- Solo frena a la app (PostgREST); el SQL Editor y service_role pueden\r\n  -- corregir filas.\r\n  if current_user in ('authenticated', 'anon')\r\n     and (new.from_user is distinct from old.from_user or new.to_user is distinct from old.to_user) then\r\n    raise exception 'No se puede cambiar quién envió o recibe la solicitud.' using errcode = '42501';\r\n  end if;\r\n  return new;\r\nend;\r\n$function$\n",
+            "security_definer": false
+        },
+        {
+            "config": [
                 "search_path=public"
             ],
             "funcion": "guard_medal_unlocks",
@@ -2772,6 +2787,16 @@
         },
         {
             "config": [
+                "search_path=\"\""
+            ],
+            "funcion": "is_agora_admin",
+            "permisos": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "target_agora uuid",
+            "definicion": "CREATE OR REPLACE FUNCTION public.is_agora_admin(target_agora uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\r\n  select exists (\r\n    select 1 from public.agora_members m\r\n    where m.agora_id = target_agora and m.user_id = (select auth.uid()) and m.role = 'admin'\r\n  );\r\n$function$\n",
+            "security_definer": true
+        },
+        {
+            "config": [
                 "search_path=public"
             ],
             "funcion": "is_agora_member",
@@ -2788,6 +2813,16 @@
             "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
             "argumentos": "target_agora uuid, target_user uuid",
             "definicion": "CREATE OR REPLACE FUNCTION public.is_agora_owner(target_agora uuid, target_user uuid)\n RETURNS boolean\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  select exists (\r\n    select 1 from public.agoras a\r\n    where a.id = target_agora and a.owner_id = target_user\r\n  );\r\n$function$\n",
+            "security_definer": true
+        },
+        {
+            "config": [
+                "search_path=\"\""
+            ],
+            "funcion": "owns_journal_entry",
+            "permisos": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "p_journal_entry_id uuid",
+            "definicion": "CREATE OR REPLACE FUNCTION public.owns_journal_entry(p_journal_entry_id uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\r\n  select exists (\r\n    select 1 from public.journal_entries j\r\n    where j.id = p_journal_entry_id and j.user_id = (select auth.uid())\r\n  );\r\n$function$\n",
             "security_definer": true
         },
         {
@@ -2972,7 +3007,7 @@
                 "public"
             ],
             "tabla": "agora_members",
-            "using": "((agora_id IN ( SELECT agora_members_1.agora_id\n   FROM agora_members agora_members_1\n  WHERE ((agora_members_1.user_id = ( SELECT auth.uid() AS uid)) AND (agora_members_1.role = 'admin'::text)))) AND (user_id <> ( SELECT agoras.owner_id\n   FROM agoras\n  WHERE (agoras.id = agora_members.agora_id))))",
+            "using": "(is_agora_admin(agora_id) AND (user_id <> ( SELECT a.owner_id\n   FROM agoras a\n  WHERE (a.id = agora_members.agora_id))))",
             "comando": "DELETE",
             "esquema": "public",
             "politica": "agora_members_admin_delete",
@@ -2988,7 +3023,7 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "agora_members_admin_insert",
-            "with_check": "(agora_id IN ( SELECT agora_members_1.agora_id\n   FROM agora_members agora_members_1\n  WHERE ((agora_members_1.user_id = ( SELECT auth.uid() AS uid)) AND (agora_members_1.role = 'admin'::text))))"
+            "with_check": "((role = 'member'::text) AND is_agora_admin(agora_id))"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3020,7 +3055,7 @@
                 "public"
             ],
             "tabla": "agora_members",
-            "using": "((user_id = ( SELECT auth.uid() AS uid)) OR is_agora_owner(agora_id, ( SELECT auth.uid() AS uid)))",
+            "using": "((user_id = ( SELECT auth.uid() AS uid)) OR is_agora_member(agora_id, ( SELECT auth.uid() AS uid)) OR is_agora_owner(agora_id, ( SELECT auth.uid() AS uid)))",
             "comando": "SELECT",
             "esquema": "public",
             "politica": "members can view membership of their agoras",
@@ -3231,6 +3266,18 @@
             "with_check": null
         },
         {
+            "tipo": "RESTRICTIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "friend_requests",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "friend requests start pending",
+            "with_check": "(status = 'pending'::text)"
+        },
+        {
             "tipo": "PERMISSIVE",
             "roles": [
                 "public"
@@ -3265,6 +3312,18 @@
             "esquema": "public",
             "politica": "view own friend requests",
             "with_check": null
+        },
+        {
+            "tipo": "RESTRICTIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "funding_account_balance_events",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "balance events own journal and account",
+            "with_check": "(((journal_entry_id IS NULL) OR owns_journal_entry(journal_entry_id)) AND (EXISTS ( SELECT 1\n   FROM funding_accounts f\n  WHERE ((f.id = funding_account_balance_events.funding_account_id) AND (f.user_id = ( SELECT auth.uid() AS uid))))))"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3564,7 +3623,7 @@
             "comando": "INSERT",
             "esquema": "public",
             "politica": "create shares with accepted friends",
-            "with_check": "((( SELECT auth.uid() AS uid) = from_user) AND (EXISTS ( SELECT 1\n   FROM journal_entries je\n  WHERE ((je.id = journal_shares.journal_entry_id) AND (je.user_id = ( SELECT auth.uid() AS uid))))) AND (EXISTS ( SELECT 1\n   FROM friend_requests fr\n  WHERE ((fr.status = 'accepted'::text) AND (((fr.from_user = ( SELECT auth.uid() AS uid)) AND (fr.to_user = journal_shares.to_user)) OR ((fr.to_user = ( SELECT auth.uid() AS uid)) AND (fr.from_user = journal_shares.to_user)))))))"
+            "with_check": "((( SELECT auth.uid() AS uid) = from_user) AND owns_journal_entry(journal_entry_id) AND ((EXISTS ( SELECT 1\n   FROM friend_requests fr\n  WHERE ((fr.status = 'accepted'::text) AND (((fr.from_user = ( SELECT auth.uid() AS uid)) AND (fr.to_user = journal_shares.to_user)) OR ((fr.to_user = ( SELECT auth.uid() AS uid)) AND (fr.from_user = journal_shares.to_user)))))) OR ((agora_id IS NOT NULL) AND is_agora_member(agora_id, ( SELECT auth.uid() AS uid)) AND is_agora_member(agora_id, to_user))))"
         },
         {
             "tipo": "PERMISSIVE",
@@ -3709,6 +3768,30 @@
             "esquema": "public",
             "politica": "operation_funding_accounts own account update",
             "with_check": "(EXISTS ( SELECT 1\n   FROM funding_accounts f\n  WHERE ((f.id = operation_funding_accounts.funding_account_id) AND (f.user_id = ( SELECT auth.uid() AS uid)))))"
+        },
+        {
+            "tipo": "RESTRICTIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "operations",
+            "using": null,
+            "comando": "INSERT",
+            "esquema": "public",
+            "politica": "operations own journal insert",
+            "with_check": "owns_journal_entry(journal_entry_id)"
+        },
+        {
+            "tipo": "RESTRICTIVE",
+            "roles": [
+                "public"
+            ],
+            "tabla": "operations",
+            "using": "true",
+            "comando": "UPDATE",
+            "esquema": "public",
+            "politica": "operations own journal update",
+            "with_check": "owns_journal_entry(journal_entry_id)"
         },
         {
             "tipo": "PERMISSIVE",
@@ -4041,6 +4124,287 @@
             "extension": "vector"
         }
     ],
-    "exportado_en": "2026-12-11T15:07:21.07673+00:00",
-    "permisos_tablas": null
+    "exportado_en": "2026-12-12T16:43:56.039047+00:00",
+    "permisos_tablas": [
+        {
+            "rol": "anon",
+            "tabla": "agora_files",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "agora_files",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "agora_join_requests",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "agora_join_requests",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "agora_members",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "agora_members",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "agora_messages",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "agora_messages",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "agoras",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "agoras",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "ai_missions",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "ai_missions",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "core_mission_completions",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "core_mission_completions",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "entry_feedback",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "entry_feedback",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "friend_requests",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "friend_requests",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "funding_account_balance_events",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "funding_account_balance_events",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "funding_accounts",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "funding_accounts",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "funding_payouts",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "funding_payouts",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "goal_notes",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "goal_notes",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "journal_entries",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "journal_entries",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "journal_funding_accounts",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "journal_funding_accounts",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "journal_shares",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "journal_shares",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "journal_templates",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "journal_templates",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "medal_unlocks",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "medal_unlocks",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "omega_briefings",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "omega_briefings",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "operation_funding_accounts",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "operation_funding_accounts",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "operations",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "operations",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "post_session_responses",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "post_session_responses",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "pre_session_responses",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "pre_session_responses",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "profiles",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "profiles",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "trading_plan",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "trading_plan",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "virtus_events",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "virtus_events",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "weekday_playbook",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "weekday_playbook",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "anon",
+            "tabla": "weekly_missions",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        },
+        {
+            "rol": "authenticated",
+            "tabla": "weekly_missions",
+            "privilegios": "DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE"
+        }
+    ]
 }

@@ -10,8 +10,122 @@
 
 - **Ramas.** `main` es Production (Vercel). `desarrollo` es la rama de integración: cada trabajo va en su propia rama desde `desarrollo` y vuelve por PR; `desarrollo` pasa a `main` por PR ([flujo](FLUJO_DE_RAMAS.md)).
 - **Base de datos.** Un solo proyecto de Supabase (producción). Los cambios de esquema se escriben en `trading-mind-coach/supabase/sql/` y se aplican a mano. **[P]** No hay registro aquí de qué scripts de `supabase/sql/` ya están aplicados: anotarlo en cada bloque desde ahora.
-- **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (23 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
+- **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (111 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
+
+## Separar api.ts en módulos por tema (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gct8p4` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** Refactor puro: las ~3.350 líneas de `src/lib/api.ts` pasan a 15 módulos en `src/lib/api/` (virtus, tradingPlan, journal, operations, screenshots, session, missions, medals, dashboard, statistics, social, profile, agoras, funding, omegaCoach), con el código copiado tal cual. `api.ts` queda como reexportador (`export *`), así que ninguna página ni componente cambia sus imports. Únicos cambios de código: `SETUP_MISSION_KEY_PREFIX` y `normalizeQuizState` pasan a exportarse (los usa otro módulo) y `virtusSqlCatalog.test.ts` lee `api.ts` y todos los módulos de `api/`. Un commit por tema; cada commit compila y pasa los tests. CLAUDE.md (§3, §5, §10, §16) y PIRAMIDE_TESTING al día.
+- **[C] Decisión.** Ricardo eligió un solo PR con un commit por tema (CLAUDE.md pedía una parte por PR; no había PRs abiertos que tocaran `api.ts`).
+- **[P] Siguiente.** Partir el JS principal (otro hilo); sacar lógica pura de los módulos de `api/` a `src/lib/` con tests cuando una tarea los toque.
+
+## Partir el JS principal (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-50u58r` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** La parte con sesión (gate del Manual Operativo, `MainLayout`, rutas) pasó de `App.tsx` a `src/components/AppAutenticada.tsx`, cargada con `lazy()` y precargada con `requestIdleCallback`. `vite.config.ts` separa `vendor-react` y `vendor-supabase` con `manualChunks`. `scripts/checkBundleSize.mjs` mide el JS inicial como la suma de la entrada y los `modulepreload` (tope 130 kB). No toca `api.ts` ni la base.
+- **[C] Comprobado.** JS inicial 146,5 → 121,4 kB gzip (-17 %); typecheck, lint (0 errores), 111 tests, build, `npm run size` y los 6 E2E pasan. Lighthouse del Login: LCP 2,6-3,1 s antes y 2,4-2,8 s después ([TESTING](TESTING.md#tamaño-del-build-y-lighthouse)).
+- **[P] Siguiente.** El LCP ahora lo marca el logo PNG de 208 kB: achicarlo y precargarlo.
+
+## Regenerar los tipos de la base (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-lutfrl` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** `database.types.ts` regenerado desde producción con el MCP `supabase-omega` (solo lectura). La única diferencia con el archivo anterior son las dos funciones del PR #38: `is_agora_admin` y `owns_journal_entry`; tablas (28) y demás funciones sin cambios.
+- **[C] Comprobado.** `npm run typecheck`, `npm run lint` (0 errores), `npm test` (111 pasan) y `npm run build`.
+- **[P] Siguiente.** El «qué sigue» de la pirámide (`PIRAMIDE_TESTING.md`).
+
+## Revisar la pirámide de testing y pasar a TDD (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-f0lq51` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** Solo documentación. `PIRAMIDE_TESTING.md` al día con lo mergeado (PRs #33 a #39; el SQL del #38 ya está aplicado), con una sección de cómo se trabaja con TDD y otra de «qué sigue». TDD escrito en CLAUDE.md (§2, §8 y §16), REVIEW.md (regla 8) y TESTING.md.
+- **[C] Decisión.** Ricardo eligió TDD estricto (12/12/2026): toda funcionalidad nueva y todo arreglo empiezan por un test que falla.
+- **[P] Siguiente.** Regenerar `database.types.ts`; después, el «qué sigue» de la pirámide (la foto del esquema y los PENDIENTE quedaron resueltos en el PR #41).
+
+## Foto del esquema al 12/12 y tests de RLS sin pendientes (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/rls-foto-esquema` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** `supabase/esquema/esquema-produccion.json` exportado por Ricardo después de aplicar el SQL del PR #38 (trae `owns_journal_entry`, `is_agora_admin`, el trigger de `friend_requests`, las políticas nuevas y, por primera vez, `permisos_tablas`). `generarEsquema.mjs` ahora copia los permisos de tablas de la foto. Los 11 PENDIENTE de `02` y `04` son comprobaciones normales, y se sumaron dos de Ágoras (la dueña suma miembros; un miembro ve a los demás): 110 en total.
+- **[C] Comprobado.** Tests de RLS en local con la foto nueva: todos pasan. Con la foto vieja, los convertidos fallan (prueba de que detectan el hallazgo).
+- **[P] Pendiente.** Regenerar `database.types.ts` desde Claude Code local (la app no usa las dos funciones nuevas, así que no bloquea).
+
+## Arreglos de RLS: compartir, Ágoras y amistades (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/rls-arreglos` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Cerrar los 6 hallazgos de los tests de RLS del paso 8 (PR 37): compartir journals y sumar o quitar miembros de Ágoras fallaban por recursión de políticas; rechazar una amistad violaba la restricción; una amistad se podía forzar de dos maneras; una operación se podía colgar del journal de otro.
+- **[C] Cambios.** `supabase/sql/2026-12-11-arreglos-rls-compartir-agoras-amistades.sql`: funciones `owns_journal_entry` e `is_agora_admin` (security definer, solo preguntan por quien llama), políticas nuevas en `journal_shares`, `agora_members`, `friend_requests`, `operations` y `funding_account_balance_events`, `'rejected'` admitido en `friend_requests` y trigger que impide cambiar quién envía o recibe una solicitud. Compartir con un Ágora ya no exige amistad con cada miembro, y cada miembro ve a los demás miembros. No cambia código de la app.
+- **[C] Comprobado.** En la réplica del paso 8 (aplicado dos veces): los 11 PENDIENTE pasan a ok (108 comprobaciones), y una prueba aparte de Ágoras confirma que un admin no crea admins, quita miembros pero no a la dueña, un miembro no amigo comparte al Ágora y nadie escribe eventos de saldo en un journal ajeno. Revisión con contexto limpio hecha y corregida.
+- **[C] Aplicado.** Ricardo corrió el paso 0 y aplicó el SQL en producción el 12/12/2026; las pruebas en la app con una cuenta de prueba salieron bien.
+- **[P] Pendiente.** refrescar la foto del esquema, regenerar `database.types.ts` (dos funciones nuevas) y cambiar los PENDIENTE por comprobaciones normales, sumando las de Ágoras.
+
+## Tests de RLS sobre un Postgres desechable, paso 8 de la pirámide (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/piramide-paso-8` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Paso 8 de [PIRAMIDE_TESTING](PIRAMIDE_TESTING.md): probar las políticas RLS reales sin tocar producción.
+- **[C] Cambios.** `trading-mind-coach/supabase/tests/`: entorno parecido a Supabase, generador del esquema desde la foto de producción, ayudas de test y 6 archivos de tests (97 comprobaciones y 11 PENDIENTE). Job «Tests de RLS (Postgres)» en CI con `postgres:17`. Detalle en [TESTING](TESTING.md#tests-de-rls-sobre-un-postgres-desechable-paso-8). No cambia la app ni la base.
+- **[C] Comprobado.** `correr.sh` pasa en local (Postgres 16). Con una política aflojada a propósito (`using (true)` en `funding_accounts`) o con RLS apagado en `operations`, los tests fallan. Revisión con contexto limpio: `debe_fallar` exige el código de error (había 6 comprobaciones que pasaban por la recursión o por un permiso de la tabla de test), `correr.sh` rechaza servidores no locales y borra la base al terminar, y el generador avisa si la foto trae vistas o no trae permisos de tablas.
+- **[P] Hallazgos.** 6 fallos reales en producción, marcados como PENDIENTE (tabla en TESTING): compartir journals y sumar o sacar miembros de un Ágora chocan con una recursión de políticas; rechazar una amistad viola una restricción; una amistad se puede forzar sin consentimiento de dos maneras; una operación se puede colgar del journal de otro. Se arreglan con un `.sql` aparte que aplica Ricardo.
+- **[P] No ejecutado.** Los `.sql` de `supabase/sql/` no se prueban en la réplica. No se confirmó en producción que compartir y las Ágoras fallen: se ve en la réplica con las mismas políticas.
+
+## Tests E2E con Playwright, paso 9 de la pirámide (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/piramide-paso-9` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Paso 9 de [PIRAMIDE_TESTING](PIRAMIDE_TESTING.md): los recorridos que no pueden fallar, en un navegador real y sin tocar producción.
+- **[C] Cambios.** Dependencia de desarrollo `@playwright/test` 1.66.0 (fija), `playwright.config.ts`, `tsconfig.e2e.json` (el typecheck también revisa los tests), `e2e/` con un Supabase falso y 6 tests (login, sesión del día, quiz post-sesión), `npm run test:e2e` y job «Tests E2E (Playwright)» en CI. No cambia la app. Detalle en [TESTING](TESTING.md#tests-e2e-con-playwright-paso-9).
+- **[C] Comprobado.** 6 de 6 pasan, dos corridas seguidas (~11 s). Si se rompe a propósito el guardado de la aceptación del briefing (`acknowledged_at: null` en `api.ts`), `sesion-del-dia` falla. typecheck y lint (0 errores) pasan.
+- **[P] Pendiente.** Más recorridos cuando una funcionalidad nueva lo pida (TDD); accesibilidad automática y regresión visual siguen sin fecha.
+
+## Paso 7 de la pirámide: tests de la Edge Function del calendario (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/piramide-paso-7` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** Sin SQL ni dependencias de la app.
+  - `economic-calendar/feedCache.ts` (nuevo): descarga del feed, caché (10 min, copia de hasta 6 h, reintento al minuto, una descarga compartida) y `readPublicKey`, sacadas de `index.ts` con la descarga y el reloj como parámetros. Mismo comportamiento.
+  - `feedCache.test.ts`: 9 tests con `deno test`, feed falso y reloj manual.
+  - CI: job nuevo «Tests de Edge Functions (Deno)» (`denoland/setup-deno@v2`, `deno test` y `deno check` de `index.ts`).
+- **[C] Pruebas.** Deno no se puede instalar en el entorno de Claude (red bloqueada a deno.land): los 9 tests se corrieron con Node 22 y un `Deno.test` simulado, todos OK. La corrida real con Deno es la del CI del PR.
+- **[P] Pendiente.** Desplegar la función después del merge a `main` (el código cambió de archivo, no de comportamiento).
+
+## Paso 6 de la pirámide: tope de tamaño del build y Lighthouse (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/piramide-paso-6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** Sin SQL ni dependencias. `scripts/checkBundleSize.mjs` y `npm run size`: el CI falla si el JS de entrada pasa 155 kB gzip, una página 35 kB o el CSS 20 kB. Paso nuevo en `.github/workflows/ci.yml` después del build.
+- **[C] Medido.** JS de entrada 146,5 kB, CSS 18,1 kB y `JournalEntry` 16,5 kB (gzip). Lighthouse de Login (3 corridas, móvil): 91-97, LCP 2,6-3,5 s, CLS 0,008. Con un tope de 100 kB el script falla con código 1 (comprobado).
+- **[P] Pendiente.** Lighthouse de Dashboard, Journal y Estadísticas con una cuenta de prueba (pasos en [TESTING](TESTING.md#tamaño-del-build-y-lighthouse)).
+
+## Borrar el journal de prueba del 17/10/2026 (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-q1wnl6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Ricardo cargó en producción un journal de prueba (17/10/2026, 1 operación, +$100, cuenta LRB23) y la app no tiene forma de borrar un journal (no existe ningún `delete` de `journal_entries` en `src/`).
+- **[C] Cambios.** `supabase/sql/2026-12-11-borrar-journal-prueba-17-10.sql`: cambio de datos de un solo usuario, no de esquema. Paso 1 de lectura y paso 2 que borra el journal (cascade: operaciones y vínculos con cuentas), sus `virtus_events`, misiones base y briefing del día, y devuelve a la cuenta lo que el journal le sumó (borrando sus eventos `journal_pnl_sync`). Aborta si no hay exactamente 1 journal con 1 operación y P&L 100, o si a una cuenta se le aplicó otra cifra. El correo se escribe solo en el SQL Editor.
+- **[C] Pruebas.** Réplica local mínima en Postgres 16: borra solo ese journal (quedan el 27/10 y el 17/10 de otro usuario), saldo −100, segunda corrida sin cambios, aborta con P&L distinto, con doble aplicación y con el correo sin reemplazar.
+- **[C] Revisión.** Revisión con contexto limpio: se agregó filtro por usuario en los borrados, comprobación de lo aplicado y de la fila actualizada, `into strict` y los residuos en el comentario.
+- **[C] Aplicado (11/12/2026).** Ricardo lo corrió en el SQL Editor y confirmó que el 17/10 ya no aparece en la app.
+- **[P] No ejecutado.** Comprobaciones de la app: el PR no toca código.
+
+## Configuración de Auth en producción (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/m8-auth-1797002518` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Hallazgo M8 de la auditoría: `supabase/config.toml` (solo local) tiene `minimum_password_length = 6` y `enable_confirmations = false`; había que revisar los valores de producción.
+- **[C] Cambios.** Sin código ni SQL. Ricardo configuró en el dashboard (Authentication) la confirmación de correo, el largo mínimo de contraseña (8 o más), la protección de contraseñas filtradas si el plan la ofrece y revisó que el registro público siga apagado (11/12).
+- **[P] No ejecutado.** Claude no tiene acceso al dashboard: la configuración la hizo y la confirmó Ricardo. Con esto quedan cerrados todos los hallazgos de la auditoría del backend.
+
+## Quitar el aviso al dueño de las reglas (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-htgqqp` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** El dueño le dio a Ricardo control total para mejorar el proyecto. Las reglas ya no piden avisar al dueño ni su visto bueno.
+- **[C] Cambios.** `CLAUDE.md` §6.7 (borrar tablas o columnas con datos lo aprueba Ricardo), §9 (Ricardo responsable técnico y nota del 11/12), §10 (publicar en `main`: solo el dueño avisa a Ricardo), §16; `docs/FLUJO_DE_RAMAS.md`, `docs/OPERACIONES.md` §2, §3 y §5, `docs/PIRAMIDE_TESTING.md`. Se mantiene traer `desarrollo` antes de cada tarea y que el SQL lo aplica una persona a mano.
+- **[P] No ejecutado.** Comprobaciones de la app: el PR solo cambia documentación.
+- **Siguiente paso.** Ricardo revisa y mergea a `desarrollo`.
+
+## Paso 4 de la pirámide: misiones, medallas y plantillas del Coach (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-f0lq51` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Paso 4 de [PIRAMIDE_TESTING](PIRAMIDE_TESTING.md). Decisión de Ricardo (11/12): no agregar funcionalidades hasta cubrir toda la pirámide.
+- **[C] Cambios.** Sin SQL.
+  - `test/registerTsResolve.mjs` y `test/tsResolveHooks.mjs`: `npm test` resuelve imports sin extensión entre módulos de `src/lib/` (Node no lo hace solo). Sin dependencias nuevas.
+  - `src/lib/omegaRecapRules.ts` (nuevo): agrupación por día, rango de fechas, «ayer» del Briefing, plan de acción, Recap Semanal y Cierre Mensual. `omegaRecap.ts` queda solo con las lecturas y recibe `getLatestPriorDisciplineDay`, que estaba en `omegaCoachTemplates.ts`: las plantillas ya no dependen de Supabase.
+  - Arreglo de texto: el veredicto mensual con pérdida decía «P&L neto negativo de $-300.00»; ahora «$300.00».
+- **[C] Pruebas.** 28 tests nuevos (`medals`, `missionCatalog`, `omegaCoachTemplates`, `omegaRecapRules`), los cuatro módulos al 100 % de líneas. `typecheck`, `lint` (0 errores, 11 avisos previos), `npm test` (111) y `build` OK.
+- **[P] No ejecutado.** No se abrió la app; Recap, Cierre y Briefing dan el mismo texto que antes salvo el arreglo del P&L negativo.
+- **[P] Anotado.** `weekBucketKey` (`tradeMetrics.ts`) copia el cálculo de `getWeekBounds` porque antes no se podía importar en tests; ya se puede unificar.
+
+## Paso 3 de la pirámide: reglas de las cuentas de fondeo (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-f0lq51` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Paso 3 de [PIRAMIDE_TESTING](PIRAMIDE_TESTING.md): sacar a `src/lib/` y probar la lógica de las cuentas de fondeo cargadas a mano.
+- **[C] Cambios.** Sin SQL.
+  - `src/lib/fundingRules.ts` (nuevo): barra MLL→meta, ganancia hacia la meta, conteo por estado, Trading Days por cuenta, variación de 7 días y validación del formulario, del saldo y del payout. La usan `FundingAccountCard`, `Conexiones`, `FundingHistoryModal` y `api.ts` (que ya no repite esas cuentas).
+  - Arreglo: `computeDangerPct` con el MLL igual o por encima del saldo inicial devolvía `NaN` («Drawdown NaN%») o 0 % con la cuenta ya quemada. Ahora devuelve 100 si el saldo está en el límite o debajo y 0 si está arriba.
+  - Arreglo: un campo numérico vacío se guardaba como 0 (`Number('')` es 0): balance inicial al crear la cuenta y «Actualizar Balance». Ahora se rechaza.
+  - Nueva validación al crear una cuenta: MLL < balance inicial < meta, balance inicial > 0 y Daily Loss Limit > 0 si se carga. Las cuentas que ya existen no cambian.
+  - Comentarios de `risk.ts` y `api.ts` que nombraban `useOmegaAgent` y `_shared/omega.ts` (ya borrados).
+- **[C] Pruebas.** 18 tests nuevos o ampliados (`fundingRules.test.ts`, `risk.test.ts`; los dos de `computeDangerPct` fallaban antes del arreglo). `fundingRules.ts` y `risk.ts` al 100 % de líneas. `typecheck`, `lint` (0 errores, 11 avisos previos), `npm test` (83) y `build` OK.
+- **[P] No ejecutado.** No se abrió la app: el cambio de pantalla es solo el mensaje de error del formulario. Probar en el Preview con una cuenta de prueba.
+- **[P] Anotado.** El tipo de drawdown (EOD, TRAILING, DAILY) es solo una etiqueta: el MLL es el número fijo que carga el usuario. Que el MLL suba con el saldo máximo (trailing) es una funcionalidad aparte. Una cuenta vieja con el MLL igual al saldo inicial ahora marca 100 % y dispara el aviso de riesgo.
 
 ## Quitar la columna `perfil_psicologico_actual` y cerrar B7 (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo`, PR contra `desarrollo`)
 

@@ -14,7 +14,7 @@ Solo hay una base de Supabase y es **producción**.
 
 ## 2. Publicar `desarrollo` en producción
 
-1. Avisar al otro colaborador: el merge publica también su trabajo.
+1. Si publica el dueño, avisar a Ricardo: el merge publica también su trabajo. Ricardo publica sin avisar al dueño (CLAUDE.md, sección 9).
 2. Abrir el PR de `desarrollo` a `main`. En la descripción: lista de PRs que incluye y los `.sql` que necesitan estar aplicados.
 3. Comprobar que el CI está en verde y que todos esos `.sql` ya se aplicaron.
 4. Probar el Preview con una cuenta de prueba.
@@ -24,7 +24,7 @@ Solo hay una base de Supabase y es **producción**.
 ## 3. Si algo se rompe en producción
 
 1. **Primero volver atrás, después investigar.** En Vercel: proyecto → Deployments → el despliegue anterior que funcionaba → "Promote to Production" (o "Instant Rollback"). Tarda segundos y no toca la base de datos.
-2. Avisar al otro colaborador.
+2. Si lo detecta el dueño, avisar a Ricardo.
 3. Corregir con una rama `hotfix/<tema>` desde `main`, PR a `main` y después pasar el arreglo a `desarrollo` ([flujo](FLUJO_DE_RAMAS.md#hotfix)).
 4. Si el problema es de datos o de un SQL ya aplicado, el rollback de Vercel no lo deshace: escribir un `.sql` nuevo que lo corrija, nunca editar datos a mano en el dashboard sin revisarlo.
 5. Anotar qué pasó en `docs/ESTADO_ACTUAL.md`.
@@ -41,7 +41,7 @@ Solo hay una base de Supabase y es **producción**.
 ## 5. Llaves y variables
 
 - `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` viven en `.env.local` de cada uno y en Vercel (Settings → Environment Variables).
-- Si una llave se filtra (por ejemplo, en un commit): avisar al dueño, rotarla en Supabase, actualizarla en Vercel y en los `.env.local`, y volver a desplegar.
+- Si una llave se filtra (por ejemplo, en un commit): rotarla en Supabase, actualizarla en Vercel y en los `.env.local` (al otro colaborador se le pasa la nueva por un canal privado), y volver a desplegar.
 
 ## 6. Exportar el esquema de producción
 
