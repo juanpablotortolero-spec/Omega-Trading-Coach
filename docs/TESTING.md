@@ -19,7 +19,7 @@ Los cuatro primeros corren solos en cada PR a `desarrollo` o `main` ([.github/wo
 
 ## Qué se prueba hoy
 
-Solo lógica pura de `src/lib/`, la que cambia lo que el usuario ya ganó o ve en sus números:
+Unitarias de lógica pura de `src/lib/` (la que cambia lo que el usuario ya ganó o ve en sus números), la Edge Function del calendario y los recorridos E2E (secciones de abajo). Unitarias principales:
 
 | Archivo | Qué cubre |
 |---|---|
@@ -34,13 +34,15 @@ Solo lógica pura de `src/lib/`, la que cambia lo que el usuario ya ganó o ve e
 | `fundingRules.test.ts` | Cuentas de fondeo: barra MLL→meta, ganancia hacia la meta, conteo por estado, Trading Days, variación de 7 días y validación del formulario, del saldo y del payout. |
 | `disciplineScore.test.ts` | Puntaje de disciplina (Ataraxia), bandas A/B/C, colores, línea de tiempo y racha de flujo. |
 
+También tienen tests `operationRules`, `storageRules`, `socialRules`, `calendar`, `pagination`, `postgrestFilters`, `virtusSqlCatalog` y la zona horaria de `tradeMetrics` (`tradeMetrics.timezone.test.ts`): 111 tests en 17 archivos al 12/12/2026.
+
 ## Cómo escribir un test
 
 - Archivo `src/lib/<modulo>.test.ts` junto al módulo. En el test, importar con extensión: `from './virtus.ts'`.
 - Los módulos de `src/lib/` pueden importarse entre sí sin extensión (como los resuelve Vite): `npm test` carga `test/registerTsResolve.mjs`, que prueba con `.ts` cuando el import relativo no existe. Antes de eso, un módulo que importaba a otro no se podía probar.
 - Usar `node:test` y `node:assert/strict`. Nombres de tests en español que digan la regla, no el código.
 - Solo funciones puras: nada que importe `supabaseClient` ni llame a la red. Si una función mezcla lógica y datos, separar la lógica antes de probarla.
-- Toda lógica nueva o arreglada en `src/lib/` lleva su test. Un arreglo de bug empieza por un test que falla.
+- TDD (CLAUDE.md §16): primero el test, verlo fallar, después el código. Un arreglo de bug empieza por un test que reproduce el bug.
 - Los tests están fuera de `tsconfig.app.json` (no entran al build); ESLint sí los revisa.
 
 ## Edge Functions (Deno)
@@ -97,7 +99,7 @@ Prueban que cada usuario ve y cambia solo lo suyo, con las políticas RLS **real
 - **Qué cubre** (12/12/2026, 110 comprobaciones, sin PENDIENTE): toda tabla de `public` con RLS y nada visible para `anon` (`01`); journal, operaciones, compartir y feedback (`02`); cuentas de fondeo, payouts, enlaces y `apply_funding_account_pnl` (`03`); perfiles, amistades y Ágoras (`04`); capturas y archivos en Storage (`05`); Virtus, sellado y medallas (`06`).
 - **Límite.** La foto del esquema es la del 12/12/2026: si alguien cambia políticas en el dashboard sin refrescarla, los tests prueban la versión vieja. Refrescarla con `supabase/diagnostico/exportar-esquema.sql`.
 
-### Hallazgos del 11/12/2026 (arreglados con el SQL del PR #38, aplicado el 12/12/2026)
+### Hallazgos del 11/12/2026 (arreglados con el SQL del PR #38, aplicado en producción el 12/12/2026)
 
 Con la foto del 12/12/2026 los tests de estos hallazgos pasaron de PENDIENTE a comprobaciones normales: si alguno vuelve, el CI falla.
 

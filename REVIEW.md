@@ -13,7 +13,7 @@ Las leen la revisión de código (`/code-review`) y el subagente `revisor` antes
 5. **Tipos al día.** Si el PR trae un `.sql` que cambia tablas, columnas o funciones, `database.types.ts` se regenera después de aplicarlo ([OPERACIONES §8](docs/OPERACIONES.md)). Sin `any` ni casts para esquivar los tipos del cliente salvo con un comentario del porqué.
 6. **Sin IA de vuelta.** Nada de llamadas a la API de Anthropic ni a otra IA sin pedido expreso del dueño.
 7. **Errores visibles.** Los errores de Supabase y de Edge Functions se muestran al usuario en español (`readFunctionErrorMessage`) y no se tragan en silencio.
-8. **Lógica sin test.** Lógica nueva o corregida en `src/lib/` sin su `*.test.ts`, o un test que no ejecuta el código real.
+8. **Lógica sin test o test escrito después.** Lógica nueva o corregida sin su test (`src/lib/*.test.ts`, `supabase/tests/rls/`, Deno o `e2e/` según la capa), o un test que no ejecuta el código real. Con TDD (CLAUDE.md §16) el test tiene que fallar sin el cambio: si hay duda, comprobarlo quitando el cambio y corriendo el test.
 9. **Código limpio** (CLAUDE.md sección 16): lógica de cálculo dentro de un componente o de `api.ts` que debería estar en `src/lib/`, números mágicos, `catch` vacío sin explicación.
 10. **Interfaz.** Textos en español; colores con las variables de `:root`; sin `<select>` genérico; estados de carga y vacíos.
 
