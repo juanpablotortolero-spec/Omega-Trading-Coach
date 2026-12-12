@@ -10,7 +10,8 @@
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "test": "node --import ./test/registerTsResolve.mjs --test src/lib/*.test.ts",
-    "format": "prettier --write"
+    "format": "prettier --write",
+    "size": "node scripts/checkBundleSize.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.3",

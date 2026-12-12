@@ -50,3 +50,5 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      # Tope de tamaño del JS y el CSS en gzip (scripts/checkBundleSize.mjs).
+      - run: npm run size

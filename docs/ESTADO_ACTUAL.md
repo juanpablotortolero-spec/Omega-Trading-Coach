@@ -13,6 +13,12 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (111 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Paso 6 de la pirámide: tope de tamaño del build y Lighthouse (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/piramide-paso-6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** Sin SQL ni dependencias. `scripts/checkBundleSize.mjs` y `npm run size`: el CI falla si el JS de entrada pasa 155 kB gzip, una página 35 kB o el CSS 20 kB. Paso nuevo en `.github/workflows/ci.yml` después del build.
+- **[C] Medido.** JS de entrada 146,5 kB, CSS 18,1 kB y `JournalEntry` 16,5 kB (gzip). Lighthouse de Login (3 corridas, móvil): 91-97, LCP 2,6-3,5 s, CLS 0,008. Con un tope de 100 kB el script falla con código 1 (comprobado).
+- **[P] Pendiente.** Lighthouse de Dashboard, Journal y Estadísticas con una cuenta de prueba (pasos en [TESTING](TESTING.md#tamaño-del-build-y-lighthouse)).
+
 ## Borrar el journal de prueba del 17/10/2026 (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-q1wnl6` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Objetivo.** Ricardo cargó en producción un journal de prueba (17/10/2026, 1 operación, +$100, cuenta LRB23) y la app no tiene forma de borrar un journal (no existe ningún `delete` de `journal_entries` en `src/`).
