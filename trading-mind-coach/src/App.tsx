@@ -1,50 +1,42 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from './contexts/AuthContext';
-import { AtaraxiaRealtimeProvider } from './contexts/AtaraxiaRealtimeContext';
-import { MailboxProvider } from './contexts/MailboxContext';
-import { getTradingPlan } from './lib/api';
 import Login from './components/Login';
-import MainLayout from './components/MainLayout';
+import RouteFallback from './components/RouteFallback';
 
-const Bienvenida = lazy(() => import('./pages/Bienvenida'));
-const Dashboard = lazy(() => import('./components/Dashboard'));
-const OmegaDashboard = lazy(() => import('./pages/OmegaDashboard'));
-const TradingPlan = lazy(() => import('./pages/TradingPlan'));
-const JournalEntry = lazy(() => import('./pages/JournalEntry'));
-const Historial = lazy(() => import('./pages/Historial'));
-const Estadisticas = lazy(() => import('./pages/Estadisticas'));
-const Social = lazy(() => import('./pages/Social'));
-const SharedEntry = lazy(() => import('./pages/SharedEntry'));
-const Agoras = lazy(() => import('./pages/Agoras'));
-const AgoraDetail = lazy(() => import('./pages/AgoraDetail'));
-const Perfil = lazy(() => import('./pages/Perfil'));
-const Buzon = lazy(() => import('./pages/Buzon'));
-const Conexiones = lazy(() => import('./pages/Conexiones'));
-const Logros = lazy(() => import('./pages/Logros'));
+// La parte con sesión (plan, layout, rutas) va en otro archivo JS para que el
+// Login pinte sin esperarla. Guardamos la función de import para poder pedir
+// ese archivo antes de que haga falta (ver el useEffect de abajo).
+const loadAppAutenticada = () => import('./components/AppAutenticada');
+const AppAutenticada = lazy(loadAppAutenticada);
+// Safari no tiene requestIdleCallback: ahí esperamos un poco tras pintar.
+const PRECARGA_SIN_IDLE_MS = 1500;
 const BadgePreviewGallery = lazy(() => import('./pages/BadgePreviewGallery'));
 
-function RouteFallback() {
-  return <div className="skeleton skeleton-table" style={{ margin: '24px 0' }} />;
+function CargandoPantalla() {
+  return (
+    <div className="auth-shell">
+      <p className="eyebrow">Cargando…</p>
+    </div>
+  );
 }
 
 function App() {
   const { session, loading } = useAuth();
-  const [planStatus, setPlanStatus] = useState<'loading' | 'missing' | 'ready'>('loading');
   const location = useLocation();
 
+  // Pedimos el JS de la parte con sesión cuando el navegador queda libre después
+  // de pintar: quien ve el Login lo tiene listo al entrar, sin que esa descarga
+  // compita con el logo y las fuentes de la primera pantalla. Si ya hay sesión,
+  // lazy() lo pide de inmediato al renderizar <AppAutenticada />.
   useEffect(() => {
-    if (!session) return;
-    let cancelled = false;
-    setPlanStatus('loading');
-    getTradingPlan(session.user.id).then((plan) => {
-      if (cancelled) return;
-      setPlanStatus(plan ? 'ready' : 'missing');
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [session]);
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(() => void loadAppAutenticada());
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(() => void loadAppAutenticada(), PRECARGA_SIN_IDLE_MS);
+    return () => window.clearTimeout(id);
+  }, []);
 
   // Página de preview de diseño puro — se revisa constantemente durante
   // iteración visual, así que queda por fuera del gate de sesión/onboarding
@@ -57,63 +49,13 @@ function App() {
     );
   }
 
-  if (loading) {
-    return (
-      <div className="auth-shell">
-        <p className="eyebrow">Cargando…</p>
-      </div>
-    );
-  }
+  if (loading) return <CargandoPantalla />;
 
-  if (!session) {
-    return <Login />;
-  }
-
-  if (planStatus === 'loading') {
-    return (
-      <div className="auth-shell">
-        <p className="eyebrow">Cargando…</p>
-      </div>
-    );
-  }
-
-  if (planStatus === 'missing') {
-    return (
-      <Suspense fallback={<RouteFallback />}>
-        <Bienvenida onComplete={() => setPlanStatus('ready')} />
-      </Suspense>
-    );
-  }
+  if (!session) return <Login />;
 
   return (
-    <Suspense fallback={<RouteFallback />}>
-      <Routes>
-        <Route
-          element={
-            <MailboxProvider>
-              <AtaraxiaRealtimeProvider>
-                <MainLayout />
-              </AtaraxiaRealtimeProvider>
-            </MailboxProvider>
-          }
-        >
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/omega-coach" element={<OmegaDashboard />} />
-          <Route path="/manual-operativo" element={<TradingPlan />} />
-          <Route path="/journal/nuevo" element={<JournalEntry />} />
-          <Route path="/historial" element={<Historial />} />
-          <Route path="/estadisticas" element={<Estadisticas />} />
-          <Route path="/social" element={<Social />} />
-          <Route path="/social/entrada/:id" element={<SharedEntry />} />
-          <Route path="/agoras" element={<Agoras />} />
-          <Route path="/agoras/:agoraId" element={<AgoraDetail />} />
-          <Route path="/perfil" element={<Perfil />} />
-          <Route path="/buzon" element={<Buzon />} />
-          <Route path="/conexiones" element={<Conexiones />} />
-          <Route path="/logros" element={<Logros />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Route>
-      </Routes>
+    <Suspense fallback={<CargandoPantalla />}>
+      <AppAutenticada session={session} />
     </Suspense>
   );
 }
