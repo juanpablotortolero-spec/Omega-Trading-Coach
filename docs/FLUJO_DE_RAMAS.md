@@ -11,7 +11,7 @@ Cómo se organiza el trabajo en Git en Omega Trading Coach. Es una variante de G
 | `feature/`, `fix/`, `docs/`, `db/` (o `claude/` en hilos de Proyectos) | Un trabajo concreto. Se crea desde `desarrollo`. | Preview propio del PR |
 | `hotfix/<tema>` | Corrección urgente de producción. Se crea desde `main`. | Preview propio y después Production |
 
-Ojo: todos los Previews usan la misma base de Supabase que producción. Probar un Preview escribe datos reales: usar una cuenta de prueba.
+Los Previews (`desarrollo` y cada PR) usan el Supabase de **Staging**, no el de producción ([OPERACIONES §9](OPERACIONES.md#9-staging)). Staging es uno solo y lo comparten todos los Previews.
 
 ## Flujo habitual
 
@@ -27,9 +27,13 @@ Ojo: todos los Previews usan la misma base de Supabase que producción. Probar u
 2. Corregir solo el problema urgente, sin mezclar otras mejoras.
 3. PR a `main` y, después del merge, PR de `main` a `desarrollo` (o `git merge origin/main` en una rama nueva desde `desarrollo`) para que el arreglo no se pierda.
 
-## SQL y publicación
+## Migraciones y publicación
 
-Un `.sql` se aplica en el SQL Editor de Supabase (la única base, producción) **antes** de que llegue a `main` el código que lo necesita. Como los Previews usan la misma base, en la práctica se aplica antes de mergear a `desarrollo`, y el SQL tiene que ser compatible con el código que ya está en `main`.
+Una migración (`trading-mind-coach/supabase/migrations/`) viaja así ([OPERACIONES §1](OPERACIONES.md#1-aplicar-una-migración)):
+
+1. En la rama del trabajo: se aplica en **Staging** y se prueba en el Preview del PR.
+2. Antes de mergear a `desarrollo`: quien abrió el PR la aplica en **producción** con `db push`. Por eso tiene que ser compatible con el código que ya está en `main`.
+3. Merge a `desarrollo` y, más tarde, a `main` sin pasos de base de datos: la migración ya está en las dos bases.
 
 ## Lo que no hacemos
 

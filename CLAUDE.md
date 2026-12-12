@@ -74,7 +74,8 @@ La app **no** está en la raíz: está en `trading-mind-coach/`. Todos los coman
     │   ├── functions/          ← Edge Functions (Deno)
     │   │   ├── economic-calendar/
     │   │   └── _shared/        ← cors.ts
-    │   ├── sql/                ← scripts SQL con fecha (ver sección 6)
+    │   ├── migrations/         ← migraciones de la CLI (el esquema, ver sección 6)
+    │   ├── sql/                ← SQL aplicado a mano hasta el 11/12/2026 (historial congelado)
     │   └── *.sql               ← scripts SQL sueltos ya aplicados (históricos)
     └── .claude/
         └── CLAUDE_INSTRUCTIONS.md  ← guía de identidad visual (ver sección 8)
@@ -130,7 +131,7 @@ No existe `.env.example`. Las variables que usa el código son:
 
 | Variable | Dónde | Para qué |
 |---|---|---|
-| `VITE_SUPABASE_URL` | `trading-mind-coach/.env.local` y Vercel | URL del proyecto Supabase |
+| `VITE_SUPABASE_URL` | `trading-mind-coach/.env.local` y Vercel | URL del proyecto Supabase: Staging en `.env.local` y en Preview/Development de Vercel; Producción solo en Production |
 | `VITE_SUPABASE_ANON_KEY` | `trading-mind-coach/.env.local` y Vercel | Llave pública (anon) |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Secrets de las Edge Functions (los pone Supabase) | Solo en el servidor |
 
@@ -163,16 +164,17 @@ Cada colaborador necesita su propio `trading-mind-coach/.env.local` con las dos 
 
 ## 6. Base de datos: reglas
 
-Hoy **no** hay carpeta `supabase/migrations/` ni entorno de desarrollo separado: existe un solo proyecto de Supabase, que es **producción**, y los cambios de esquema se aplican a mano en el SQL Editor de Supabase. Por eso:
+Hay **dos** proyectos de Supabase (desde el 12/12/2026): **Producción** (`sesnlesjsosxfxuzcfng`, la usan `main` y los usuarios) y **Staging** (la usan los Preview de Vercel y `npm run dev`). Los cambios de esquema son **migraciones** de la CLI de Supabase en `trading-mind-coach/supabase/migrations/`, que se aplican primero en Staging y después en Producción. Pasos en [OPERACIONES §1 y §9](docs/OPERACIONES.md).
 
-1. Claude no ejecuta SQL que escriba, no usa el MCP de Supabase para escribir y no cambia nada en el dashboard de Supabase, porque cualquier error ahí cae directo sobre los datos reales de los usuarios. Para cambios, solo escribe archivos. **Excepción (decisión de Ricardo, 12/12/2026):** Claude sí redespliega Edge Functions con `supabase functions deploy <nombre> --remote=sesnlesjsosxfxuzcfng --yes` ([OPERACIONES §4](docs/OPERACIONES.md)), solo con el código que ya está en `main`, porque un despliegue no toca datos y se deshace volviendo a desplegar la versión anterior. El resto de la CLI de Supabase (`db`, `migration`, `secrets`, etc.) sigue prohibido en `.claude/settings.json`. Sí puede **consultar** producción en solo lectura con el servidor `supabase-omega` (ver «Consultar Supabase y Vercel desde Claude Code» en la sección 5).
-2. Todo cambio de esquema (tablas, columnas, políticas RLS, funciones, triggers, buckets) se escribe como un archivo nuevo en `trading-mind-coach/supabase/sql/` con el nombre `AAAA-MM-DD-descripcion.sql`, con un comentario al inicio que explique en español qué hace y por qué.
-3. El SQL debe poder correrse más de una vez sin romper nada cuando sea posible (`if not exists`, `if exists`).
-4. El PR que trae un `.sql` lo dice claramente en la descripción ("**Toca la base de datos: sí**") y explica en qué orden se aplica respecto del merge.
-5. Claude revisa el SQL con cuidado y se recomienda que el otro colaborador también lo mire. Lo aplica en el SQL Editor quien abrió el PR (nunca Claude). Un PR cuyo código depende de un SQL no se mergea hasta que ese SQL esté aplicado.
-6. Toda tabla con datos de usuario tiene RLS activado y políticas que limitan cada fila a su dueño (`user_id = auth.uid()`). Si el cliente necesita escribir en una tabla, la política de `insert`/`update` tiene que existir (ver `supabase/fix_briefing_rls.sql` como ejemplo).
-7. Nunca borres tablas ni columnas con datos sin que Ricardo lo apruebe por escrito en la conversación, porque el borrado no se puede deshacer; prefiere renombrar o dejar de usar. Con una tabla o columna vacía basta revisarlo en el PR.
-8. Los Previews de Vercel probablemente usan la **misma base de producción**. Probar un Preview escribe datos reales: usa una cuenta de prueba.
+1. **Producción: Claude no escribe.** No ejecuta SQL que escriba, no corre `db push`/`migration repair` contra producción, no usa el MCP de Supabase para escribir y no cambia nada en el dashboard, porque un error ahí cae sobre los datos reales de los usuarios. `.claude/settings.json` lo bloquea por ref (`sesnlesjsosxfxuzcfng`), por `--db-url` y prohibiendo `supabase link`. **Excepción (decisión de Ricardo, 12/12/2026):** Claude redespliega Edge Functions con `supabase functions deploy <nombre> --remote=sesnlesjsosxfxuzcfng --yes` ([OPERACIONES §4](docs/OPERACIONES.md)), solo con el código que ya está en `main`, porque un despliegue no toca datos y se deshace volviendo a desplegar la versión anterior. Sí puede **consultar** producción en solo lectura con el servidor `supabase-omega` (sección 5).
+2. **Staging: Claude sí aplica migraciones**, con confirmación (decisión de Ricardo, 12/12/2026): `supabase migration new`, `supabase db diff` y `supabase db push --remote=<ref de Staging>`. Staging no tiene datos de usuarios y se puede rehacer desde las migraciones. Usa siempre `--remote=<ref>` explícito, no el enlace de la carpeta: el enlace lo puede cambiar una persona.
+3. **Todo cambio de esquema** (tablas, columnas, políticas RLS, funciones, triggers, buckets) es un archivo nuevo creado con `supabase migration new <descripcion>` (nombre `AAAAMMDDHHMMSS_descripcion.sql`), con un comentario al inicio en español que explique qué hace y por qué. Una migración ya aplicada en producción **no se edita**: se corrige con otra nueva. `supabase/sql/` queda congelado como historial de lo que se aplicó a mano hasta el 11/12/2026.
+4. **Que se pueda correr más de una vez** cuando sea posible (`if not exists`, `if exists`), y **compatible con el código que está en `main`**, porque producción recibe la migración antes que el código.
+5. **El CI arma la base desde cero** con todas las migraciones (job «Migraciones desde cero») y la compara con la foto de producción (`supabase/esquema/esquema-produccion.json`). Si una migración cambia el esquema a propósito, el mismo PR refresca la foto después de aplicarla en producción ([OPERACIONES §6](docs/OPERACIONES.md)) y regenera los tipos ([§8](docs/OPERACIONES.md)).
+6. **El PR que trae una migración** lo dice en la descripción ("**Toca la base de datos: sí**"), con qué archivo y en qué paso se aplica. Claude lo revisa con la revisión con contexto limpio (sección 13). Orden: Staging (Claude o quien abrió el PR) → probar el Preview → `db push` a Producción por quien abrió el PR (nunca Claude) → merge.
+7. Toda tabla con datos de usuario tiene RLS activado y políticas que limitan cada fila a su dueño (`user_id = auth.uid()`). Si el cliente necesita escribir en una tabla, la política de `insert`/`update` tiene que existir (ver `supabase/fix_briefing_rls.sql` como ejemplo).
+8. Nunca borres tablas ni columnas con datos sin que Ricardo lo apruebe por escrito en la conversación, porque el borrado no se puede deshacer; prefiere renombrar o dejar de usar. Con una tabla o columna vacía basta revisarlo en el PR.
+9. Probar un Preview escribe en **Staging**, no en producción. Staging se comparte entre los PRs abiertos de los dos: si una migración de un PR que se abandona ya está en Staging, avisa a quien te habla para deshacerla ([OPERACIONES §9](docs/OPERACIONES.md)).
 
 ## 7. Seguridad
 
@@ -332,7 +334,7 @@ Merge con squash y borrando la rama: `gh pr merge <número> --squash --delete-br
 
 Detente y pide confirmación si la tarea:
 
-- Toca la base de datos, las políticas RLS, las Edge Functions o la autenticación
+- Toca la base de datos de producción, las políticas RLS, las Edge Functions o la autenticación
 - Modifica más de 5 archivos, o archivos que no tienen relación con la tarea
 - Requiere instalar una librería nueva
 - Implica borrar código, archivos o datos existentes
@@ -347,7 +349,7 @@ La verificación se hace una vez, al final del cambio, no después de cada edici
 2. **Comprobaciones**: `npm run typecheck`, `npm run lint` (0 errores), `npm test` y `npm run build`. Las mismas corre el CI en cada PR; un PR con el CI en rojo no se mergea.
 3. **Revisión de código** del diff del PR con las reglas de [`REVIEW.md`](REVIEW.md) (en Claude Code, `/code-review`). Los hallazgos se corrigen o se anotan en la sección "Revisión" del cuerpo del PR.
 4. **Revisión con contexto limpio** si el cambio toca SQL, políticas RLS, Storage, Edge Functions, autenticación, puntos Virtus/medallas o el cálculo de P&L. En esos casos un error cae sobre datos reales y quien escribió el cambio tiende a no ver sus propios supuestos, así que la revisión la hace un subagente que solo ve el diff y el código conectado (en local, el agente `revisor`; en un hilo de Proyectos, la herramienta Agent con las reglas de `.claude/agents/revisor.md`). En el PR #14 esa revisión encontró seis fallos que la sesión principal no había visto. Una sola pasada sobre el diff final basta.
-5. **Ver la app** si el cambio es visual: `npm run dev` usa la base de **producción**; hazlo solo con una cuenta de prueba y sin crear datos reales, o deja la prueba para el Preview.
+5. **Ver la app** si el cambio es visual: con `.env.local` apuntando a Staging, `npm run dev` no toca producción; usa una cuenta de prueba de Staging o deja la prueba para el Preview.
 
 **No simular resultados**, porque el PR es lo único que el otro lee antes de mergear. Lo que no se pudo ejecutar se escribe como **no ejecutado** con el motivo. Un fallo se lee y se corrige; no se reintenta hasta que pase.
 
