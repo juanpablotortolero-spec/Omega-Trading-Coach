@@ -8,7 +8,8 @@ import {
   isWithinFetchedWeek,
   type EconomicEvent,
 } from '../lib/economicCalendar';
-import { buildDeterministicBriefing, getLatestPriorDisciplineDay } from '../lib/omegaCoachTemplates';
+import { buildDeterministicBriefing } from '../lib/omegaCoachTemplates';
+import { getLatestPriorDisciplineDay } from '../lib/omegaRecap';
 import OmegaMark from './OmegaMark';
 
 /**
