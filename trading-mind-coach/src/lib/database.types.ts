@@ -1336,12 +1336,17 @@ export type Database = {
         Returns: string
       }
       get_my_virtus_total: { Args: Record<PropertyKey, never>; Returns: number }
+      is_agora_admin: { Args: { target_agora: string }; Returns: boolean }
       is_agora_member: {
         Args: { target_agora: string; target_user: string }
         Returns: boolean
       }
       is_agora_owner: {
         Args: { target_agora: string; target_user: string }
+        Returns: boolean
+      }
+      owns_journal_entry: {
+        Args: { p_journal_entry_id: string }
         Returns: boolean
       }
       replace_virtus_events: {
