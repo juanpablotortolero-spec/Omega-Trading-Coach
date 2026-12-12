@@ -9,9 +9,17 @@
 ## Resumen vigente (7 de diciembre de 2026)
 
 - **Ramas.** `main` es Production (Vercel). `desarrollo` es la rama de integración: cada trabajo va en su propia rama desde `desarrollo` y vuelve por PR; `desarrollo` pasa a `main` por PR ([flujo](FLUJO_DE_RAMAS.md)).
-- **Base de datos.** Un solo proyecto de Supabase (producción). Los cambios de esquema se escriben en `trading-mind-coach/supabase/sql/` y se aplican a mano. **[P]** No hay registro aquí de qué scripts de `supabase/sql/` ya están aplicados: anotarlo en cada bloque desde ahora.
+- **Base de datos.** Pasando a dos proyectos de Supabase (Staging y Producción) con migraciones de la CLI en `trading-mind-coach/supabase/migrations/` ([OPERACIONES §1 y §9](OPERACIONES.md)); mientras Staging no esté montado, los Previews siguen usando producción. Hasta el 11/12/2026 los cambios se escribían en `supabase/sql/` y se aplicaban a mano. **[P]** No hay registro aquí de qué scripts de `supabase/sql/` ya están aplicados: anotarlo en cada bloque desde ahora.
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (111 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** Ninguno de operaciones: el despliegue de Edge Functions ya está en [OPERACIONES §4](OPERACIONES.md).
+
+## Staging y migraciones de Supabase (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-echdgz` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** Carpeta `supabase/migrations/` con `20261212000001_auth_storage_realtime.sql` (buckets, políticas de `storage.objects`, Realtime de `post_session_responses` y el trigger `on_auth_user_created`, copiados de la foto: `supabase db dump` no los saca). Script `scripts/supabase/montar-staging.ps1` que hace en una corrida los pasos de CLI de Ricardo. Job de CI «Migraciones desde cero» que aplica las migraciones en el Postgres de la CLI y compara el resultado con la foto (`supabase/tests/compararEsquema.mjs`, con tests). `config.toml` con `project_id` y URLs locales de Omega. CLAUDE.md §6, OPERACIONES §1, §2, §5 y §9, FLUJO_DE_RAMAS y TESTING al día. `.claude/settings.json`: Claude puede `migration new`, `db diff`, `db start` y `db push` (con confirmación); sigue bloqueado todo `db`/`migration` con el ref de producción o `--db-url`, `migration repair`, `link` y `db reset` remoto.
+- **[C] Comprobado.** La migración de auth/Storage/Realtime corre dos veces seguidas sin error sobre la réplica de los tests de RLS (Postgres 16 local, `search_path` vacío). `compararEsquema` pasa sus 4 tests y no encuentra diferencias entre la foto y una base armada desde la foto.
+- **[P] Falta.** La migración base `20261212000000_esquema_base.sql` (la saca el script con `db dump`); hasta entonces el job «Migraciones desde cero» falla. Crear el proyecto de Staging, Auth de Staging, variables de Vercel y `.env.local` (OPERACIONES §9). El job todavía no corrió en GitHub.
+- **Riesgos.** El script escribe en producción solo la tabla de control de migraciones (`migration repair`). Si alguien vuelve a enlazar la carpeta a producción, un `db push` sin `--remote` iría ahí: por eso CLAUDE.md pide `--remote` explícito.
+- **[P] Siguiente.** Fase 2 opcional: GitHub Action que empuja migraciones a Staging al mergear en `desarrollo`. Pasar los tests de RLS a la base de las migraciones en vez de la foto.
 
 ## Documentar el despliegue de `economic-calendar` (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-0b5u58` desde `desarrollo`, PR contra `desarrollo`)
 

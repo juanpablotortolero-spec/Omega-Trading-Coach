@@ -1,22 +1,28 @@
 # Operaciones
 
-Cómo se hacen las tareas que tocan producción. **Claude nunca ejecuta estos pasos**: los hace una persona (el dueño o Ricardo). Claude prepara los archivos y las instrucciones. Reglas en [CLAUDE.md](../CLAUDE.md), secciones 6 y 10.
+Cómo se hacen las tareas que tocan producción. **Claude no ejecuta los pasos que escriben en producción**: los hace una persona (el dueño o Ricardo). Claude prepara los archivos y las instrucciones, aplica migraciones en Staging y redespliega Edge Functions (§4). Reglas en [CLAUDE.md](../CLAUDE.md), secciones 6 y 10.
 
-## 1. Aplicar un archivo SQL
+## 1. Aplicar una migración
 
-Solo hay una base de Supabase y es **producción**.
+Hay dos bases: **Staging** y **Producción** (§9). Desde el 12/12/2026 el esquema vive en `trading-mind-coach/supabase/migrations/`; la tabla `supabase_migrations.schema_migrations` de cada base anota qué migraciones ya tiene, así que `db push` aplica solo las que faltan, en orden.
 
-1. El `.sql` está en `trading-mind-coach/supabase/sql/AAAA-MM-DD-descripcion.sql`, revisado en su PR (con la revisión con contexto limpio de CLAUDE.md §13) y, si se puede, mirado por el otro colaborador.
-2. Quien abrió el PR lo aplica en el **SQL Editor** de Supabase, copiando el archivo completo.
-3. Si da error: no aplicar "arreglos" sueltos en el editor. Volver al PR, corregir el archivo y repetir.
-4. Recién con el SQL aplicado se mergea el PR que depende de él.
-5. Anotar en el bloque de `docs/ESTADO_ACTUAL.md` del PR: archivo, fecha y quién lo aplicó.
+Desde `trading-mind-coach/`, con la CLI de Supabase logueada en la cuenta de Omega:
+
+1. **Crear la migración:** `supabase migration new agregar-setup-tag` crea `supabase/migrations/<fecha>_agregar-setup-tag.sql`. Se escribe el SQL con el comentario del porqué (CLAUDE.md §6). Alternativa: hacer el cambio en una base local (`supabase db start`) y sacarlo con `supabase db diff -f agregar-setup-tag`.
+2. **Staging** (Claude o quien abrió el PR): `supabase db push --remote=<ref de Staging>`. Probar el Preview del PR.
+3. **Revisión** en el PR (revisión con contexto limpio de CLAUDE.md §13). El job «Migraciones desde cero» del CI tiene que estar en verde.
+4. **Producción** (quien abrió el PR, nunca Claude), antes de mergear: `supabase db push --remote=sesnlesjsosxfxuzcfng`. La CLI lista lo que va a aplicar y pide confirmación: revisar que sea solo la migración del PR.
+5. Refrescar la foto (§6) y los tipos (§8) en el mismo PR, y anotar en el bloque de `docs/ESTADO_ACTUAL.md` qué migración se aplicó, dónde y quién.
+
+Si `db push` da error, no arreglar a mano en el SQL Editor: corregir el archivo (si todavía no está en producción) o escribir una migración nueva, y repetir.
+
+`supabase/sql/` es el historial de lo aplicado a mano hasta el 11/12/2026: ya no se agregan archivos ahí.
 
 ## 2. Publicar `desarrollo` en producción
 
 1. Si publica el dueño, avisar a Ricardo: el merge publica también su trabajo. Ricardo publica sin avisar al dueño (CLAUDE.md, sección 9).
-2. Abrir el PR de `desarrollo` a `main`. En la descripción: lista de PRs que incluye y los `.sql` que necesitan estar aplicados.
-3. Comprobar que el CI está en verde y que todos esos `.sql` ya se aplicaron.
+2. Abrir el PR de `desarrollo` a `main`. En la descripción: lista de PRs que incluye y las migraciones que trae.
+3. Comprobar que el CI está en verde y que esas migraciones ya están en producción (`supabase migration list --remote=sesnlesjsosxfxuzcfng`: la columna *Remote* las tiene).
 4. Probar el Preview con una cuenta de prueba.
 5. Merge con **"Create a merge commit"**. Vercel publica `main` en Production en uno o dos minutos.
 6. Abrir la app en producción y revisar lo que cambió.
@@ -52,7 +58,7 @@ supabase functions deploy economic-calendar --remote=sesnlesjsosxfxuzcfng --yes
 
 ## 5. Llaves y variables
 
-- `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` viven en `.env.local` de cada uno y en Vercel (Settings → Environment Variables).
+- `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` viven en `.env.local` de cada uno y en Vercel (Settings → Environment Variables). En Vercel, **Production** apunta a Producción y **Preview** y **Development** apuntan a Staging (§9). El `.env.local` de cada uno apunta a Staging.
 - Si una llave se filtra (por ejemplo, en un commit): rotarla en Supabase, actualizarla en Vercel y en los `.env.local` (al otro colaborador se le pasa la nueva por un canal privado), y volver a desplegar.
 
 ## 6. Exportar el esquema de producción
@@ -93,3 +99,31 @@ Lo hace una persona (el dueño o Ricardo), **después** de aplicar ese `.sql`:
 - O desde `trading-mind-coach/`, con sesión de la CLI de Supabase en la cuenta de Omega: `npx supabase gen types typescript --project-id <ref> > src/lib/database.types.ts`.
 
 Después correr `npm run typecheck` y subirlo en un PR a `desarrollo`.
+
+## 9. Staging
+
+Segundo proyecto de Supabase, en la misma cuenta compartida, con el mismo esquema que producción y sin datos de usuarios. Lo usan los Preview de Vercel y `npm run dev`, así que probar ya no escribe en producción.
+
+| | Staging | Producción |
+|---|---|---|
+| Supabase | `<ref de Staging>` (anotarlo aquí al crearlo) | `sesnlesjsosxfxuzcfng` |
+| Vercel | Preview (`desarrollo` y PRs) y Development | Production (`main`) |
+| Migraciones | Primero; Claude puede aplicarlas | Después, solo una persona |
+| Usuarios | Cuentas de prueba (signup público apagado) | Reales |
+
+### Montarlo (una sola vez, hecho por Ricardo)
+
+1. **Crear el proyecto.** En supabase.com, con la cuenta compartida de Omega: *New project*, nombre `omega-staging`, misma región que producción, contraseña de base generada (guardarla en el gestor de contraseñas). Copiar el *Project ref* (las 20 letras de la URL).
+2. **Correr el script** desde `trading-mind-coach/`, con Docker Desktop abierto: `.\scripts\supabase\montar-staging.ps1 -StagingRef <ref>`. Saca el esquema de producción (solo lectura) como migración base, lo aplica en Staging, despliega `economic-calendar` en Staging, marca las migraciones iniciales como aplicadas en producción (solo la tabla de control) y deja la carpeta enlazada a Staging. Comentarios en el propio script.
+3. **Auth de Staging** (Authentication del proyecto nuevo): en *Sign In / Providers* apagar *Allow new users to sign up*; en *URL Configuration* poner *Site URL* `http://localhost:5173` y en *Redirect URLs* `http://localhost:5173/**` y `https://*-personal-assistant-trader.vercel.app/**`; en *Users* crear una o dos cuentas de prueba.
+4. **Vercel** (proyecto `omega-trading-coach` → Settings → Environment Variables): editar `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` para que *Production* conserve los valores de producción y *Preview* y *Development* tengan los de Staging (Settings → API Keys del proyecto nuevo: URL y clave *publishable*). Redeploy del Preview de `desarrollo`.
+5. **`.env.local`** de cada colaborador: las dos variables de Staging.
+
+### Deshacer una migración que solo llegó a Staging
+
+Si un PR se abandona con su migración ya aplicada en Staging: escribir el SQL inverso, aplicarlo en Staging (SQL Editor del proyecto de Staging) y `supabase migration repair <versión> --status reverted --remote=<ref de Staging>` (lo corre una persona). Si Staging queda muy desordenado se puede rehacer: borrar el proyecto y repetir «Montarlo» desde el paso 1.
+
+### Proyectos gratis en pausa
+
+En el plan gratis Supabase pausa los proyectos que pasan una semana sin uso. Si el Preview da error de conexión, abrir el proyecto de Staging en el dashboard y pulsar *Restore*.
+

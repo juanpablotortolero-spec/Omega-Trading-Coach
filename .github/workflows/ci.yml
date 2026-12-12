@@ -140,3 +140,37 @@ jobs:
         with:
           node-version: '24'
       - run: bash supabase/tests/correr.sh
+
+  migraciones:
+    # Las migraciones de supabase/migrations/ se aplican desde cero en el
+    # Postgres local de la CLI de Supabase (la misma imagen que usa Supabase) y
+    # el resultado se compara con la foto de producción. Así un PR no puede
+    # traer una migración que no corre, ni dejar Staging distinto de producción.
+    # No se conecta a ningún proyecto de Supabase ni usa secretos.
+    name: Migraciones desde cero
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: trading-mind-coach
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '54322'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test supabase/tests/compararEsquema.test.mjs
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      # Levanta solo Postgres y aplica todas las migraciones en orden.
+      - run: supabase db start
+      - run: psql -X -At -v ON_ERROR_STOP=1 -f supabase/diagnostico/exportar-esquema.sql > "$RUNNER_TEMP/esquema-migraciones.json"
+      - run: node supabase/tests/compararEsquema.mjs supabase/esquema/esquema-produccion.json "$RUNNER_TEMP/esquema-migraciones.json"

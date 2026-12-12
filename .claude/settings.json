@@ -31,7 +31,13 @@
       "Edit(/trading-mind-coach/vercel.json)",
       "Edit(/trading-mind-coach/supabase/sql/**)",
       "Edit(/.claude/settings.json)",
-      "Bash(supabase functions deploy:*)"
+      "Bash(supabase functions deploy:*)",
+      "Bash(supabase migration new:*)",
+      "Bash(supabase migration list:*)",
+      "Bash(supabase db diff:*)",
+      "Bash(supabase db push:*)",
+      "Bash(supabase db start:*)",
+      "Bash(supabase db reset --local:*)"
     ],
     "deny": [
       "Read(**/.env)",
@@ -45,7 +51,11 @@
       "Bash(git reset --hard:*)",
       "Bash(git clean:*)",
       "Bash(git branch -D:*)",
-      "Bash(supabase db:*)", "Bash(supabase migration:*)", "Bash(supabase secrets:*)", "Bash(supabase functions delete:*)", "Bash(supabase projects:*)", "Bash(supabase link:*)", "Bash(supabase storage:*)",
+      "Bash(supabase secrets:*)",
+      "Bash(supabase functions delete:*)",
+      "Bash(supabase projects:*)",
+      "Bash(supabase link:*)",
+      "Bash(supabase storage:*)",
       "Bash(npx supabase:*)",
       "Bash(vercel:*)",
       "Bash(npx vercel:*)",
@@ -55,7 +65,15 @@
       "mcp__supabase__deploy_edge_function",
       "mcp__Supabase__execute_sql",
       "mcp__Supabase__apply_migration",
-      "mcp__Supabase__deploy_edge_function"
+      "mcp__Supabase__deploy_edge_function",
+      "Bash(supabase db * sesnlesjsosxfxuzcfng*)",
+      "Bash(supabase migration * sesnlesjsosxfxuzcfng*)",
+      "Bash(supabase db * --db-url*)",
+      "Bash(supabase migration * --db-url*)",
+      "Bash(supabase db reset --linked*)",
+      "Bash(supabase db reset --remote*)",
+      "Bash(supabase migration repair:*)",
+      "Bash(supabase migration squash:*)"
     ]
   }
 }
