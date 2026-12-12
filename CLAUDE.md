@@ -31,7 +31,7 @@ Qué puede hacer hoy un usuario:
 | Datos y auth | Supabase (`@supabase/supabase-js` v2): Postgres, Auth, Storage, Realtime, Edge Functions |
 | Estilos | CSS plano en un solo archivo global: `src/styles.css` con variables CSS. **No hay Tailwind ni librería de componentes.** |
 | Hosting | Vercel (SPA con rewrite a `index.html` en `vercel.json`). `main` es Production; `desarrollo` y cada PR generan un Preview Deployment. |
-| Tests / lint | `node --test` para la lógica de `src/lib/` (Node 22.18+), ESLint 10, Prettier y CI en GitHub Actions. Detalle en [`docs/TESTING.md`](docs/TESTING.md). |
+| Tests / lint | `node --test` para la lógica de `src/lib/` (Node 22.18+), `deno test` para la Edge Function, Playwright para los E2E (Supabase falso), ESLint 10, Prettier y CI en GitHub Actions. Se trabaja con TDD. Detalle en [`docs/TESTING.md`](docs/TESTING.md) y [`docs/PIRAMIDE_TESTING.md`](docs/PIRAMIDE_TESTING.md). |
 
 ## 3. Estructura del repositorio
 
@@ -199,7 +199,7 @@ La guía completa está en `trading-mind-coach/.claude/CLAUDE_INSTRUCTIONS.md`. 
 - Estilos: agrega clases en `src/styles.css`. No agregues Tailwind, CSS-in-JS ni librerías de UI sin aprobación.
 - Textos de la interfaz: en **español**. Comentarios del código: en español, explicando el *porqué*.
 - Nuevas páginas: regístralas en `src/App.tsx` con `lazy()` y en el menú de `MainLayout` si corresponde.
-- Toda lógica nueva o corregida en `src/lib/` lleva su test (`docs/TESTING.md`).
+- TDD: toda lógica nueva o corregida empieza por un test que falla (sección 16).
 - Prettier se aplica solo a los archivos que tocas (`npm run format -- <archivo>`), nunca a todo el proyecto: generaría conflictos con el trabajo del otro.
 
 ---
@@ -384,7 +384,7 @@ Rige para código **nuevo o tocado**. Modelos a imitar: `src/lib/tradeMetrics.ts
 - **Separar lógica de datos y de pantalla.** Reglas puras (cálculos, validaciones, transformaciones) en `src/lib/<tema>-rules.ts` o en el módulo de su tema, sin importar `supabaseClient`; acceso a Supabase en `api.ts` (o en un archivo `src/lib/<tema>Api.ts` cuando se separe una parte); los componentes solo muestran y llaman. Así la lógica se prueba con `node --test` sin red.
 - **Sin números ni textos mágicos:** constantes con nombre (como `RISK_LOCK_DANGER_PCT`). Si un valor está duplicado entre el navegador y una Edge Function, comentarlo en los dos lados.
 - **Errores explícitos:** validar los datos al entrar (formularios, respuestas de servicios externos); mensajes al usuario en español y sin detalles internos; no tragar errores de Supabase con un `catch` vacío sin un comentario que diga por qué es seguro.
-- **Toda lógica nueva o corregida lleva su test** (`docs/TESTING.md`). Un arreglo de bug empieza por un test que falla.
+- **TDD: primero el test que falla.** Decisión de Ricardo (12/12/2026): toda funcionalidad nueva y todo arreglo de bug empiezan por un test que falla (rojo), después el código mínimo para que pase (verde) y al final se ordena con los tests en verde. Así el test prueba lo que la regla debe hacer, no lo que el código ya hace. En qué capa va cada test: [`docs/PIRAMIDE_TESTING.md`](docs/PIRAMIDE_TESTING.md#cómo-se-trabaja-desde-ahora-tdd).
 - **Sin duplicación ni abstracción prematura:** reutilizar lo que existe; un patrón se usa por un problema concreto, no por su nombre.
 
 ### Patrones que sí usamos (y dónde)

@@ -13,6 +13,12 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (111 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Revisar la pirámide de testing y pasar a TDD (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-f0lq51` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** Solo documentación. `PIRAMIDE_TESTING.md` al día con lo mergeado (PRs #33 a #36 y #39; el #37 y el #38 esperan el SQL), con una sección de cómo se trabaja con TDD y otra de «qué sigue». TDD escrito en CLAUDE.md (§2, §8 y §16), REVIEW.md (regla 8) y TESTING.md.
+- **[C] Decisión.** Ricardo eligió TDD estricto (12/12/2026): toda funcionalidad nueva y todo arreglo empiezan por un test que falla.
+- **[P] Siguiente.** Aplicar el SQL del #38, mergear #37 y #38 y seguir el «qué sigue» de la pirámide.
+
 ## Tests E2E con Playwright, paso 9 de la pirámide (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/piramide-paso-9` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Objetivo.** Paso 9 de [PIRAMIDE_TESTING](PIRAMIDE_TESTING.md): los recorridos que no pueden fallar, en un navegador real y sin tocar producción.
