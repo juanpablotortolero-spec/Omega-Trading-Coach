@@ -26,12 +26,17 @@ Solo lógica pura de `src/lib/`, la que cambia lo que el usuario ya ganó o ve e
 | `virtus.test.ts` | Umbrales de los 5 rangos, progreso dentro del rango, multiplicador de castigo. |
 | `tradeMetrics.test.ts` | Profit Factor, win rate, conteo de etiquetas, agrupación por semana y mes. |
 | `risk.test.ts` | % de drawdown consumido (también sin colchón o con el MLL mal cargado) y el umbral de «en riesgo» (80). |
+| `medals.test.ts` | Progreso de medallas con contador que se reinicia en cada escalón, Esmeralda como tope y XP creciente. |
+| `missionCatalog.test.ts` | Que cada regla del puntaje de disciplina tenga su texto y misión en `CHECK_COPY`, con XP positivo. |
+| `omegaCoachTemplates.test.ts` | Auditoría del día (banda A/B/C, debilidades, 2 misiones), Briefing (diagnóstico, «ayer», regla de oro, noticia macro) y veredictos semanal y mensual. |
+| `omegaRecapRules.test.ts` | Recap Semanal y Cierre Mensual (fuga principal, plan de acción, estadísticas del mes) y el «ayer» del Briefing. |
 | `fundingRules.test.ts` | Cuentas de fondeo: barra MLL→meta, ganancia hacia la meta, conteo por estado, Trading Days, variación de 7 días y validación del formulario, del saldo y del payout. |
 | `disciplineScore.test.ts` | Puntaje de disciplina (Ataraxia), bandas A/B/C, colores, línea de tiempo y racha de flujo. |
 
 ## Cómo escribir un test
 
-- Archivo `src/lib/<modulo>.test.ts` junto al módulo. Importar con extensión: `from './virtus.ts'`.
+- Archivo `src/lib/<modulo>.test.ts` junto al módulo. En el test, importar con extensión: `from './virtus.ts'`.
+- Los módulos de `src/lib/` pueden importarse entre sí sin extensión (como los resuelve Vite): `npm test` carga `test/registerTsResolve.mjs`, que prueba con `.ts` cuando el import relativo no existe. Antes de eso, un módulo que importaba a otro no se podía probar.
 - Usar `node:test` y `node:assert/strict`. Nombres de tests en español que digan la regla, no el código.
 - Solo funciones puras: nada que importe `supabaseClient` ni llame a la red. Si una función mezcla lógica y datos, separar la lógica antes de probarla.
 - Toda lógica nueva o arreglada en `src/lib/` lleva su test. Un arreglo de bug empieza por un test que falla.

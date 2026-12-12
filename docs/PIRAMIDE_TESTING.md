@@ -28,7 +28,7 @@ Un PR pequeño por paso. Los pasos con **(OK)** necesitan el visto bueno de Rica
 | 1 | `npm audit` de dependencias de producción en CI | **Hecho** (este PR) |
 | 2 | Medir la cobertura una vez | **Hecho** (este PR) |
 | 3 | Unitarias de las cuentas de fondeo cargadas a mano: distancia al drawdown por tipo (EOD, trailing, diario), objetivo de ganancia, payouts; separar las reglas a `src/lib/` | **Hecho** (11/12/2026, `fundingRules.ts`). El MLL es fijo para los tres tipos: el cálculo por tipo es una funcionalidad aparte |
-| 4 | Unitarias de misiones, medallas y plantillas del Coach (`missionCatalog`, `medals`, `omegaCoachTemplates`, `omegaRecap`) | Pendiente |
+| 4 | Unitarias de misiones, medallas y plantillas del Coach (`missionCatalog`, `medals`, `omegaCoachTemplates`, `omegaRecap`) | **Hecho** (11/12/2026, `omegaRecapRules.ts`). La lógica de misiones dentro de `api.ts` (`reconcileDeterministicMissions`, candidatas a medalla) sigue en el paso 5 |
 | 5 | Sacar lógica pura de `api.ts` y de `JournalEntry`/`Estadisticas` a `src/lib/*-rules.ts`, con tests, **solo cuando una tarea toque esa parte** | Continuo |
 | 6 | Presupuesto de tamaño del build en CI y medición con Lighthouse en local (rendimiento de una persona) | **Hecho** (11/12/2026, `npm run size` en CI y Lighthouse de Login). Falta medir las pantallas con sesión con una cuenta de prueba ([TESTING](TESTING.md#tamaño-del-build-y-lighthouse)) |
 | 7 | Tests de `economic-calendar` con `deno test` y un proveedor falso (OK: Deno en CI) | Pendiente |

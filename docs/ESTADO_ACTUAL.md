@@ -10,7 +10,7 @@
 
 - **Ramas.** `main` es Production (Vercel). `desarrollo` es la rama de integración: cada trabajo va en su propia rama desde `desarrollo` y vuelve por PR; `desarrollo` pasa a `main` por PR ([flujo](FLUJO_DE_RAMAS.md)).
 - **Base de datos.** Un solo proyecto de Supabase (producción). Los cambios de esquema se escriben en `trading-mind-coach/supabase/sql/` y se aplican a mano. **[P]** No hay registro aquí de qué scripts de `supabase/sql/` ya están aplicados: anotarlo en cada bloque desde ahora.
-- **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (83 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
+- **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (111 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
 ## Paso 6 de la pirámide: tope de tamaño del build y Lighthouse (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/piramide-paso-6` desde `desarrollo`, PR contra `desarrollo`)
@@ -40,6 +40,17 @@
 - **[C] Cambios.** `CLAUDE.md` §6.7 (borrar tablas o columnas con datos lo aprueba Ricardo), §9 (Ricardo responsable técnico y nota del 11/12), §10 (publicar en `main`: solo el dueño avisa a Ricardo), §16; `docs/FLUJO_DE_RAMAS.md`, `docs/OPERACIONES.md` §2, §3 y §5, `docs/PIRAMIDE_TESTING.md`. Se mantiene traer `desarrollo` antes de cada tarea y que el SQL lo aplica una persona a mano.
 - **[P] No ejecutado.** Comprobaciones de la app: el PR solo cambia documentación.
 - **Siguiente paso.** Ricardo revisa y mergea a `desarrollo`.
+
+## Paso 4 de la pirámide: misiones, medallas y plantillas del Coach (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-f0lq51` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Paso 4 de [PIRAMIDE_TESTING](PIRAMIDE_TESTING.md). Decisión de Ricardo (11/12): no agregar funcionalidades hasta cubrir toda la pirámide.
+- **[C] Cambios.** Sin SQL.
+  - `test/registerTsResolve.mjs` y `test/tsResolveHooks.mjs`: `npm test` resuelve imports sin extensión entre módulos de `src/lib/` (Node no lo hace solo). Sin dependencias nuevas.
+  - `src/lib/omegaRecapRules.ts` (nuevo): agrupación por día, rango de fechas, «ayer» del Briefing, plan de acción, Recap Semanal y Cierre Mensual. `omegaRecap.ts` queda solo con las lecturas y recibe `getLatestPriorDisciplineDay`, que estaba en `omegaCoachTemplates.ts`: las plantillas ya no dependen de Supabase.
+  - Arreglo de texto: el veredicto mensual con pérdida decía «P&L neto negativo de $-300.00»; ahora «$300.00».
+- **[C] Pruebas.** 28 tests nuevos (`medals`, `missionCatalog`, `omegaCoachTemplates`, `omegaRecapRules`), los cuatro módulos al 100 % de líneas. `typecheck`, `lint` (0 errores, 11 avisos previos), `npm test` (111) y `build` OK.
+- **[P] No ejecutado.** No se abrió la app; Recap, Cierre y Briefing dan el mismo texto que antes salvo el arreglo del P&L negativo.
+- **[P] Anotado.** `weekBucketKey` (`tradeMetrics.ts`) copia el cálculo de `getWeekBounds` porque antes no se podía importar en tests; ya se puede unificar.
 
 ## Paso 3 de la pirámide: reglas de las cuentas de fondeo (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-f0lq51` desde `desarrollo`, PR contra `desarrollo`)
 
