@@ -19,6 +19,12 @@
 - **[C] Decisión.** Ricardo eligió un solo PR con un commit por tema (CLAUDE.md pedía una parte por PR; no había PRs abiertos que tocaran `api.ts`).
 - **[P] Siguiente.** Partir el JS principal (otro hilo); sacar lógica pura de los módulos de `api/` a `src/lib/` con tests cuando una tarea los toque.
 
+## Regenerar los tipos de la base (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-lutfrl` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** `database.types.ts` regenerado desde producción con el MCP `supabase-omega` (solo lectura). La única diferencia con el archivo anterior son las dos funciones del PR #38: `is_agora_admin` y `owns_journal_entry`; tablas (28) y demás funciones sin cambios.
+- **[C] Comprobado.** `npm run typecheck`, `npm run lint` (0 errores), `npm test` (111 pasan) y `npm run build`.
+- **[P] Siguiente.** El «qué sigue» de la pirámide (`PIRAMIDE_TESTING.md`).
+
 ## Revisar la pirámide de testing y pasar a TDD (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-f0lq51` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Cambios.** Solo documentación. `PIRAMIDE_TESTING.md` al día con lo mergeado (PRs #33 a #39; el SQL del #38 ya está aplicado), con una sección de cómo se trabaja con TDD y otra de «qué sigue». TDD escrito en CLAUDE.md (§2, §8 y §16), REVIEW.md (regla 8) y TESTING.md.
