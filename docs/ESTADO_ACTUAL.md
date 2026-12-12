@@ -15,8 +15,9 @@
 
 ## Documentar el despliegue de `economic-calendar` (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-0b5u58` desde `desarrollo`, PR contra `desarrollo`)
 
-- **[C] Cambios.** OPERACIONES §4 trae el comando exacto (`supabase functions deploy economic-calendar --project-ref sesnlesjsosxfxuzcfng` desde `trading-mind-coach/`, con `main` al día), quién lo corre y cómo comprobarlo. Solo documentación.
-- **[P] No ejecutado.** El despliegue de la función con el código de `main` (PR 36, `feedCache.ts`): la CLI de Supabase está prohibida para Claude en `.claude/settings.json`, así que lo corre Ricardo.
+- **[C] Cambios.** OPERACIONES §4 trae el comando exacto (`supabase functions deploy economic-calendar --remote=sesnlesjsosxfxuzcfng --yes` desde `trading-mind-coach/`, con `main` al día), quién lo corre y cómo comprobarlo. CLAUDE.md §6 permite que Claude redespliegue Edge Functions.
+- **[C] Desplegado.** Claude desplegó `economic-calendar` el 12/12/2026 con el código de `main` (PR 36, `feedCache.ts`), con la CLI 3.6.0 instalada por Scoop y el login de Ricardo; no hizo falta Docker. Comprobado: OPTIONS responde 200 y un POST sin sesión responde 401 «No autenticado.». `.claude/settings.json` ahora permite `supabase functions deploy` (con confirmación) y sigue prohibiendo `db`, `migration`, `secrets`, `functions delete`, `link`, `projects` y `storage`.
+- **[P] Siguiente.** Abrir el calendario del Dashboard en producción con una cuenta de prueba.
 
 ## Separar api.ts en módulos por tema (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gct8p4` desde `desarrollo`, PR contra `desarrollo`)
 

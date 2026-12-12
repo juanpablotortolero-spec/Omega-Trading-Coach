@@ -40,7 +40,7 @@ git checkout main
 git pull origin main
 cd trading-mind-coach
 supabase login   # solo la primera vez en ese computador
-supabase functions deploy economic-calendar --project-ref sesnlesjsosxfxuzcfng
+supabase functions deploy economic-calendar --remote=sesnlesjsosxfxuzcfng --yes
 ```
 
 `supabase/config.toml` ya trae `verify_jwt = false` para esta función (ver §7), así que no hace falta `--no-verify-jwt`. Para comprobarlo: en Supabase → Edge Functions → `economic-calendar`, la fecha de "Last deployed" cambia; y en la app, el calendario económico del Dashboard carga sin error con una cuenta de prueba.
