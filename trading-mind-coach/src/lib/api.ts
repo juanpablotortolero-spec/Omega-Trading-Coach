@@ -22,7 +22,8 @@ import {
 import { eitherColumnEquals, pairInEitherDirection } from './postgrestFilters';
 import type { Database, Json } from './database.types';
 import { supabase } from './supabaseClient';
-import { currentStage, parseVirtusTotal, rankPenaltyMultiplier } from './virtus';
+import { currentStage, parseVirtusTotal, rankPenaltyMultiplier } from './virtus';import { refreshScreenshotUrls } from './api/screenshots';
+
 
 /**
  * Total de Virtus del usuario con sesión: virtus_events + weekly_missions +
@@ -981,70 +982,6 @@ export function computeVirtusEventsV2(
       ? { ...event, points: Math.round(event.points * positiveMultiplier) }
       : { ...event, points: Math.round(event.points * negativeMultiplier) },
   );
-}
-
-// ---------------------------------------------------------------------------
-// Screenshots (Supabase Storage)
-// ---------------------------------------------------------------------------
-
-const SCREENSHOTS_BUCKET = 'journal-screenshots';
-
-export async function uploadScreenshot(
-  userId: string,
-  entryDate: string,
-  file: File | Blob,
-  filename: string,
-  scope?: string,
-): Promise<ScreenshotItem> {
-  const check = checkScreenshotFile({ name: filename, type: file.type, size: file.size });
-  if (!check.ok) throw new Error(check.message);
-
-  // La ruta usa un id aleatorio, no el nombre original (auditoría M4). La
-  // primera carpeta sigue siendo el userId: es lo que exigen las políticas.
-  const objectName = storageObjectName(filename, crypto.randomUUID());
-  const path = `${userId}/${entryDate}/${scope ? `${scope}/` : ''}${objectName}`;
-  // Storage guarda el tipo del propio archivo (no la opción contentType), así
-  // que si falta o viene con un alias se sube una copia con el tipo correcto;
-  // si no, el bucket la rechaza aunque sea una imagen válida.
-  const contentType = screenshotContentType({ name: filename, type: file.type });
-  const body = contentType && contentType !== file.type ? new Blob([file], { type: contentType }) : file;
-  const { error: uploadError } = await supabase.storage.from(SCREENSHOTS_BUCKET).upload(path, body);
-  if (uploadError) throw uploadError;
-
-  const { data, error: signError } = await supabase.storage
-    .from(SCREENSHOTS_BUCKET)
-    .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
-  if (signError) throw signError;
-
-  return { path, url: data.signedUrl };
-}
-
-/**
- * La URL firmada guardada junto a cada captura vence (SIGNED_URL_TTL_SECONDS) — el
- * `path` en cambio es permanente, así que al LEER se vuelve a firmar. Si el
- * firmado falla (ej. captura de un journal compartido sin permiso de
- * storage) se conserva la URL guardada en vez de romper la carga.
- */
-export async function refreshScreenshotUrls(items: ScreenshotItem[]): Promise<ScreenshotItem[]> {
-  if (items.length === 0) return items;
-  const { data, error } = await supabase.storage
-    .from(SCREENSHOTS_BUCKET)
-    .createSignedUrls(
-      items.map((item) => item.path),
-      SIGNED_URL_TTL_SECONDS,
-    );
-  if (error || !data) return items;
-
-  const urlByPath = new Map<string, string>();
-  data.forEach((row) => {
-    if (row.path && row.signedUrl && !row.error) urlByPath.set(row.path, row.signedUrl);
-  });
-  return items.map((item) => ({ ...item, url: urlByPath.get(item.path) ?? item.url }));
-}
-
-export async function removeScreenshot(path: string): Promise<void> {
-  const { error } = await supabase.storage.from(SCREENSHOTS_BUCKET).remove([path]);
-  if (error) throw error;
 }
 
 // ---------------------------------------------------------------------------
@@ -3350,3 +3287,5 @@ export async function getTodayVirtusEventReasons(
     negative: all.filter((event) => event.points < 0),
   };
 }
+
+export * from './api/screenshots';
