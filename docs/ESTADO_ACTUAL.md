@@ -13,6 +13,12 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (111 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Foto del esquema al 12/12 y tests de RLS sin pendientes (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/rls-foto-esquema` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** `supabase/esquema/esquema-produccion.json` exportado por Ricardo después de aplicar el SQL del PR #38 (trae `owns_journal_entry`, `is_agora_admin`, el trigger de `friend_requests`, las políticas nuevas y, por primera vez, `permisos_tablas`). `generarEsquema.mjs` ahora copia los permisos de tablas de la foto. Los 11 PENDIENTE de `02` y `04` son comprobaciones normales, y se sumaron dos de Ágoras (la dueña suma miembros; un miembro ve a los demás): 110 en total.
+- **[C] Comprobado.** Tests de RLS en local con la foto nueva: todos pasan. Con la foto vieja, los convertidos fallan (prueba de que detectan el hallazgo).
+- **[P] Pendiente.** Regenerar `database.types.ts` desde Claude Code local (la app no usa las dos funciones nuevas, así que no bloquea).
+
 ## Arreglos de RLS: compartir, Ágoras y amistades (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/rls-arreglos` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Objetivo.** Cerrar los 6 hallazgos de los tests de RLS del paso 8 (PR 37): compartir journals y sumar o quitar miembros de Ágoras fallaban por recursión de políticas; rechazar una amistad violaba la restricción; una amistad se podía forzar de dos maneras; una operación se podía colgar del journal de otro.
