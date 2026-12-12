@@ -30,7 +30,8 @@
       "Edit(/trading-mind-coach/package-lock.json)",
       "Edit(/trading-mind-coach/vercel.json)",
       "Edit(/trading-mind-coach/supabase/sql/**)",
-      "Edit(/.claude/settings.json)"
+      "Edit(/.claude/settings.json)",
+      "Bash(supabase functions deploy:*)"
     ],
     "deny": [
       "Read(**/.env)",
@@ -44,7 +45,7 @@
       "Bash(git reset --hard:*)",
       "Bash(git clean:*)",
       "Bash(git branch -D:*)",
-      "Bash(supabase:*)",
+      "Bash(supabase db:*)", "Bash(supabase migration:*)", "Bash(supabase secrets:*)", "Bash(supabase functions delete:*)", "Bash(supabase projects:*)", "Bash(supabase link:*)", "Bash(supabase storage:*)",
       "Bash(npx supabase:*)",
       "Bash(vercel:*)",
       "Bash(npx vercel:*)",
