@@ -18,11 +18,10 @@ if (Array.isArray(schema.vistas) && schema.vistas.length > 0) {
 }
 // Sin permisos de tablas en la foto, valen los de 00-entorno-supabase.sql
 // (los que Supabase da por defecto): la réplica puede ser más permisiva que
-// producción, nunca más estricta en lo que decide RLS.
+// producción, nunca más estricta en lo que decide RLS. Con permisos en la
+// foto, se copian tal cual (paso 3b).
 if (!schema.permisos_tablas) {
   console.error('Aviso: la foto no trae permisos_tablas; se usan los permisos por defecto de Supabase.');
-} else {
-  console.error('Aviso: la foto trae permisos_tablas y el generador todavía no los aplica.');
 }
 
 const quoteIdent = (name) => `"${name.replaceAll('"', '""')}"`;
@@ -65,6 +64,25 @@ for (const index of schema.indices) {
 for (const table of schema.tablas) {
   if (table.rls) emit(`alter table public.${quoteIdent(table.tabla)} enable row level security`);
   if (table.rls_forzado) emit(`alter table public.${quoteIdent(table.tabla)} force row level security`);
+}
+
+// 3b. Permisos de anon y authenticated sobre cada tabla, como en producción:
+//     primero se quitan los de por defecto y después se dan los de la foto.
+//     MAINTAIN se omite: no existe antes de Postgres 17 y no tiene que ver con RLS.
+const TABLE_GRANT_ROLES = ['anon', 'authenticated'];
+if (Array.isArray(schema.permisos_tablas)) {
+  for (const table of schema.tablas) {
+    emit(`revoke all on public.${quoteIdent(table.tabla)} from ${TABLE_GRANT_ROLES.join(', ')}`);
+  }
+  for (const grant of schema.permisos_tablas) {
+    if (!TABLE_GRANT_ROLES.includes(grant.rol)) continue;
+    const privileges = grant.privilegios
+      .split(',')
+      .map((privilege) => privilege.trim())
+      .filter((privilege) => privilege && privilege !== 'MAINTAIN');
+    if (privileges.length === 0) continue;
+    emit(`grant ${privileges.join(', ')} on public.${quoteIdent(grant.tabla)} to ${grant.rol}`);
+  }
 }
 
 // 4. Funciones, con sus permisos de ejecución tal como están en producción.

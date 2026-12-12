@@ -17,7 +17,13 @@
 
 - **[C] Cambios.** Solo documentación. `PIRAMIDE_TESTING.md` al día con lo mergeado (PRs #33 a #39; el SQL del #38 ya está aplicado), con una sección de cómo se trabaja con TDD y otra de «qué sigue». TDD escrito en CLAUDE.md (§2, §8 y §16), REVIEW.md (regla 8) y TESTING.md.
 - **[C] Decisión.** Ricardo eligió TDD estricto (12/12/2026): toda funcionalidad nueva y todo arreglo empiezan por un test que falla.
-- **[P] Siguiente.** Refrescar la foto del esquema, regenerar `database.types.ts` y convertir los PENDIENTE de RLS; después, el «qué sigue» de la pirámide.
+- **[P] Siguiente.** Regenerar `database.types.ts`; después, el «qué sigue» de la pirámide (la foto del esquema y los PENDIENTE quedaron resueltos en el PR #41).
+
+## Foto del esquema al 12/12 y tests de RLS sin pendientes (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/rls-foto-esquema` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** `supabase/esquema/esquema-produccion.json` exportado por Ricardo después de aplicar el SQL del PR #38 (trae `owns_journal_entry`, `is_agora_admin`, el trigger de `friend_requests`, las políticas nuevas y, por primera vez, `permisos_tablas`). `generarEsquema.mjs` ahora copia los permisos de tablas de la foto. Los 11 PENDIENTE de `02` y `04` son comprobaciones normales, y se sumaron dos de Ágoras (la dueña suma miembros; un miembro ve a los demás): 110 en total.
+- **[C] Comprobado.** Tests de RLS en local con la foto nueva: todos pasan. Con la foto vieja, los convertidos fallan (prueba de que detectan el hallazgo).
+- **[P] Pendiente.** Regenerar `database.types.ts` desde Claude Code local (la app no usa las dos funciones nuevas, así que no bloquea).
 
 ## Arreglos de RLS: compartir, Ágoras y amistades (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/rls-arreglos` desde `desarrollo`, PR contra `desarrollo`)
 

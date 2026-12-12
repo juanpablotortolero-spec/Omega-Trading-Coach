@@ -31,7 +31,7 @@ Un bug se arregla igual: primero el test que lo reproduce y falla, después el a
 | Tipos y lint | **Hecho** | `typecheck` y `lint` (0 errores) en CI. |
 | Dependencias | **Hecho (paso 1)** | `npm audit --omit=dev --audit-level=high` en CI. |
 | Cobertura | **Medida una vez (paso 2)** | [Informe del 8/12](TESTING.md#cobertura-medida-una-vez-8-de-diciembre-de-2026). Sin meta de porcentaje. |
-| Base de datos y RLS | **Hecho (paso 8)** | 97 comprobaciones sobre un Postgres desechable armado con la foto del esquema, en CI (PR #37). Encontraron 6 fallos reales, arreglados con el SQL del PR #38 (aplicado el 12/12/2026). Las 11 comprobaciones de esos fallos siguen como «PENDIENTE» hasta refrescar la foto del esquema. |
+| Base de datos y RLS | **Hecho (paso 8)** | 110 comprobaciones sobre un Postgres desechable armado con la foto del esquema, en CI (PR #37). Encontraron 6 fallos reales, arreglados con el SQL del PR #38 (aplicado el 12/12/2026). Con la foto del 12/12 (PR #41) no queda ninguna «PENDIENTE»: si un fallo vuelve, el CI falla. |
 | Edge Functions (Deno) | **Hecho (paso 7)** | 9 tests de la caché de `economic-calendar` con un feed falso, y `deno check` de la función, en CI. |
 | Componentes React | **No prioritario** | Se cubren mejor sacando la lógica a `src/lib/` (ver «Código limpio» en CLAUDE.md). |
 | E2E en navegador | **Hecho (paso 9)** | 6 tests de Playwright en CI contra un Supabase falso: login (4), sesión del día de punta a punta y quiz post-sesión con sellado ([TESTING](TESTING.md#tests-e2e-con-playwright-paso-9)). |
@@ -54,7 +54,7 @@ Un bug se arregla igual: primero el test que lo reproduce y falla, después el a
 
 ## Qué sigue
 
-1. **Cerrar los arreglos de RLS.** El SQL del PR #38 ya está aplicado: falta refrescar la foto del esquema, regenerar `database.types.ts` y convertir las 11 comprobaciones «PENDIENTE» en comprobaciones normales.
+1. **Regenerar `database.types.ts`.** La foto del esquema y los tests de RLS ya están al día (PR #41); falta regenerar los tipos desde Claude Code local por las dos funciones nuevas del PR #38 (no bloquea: la app no las usa).
 2. **Tests con cada funcionalidad nueva (TDD).** Ninguna funcionalidad entra sin su test escrito antes, en la capa de la tabla de arriba. REVIEW.md lo revisa en cada PR.
 3. **Un test por cada bug.** Primero el test que lo reproduce; así ese bug no puede volver sin que el CI lo note.
 4. **Cobertura otra vez.** Volver a medirla para encontrar módulos sin tests (empezar por `journalExport` y lo que quede en `api.ts`). Sirve para ver huecos, no para perseguir un porcentaje.
