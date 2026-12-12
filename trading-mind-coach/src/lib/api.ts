@@ -260,31 +260,6 @@ export async function getFriends(userId: string): Promise<Friend[]> {
   }));
 }
 
-/** Actualiza el "heartbeat" de presencia del usuario actual. Se llama periódicamente mientras la app está abierta. */
-export async function touchPresence(userId: string): Promise<void> {
-  const { error } = await supabase
-    .from('profiles')
-    .update({ last_seen_at: new Date().toISOString() })
-    .eq('id', userId);
-
-  if (error) throw error;
-}
-
-export async function getMyProfile(userId: string): Promise<{ displayName: string | null }> {
-  const { data, error } = await supabase.from('profiles').select('display_name').eq('id', userId).maybeSingle();
-  if (error) throw error;
-  return { displayName: data?.display_name ?? null };
-}
-
-export async function updateDisplayName(userId: string, displayName: string): Promise<void> {
-  const { error } = await supabase
-    .from('profiles')
-    .update({ display_name: displayName.trim() || null })
-    .eq('id', userId);
-
-  if (error) throw error;
-}
-
 /**
  * Returns the highest Virtus total this user has ever reached, ratcheting the
  * stored peak upward if currentTotal is a new high. Lets the XP bar show a
@@ -1782,28 +1757,6 @@ export async function getDisciplineInputsByDate(userId: string): Promise<Record<
   return map;
 }
 
-// ---------------------------------------------------------------------------
-// Social — Fase 5
-// ---------------------------------------------------------------------------
-
-export type ProfileMatch = { id: string; email: string; label: string };
-
-/**
- * Busca un perfil por correo EXACTO con la RPC `find_profile_by_email`
- * (supabase/sql/2026-12-08-seguridad-esquema.sql). Antes se leía `profiles`
- * con `ilike`, lo que obligaba a que cualquiera pudiera leer los correos de
- * todos los usuarios y además aceptaba comodines como `%@gmail.com`.
- */
-export async function searchProfileByEmail(email: string): Promise<ProfileMatch | null> {
-  const { data, error } = await supabase.rpc('find_profile_by_email', { p_email: email.trim() });
-
-  if (error) throw error;
-  const rows = (data ?? []) as { id: string; email: string; display_name: string | null }[];
-  const match = rows[0];
-  if (!match) return null;
-  return { id: match.id, email: match.email, label: match.display_name || match.email };
-}
-
 export type FriendRequestStatus = 'pending' | 'accepted' | 'rejected';
 
 export async function getFriendRequestBetween(
@@ -1884,12 +1837,6 @@ export async function getFriendVirtusStage(targetUserId: string): Promise<string
   const { data, error } = await supabase.rpc('get_friend_virtus_stage', { target_user: targetUserId });
   if (error) throw error;
   return (data as string | null) ?? null;
-}
-
-export async function getProfileLabel(userId: string): Promise<string> {
-  const { data, error } = await supabase.from('profiles').select('email, display_name').eq('id', userId).maybeSingle();
-  if (error) throw error;
-  return data?.display_name || data?.email || 'Alguien';
 }
 
 export type FeedbackItem = {
@@ -2455,3 +2402,4 @@ export * from './api/screenshots';
 export * from './api/journal';
 export * from './api/operations';
 export * from './api/tradingPlan';
+export * from './api/profile';
