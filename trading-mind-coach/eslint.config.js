@@ -11,7 +11,18 @@ import tseslint from 'typescript-eslint';
 export default tseslint.config(
   // Carpetas que no son código de la app del navegador.
   // supabase/functions corre en Deno y tiene otras reglas de imports.
-  { ignores: ['dist', 'node_modules', 'supabase/functions', 'vite.config.js', 'vite.config.d.ts'] },
+  {
+    ignores: [
+      'dist',
+      'dist-e2e',
+      'playwright-report',
+      'test-results',
+      'node_modules',
+      'supabase/functions',
+      'vite.config.js',
+      'vite.config.d.ts',
+    ],
+  },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],

@@ -50,3 +50,93 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      # Tope de tamaño del JS y el CSS en gzip (scripts/checkBundleSize.mjs).
+      - run: npm run size
+
+  edge-functions:
+    name: Tests de Edge Functions (Deno)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: trading-mind-coach/supabase/functions
+    # Sin red ni secretos de Supabase: los tests usan un feed falso
+    # (supabase/functions/economic-calendar/feedCache.test.ts).
+    # DENO_NO_PACKAGE_JSON y --no-config: que Deno no tome el package.json de la
+    # app (trading-mind-coach/) como configuración de las funciones.
+    env:
+      DENO_NO_PACKAGE_JSON: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno test --no-config --no-prompt .
+      # Tipos de la función completa (baja supabase-js de npm, sin ejecutarla).
+      - run: deno check --no-config economic-calendar/index.ts
+
+  e2e:
+    # Paso 9 de docs/PIRAMIDE_TESTING.md: recorridos en un navegador real
+    # contra un Supabase falso (trading-mind-coach/e2e/supabaseFalso.ts).
+    # No usa secretos ni toca producción.
+    name: Tests E2E (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: trading-mind-coach
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: trading-mind-coach/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- --trace off
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: trading-mind-coach/playwright-report
+          retention-days: 7
+
+  rls:
+    # Paso 8 de docs/PIRAMIDE_TESTING.md: las políticas RLS de la foto del
+    # esquema de producción, probadas en un Postgres desechable del CI. No se
+    # conecta a Supabase.
+    name: Tests de RLS (Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    defaults:
+      run:
+        working-directory: trading-mind-coach
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: bash supabase/tests/correr.sh
