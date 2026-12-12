@@ -11,7 +11,13 @@
 - **Ramas.** `main` es Production (Vercel). `desarrollo` es la rama de integración: cada trabajo va en su propia rama desde `desarrollo` y vuelve por PR; `desarrollo` pasa a `main` por PR ([flujo](FLUJO_DE_RAMAS.md)).
 - **Base de datos.** Un solo proyecto de Supabase (producción). Los cambios de esquema se escriben en `trading-mind-coach/supabase/sql/` y se aplican a mano. **[P]** No hay registro aquí de qué scripts de `supabase/sql/` ya están aplicados: anotarlo en cada bloque desde ahora.
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (111 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
-- **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
+- **Pendientes conocidos.** Ninguno de operaciones: el despliegue de Edge Functions ya está en [OPERACIONES §4](OPERACIONES.md).
+
+## Documentar el despliegue de `economic-calendar` (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-0b5u58` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** OPERACIONES §4 trae el comando exacto (`supabase functions deploy economic-calendar --remote=sesnlesjsosxfxuzcfng --yes` desde `trading-mind-coach/`, con `main` al día), quién lo corre y cómo comprobarlo. CLAUDE.md §6 permite que Claude redespliegue Edge Functions.
+- **[C] Desplegado.** Claude desplegó `economic-calendar` el 12/12/2026 con el código de `main` (PR 36, `feedCache.ts`), con la CLI 3.6.0 instalada por Scoop y el login de Ricardo; no hizo falta Docker. Comprobado: OPTIONS responde 200 y un POST sin sesión responde 401 «No autenticado.». `.claude/settings.json` ahora permite `supabase functions deploy` (con confirmación) y sigue prohibiendo `db`, `migration`, `secrets`, `functions delete`, `link`, `projects` y `storage`.
+- **[P] Siguiente.** Abrir el calendario del Dashboard en producción con una cuenta de prueba.
 
 ## Separar api.ts en módulos por tema (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gct8p4` desde `desarrollo`, PR contra `desarrollo`)
 

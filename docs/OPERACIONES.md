@@ -31,7 +31,19 @@ Solo hay una base de Supabase y es **producción**.
 
 ## 4. Edge Functions
 
-`economic-calendar` es la única Edge Function del repo; se despliega a mano, por una persona, desde su computador. **[P]** Documentar aquí el comando exacto que se usa y quién tiene acceso.
+`economic-calendar` es la única Edge Function del repo; se despliega desde un computador con la CLI de Supabase logueada. Desde el 12/12/2026 la redespliega Claude cuando hace falta (CLAUDE.md §6); `.claude/settings.json` le permite solo `supabase functions deploy` (con confirmación) y le sigue prohibiendo el resto de la CLI. Si Claude no puede, la corre Ricardo con los mismos pasos.
+
+Cuándo: después de que el cambio de la función llegó a `main`.
+
+```powershell
+git checkout main
+git pull origin main
+cd trading-mind-coach
+supabase login   # solo la primera vez en ese computador
+supabase functions deploy economic-calendar --remote=sesnlesjsosxfxuzcfng --yes
+```
+
+`supabase/config.toml` ya trae `verify_jwt = false` para esta función (ver §7), así que no hace falta `--no-verify-jwt`. Para comprobarlo: en Supabase → Edge Functions → `economic-calendar`, la fecha de "Last deployed" cambia; y en la app, el calendario económico del Dashboard carga sin error con una cuenta de prueba.
 
 **Limpieza pendiente tras quitar Tradovate (diciembre de 2026), la hace el dueño:**
 
