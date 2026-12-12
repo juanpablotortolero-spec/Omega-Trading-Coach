@@ -13,6 +13,14 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (111 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Arreglos de RLS: compartir, Ágoras y amistades (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/rls-arreglos` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Cerrar los 6 hallazgos de los tests de RLS del paso 8 (PR 37): compartir journals y sumar o quitar miembros de Ágoras fallaban por recursión de políticas; rechazar una amistad violaba la restricción; una amistad se podía forzar de dos maneras; una operación se podía colgar del journal de otro.
+- **[C] Cambios.** `supabase/sql/2026-12-11-arreglos-rls-compartir-agoras-amistades.sql`: funciones `owns_journal_entry` e `is_agora_admin` (security definer, solo preguntan por quien llama), políticas nuevas en `journal_shares`, `agora_members`, `friend_requests`, `operations` y `funding_account_balance_events`, `'rejected'` admitido en `friend_requests` y trigger que impide cambiar quién envía o recibe una solicitud. Compartir con un Ágora ya no exige amistad con cada miembro, y cada miembro ve a los demás miembros. No cambia código de la app.
+- **[C] Comprobado.** En la réplica del paso 8 (aplicado dos veces): los 11 PENDIENTE pasan a ok (108 comprobaciones), y una prueba aparte de Ágoras confirma que un admin no crea admins, quita miembros pero no a la dueña, un miembro no amigo comparte al Ágora y nadie escribe eventos de saldo en un journal ajeno. Revisión con contexto limpio hecha y corregida.
+- **[C] Aplicado.** Ricardo corrió el paso 0 y aplicó el SQL en producción el 12/12/2026; las pruebas en la app con una cuenta de prueba salieron bien.
+- **[P] Pendiente.** refrescar la foto del esquema, regenerar `database.types.ts` (dos funciones nuevas) y cambiar los PENDIENTE por comprobaciones normales, sumando las de Ágoras.
+
 ## Tests de RLS sobre un Postgres desechable, paso 8 de la pirámide (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/piramide-paso-8` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Objetivo.** Paso 8 de [PIRAMIDE_TESTING](PIRAMIDE_TESTING.md): probar las políticas RLS reales sin tocar producción.
