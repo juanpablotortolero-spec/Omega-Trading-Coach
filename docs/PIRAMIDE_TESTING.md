@@ -31,7 +31,7 @@ Un bug se arregla igual: primero el test que lo reproduce y falla, después el a
 | Tipos y lint | **Hecho** | `typecheck` y `lint` (0 errores) en CI. |
 | Dependencias | **Hecho (paso 1)** | `npm audit --omit=dev --audit-level=high` en CI. |
 | Cobertura | **Medida una vez (paso 2)** | [Informe del 8/12](TESTING.md#cobertura-medida-una-vez-8-de-diciembre-de-2026). Sin meta de porcentaje. |
-| Base de datos y RLS | **Hecho, falta mergear (paso 8)** | PR #37: 97 comprobaciones sobre un Postgres desechable armado con la foto del esquema, en CI. Encontraron 6 fallos reales; su arreglo es el SQL del PR #38, todavía sin aplicar. Las 11 comprobaciones de esos fallos quedan como «PENDIENTE» hasta aplicarlo. |
+| Base de datos y RLS | **Hecho (paso 8)** | 97 comprobaciones sobre un Postgres desechable armado con la foto del esquema, en CI (PR #37). Encontraron 6 fallos reales, arreglados con el SQL del PR #38 (aplicado el 12/12/2026). Las 11 comprobaciones de esos fallos siguen como «PENDIENTE» hasta refrescar la foto del esquema. |
 | Edge Functions (Deno) | **Hecho (paso 7)** | 9 tests de la caché de `economic-calendar` con un feed falso, y `deno check` de la función, en CI. |
 | Componentes React | **No prioritario** | Se cubren mejor sacando la lógica a `src/lib/` (ver «Código limpio» en CLAUDE.md). |
 | E2E en navegador | **Hecho (paso 9)** | 6 tests de Playwright en CI contra un Supabase falso: login (4), sesión del día de punta a punta y quiz post-sesión con sellado ([TESTING](TESTING.md#tests-e2e-con-playwright-paso-9)). |
@@ -49,12 +49,12 @@ Un bug se arregla igual: primero el test que lo reproduce y falla, después el a
 | 5 | Sacar lógica pura de `api.ts` y de `JournalEntry`/`Estadisticas` a `src/lib/`, con tests, **solo cuando una tarea toque esa parte** | Continuo |
 | 6 | Tope de tamaño del build en CI y Lighthouse en local | **Hecho** (11/12/2026, PR #35). Falta Lighthouse de Dashboard, Journal y Estadísticas con una cuenta de prueba |
 | 7 | Tests de `economic-calendar` con `deno test` y un feed falso | **Hecho** (11/12/2026, PR #36). Hay que volver a desplegar la función cuando llegue a `main` |
-| 8 | Tests de RLS y de los `.sql` sobre un Postgres desechable, nunca contra producción | **Hecho, falta mergear** (PR #37). Se mergea junto con el SQL del PR #38, después de aplicarlo |
+| 8 | Tests de RLS y de los `.sql` sobre un Postgres desechable, nunca contra producción | **Hecho** (12/12/2026, PR #37; arreglos en el PR #38) |
 | 9 | Recorridos E2E con Playwright y Supabase simulado: login, sesión del día, quiz post-sesión | **Hecho** (11/12/2026, PR #39) |
 
 ## Qué sigue
 
-1. **Aplicar el SQL del PR #38 y mergear el #37 y el #38.** Después: refrescar la foto del esquema, regenerar `database.types.ts` y convertir las 11 comprobaciones «PENDIENTE» en comprobaciones normales.
+1. **Cerrar los arreglos de RLS.** El SQL del PR #38 ya está aplicado: falta refrescar la foto del esquema, regenerar `database.types.ts` y convertir las 11 comprobaciones «PENDIENTE» en comprobaciones normales.
 2. **Tests con cada funcionalidad nueva (TDD).** Ninguna funcionalidad entra sin su test escrito antes, en la capa de la tabla de arriba. REVIEW.md lo revisa en cada PR.
 3. **Un test por cada bug.** Primero el test que lo reproduce; así ese bug no puede volver sin que el CI lo note.
 4. **Cobertura otra vez.** Volver a medirla para encontrar módulos sin tests (empezar por `journalExport` y lo que quede en `api.ts`). Sirve para ver huecos, no para perseguir un porcentaje.
