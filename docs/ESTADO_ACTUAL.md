@@ -19,6 +19,12 @@
 - **[C] Comprobado.** JS inicial 146,5 → 121,4 kB gzip (-17 %); typecheck, lint (0 errores), 111 tests, build, `npm run size` y los 6 E2E pasan. Lighthouse del Login: LCP 2,6-3,1 s antes y 2,4-2,8 s después ([TESTING](TESTING.md#tamaño-del-build-y-lighthouse)).
 - **[P] Siguiente.** El LCP ahora lo marca el logo PNG de 208 kB: achicarlo y precargarlo.
 
+## Regenerar los tipos de la base (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-lutfrl` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** `database.types.ts` regenerado desde producción con el MCP `supabase-omega` (solo lectura). La única diferencia con el archivo anterior son las dos funciones del PR #38: `is_agora_admin` y `owns_journal_entry`; tablas (28) y demás funciones sin cambios.
+- **[C] Comprobado.** `npm run typecheck`, `npm run lint` (0 errores), `npm test` (111 pasan) y `npm run build`.
+- **[P] Siguiente.** El «qué sigue» de la pirámide (`PIRAMIDE_TESTING.md`).
+
 ## Revisar la pirámide de testing y pasar a TDD (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-f0lq51` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Cambios.** Solo documentación. `PIRAMIDE_TESTING.md` al día con lo mergeado (PRs #33 a #39; el SQL del #38 ya está aplicado), con una sección de cómo se trabaja con TDD y otra de «qué sigue». TDD escrito en CLAUDE.md (§2, §8 y §16), REVIEW.md (regla 8) y TESTING.md.
