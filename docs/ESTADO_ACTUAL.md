@@ -10,7 +10,7 @@
 
 - **Ramas.** `main` es Production (Vercel). `desarrollo` es la rama de integración: cada trabajo va en su propia rama desde `desarrollo` y vuelve por PR; `desarrollo` pasa a `main` por PR ([flujo](FLUJO_DE_RAMAS.md)).
 - **Base de datos.** Un solo proyecto de Supabase (producción). Los cambios de esquema se escriben en `trading-mind-coach/supabase/sql/` y se aplican a mano. **[P]** No hay registro aquí de qué scripts de `supabase/sql/` ya están aplicados: anotarlo en cada bloque desde ahora.
-- **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (83 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
+- **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (111 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
 ## Paso 7 de la pirámide: tests de la Edge Function del calendario (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/piramide-paso-7` desde `desarrollo`, PR contra `desarrollo`)
@@ -21,6 +21,12 @@
   - CI: job nuevo «Tests de Edge Functions (Deno)» (`denoland/setup-deno@v2`, `deno test` y `deno check` de `index.ts`).
 - **[C] Pruebas.** Deno no se puede instalar en el entorno de Claude (red bloqueada a deno.land): los 9 tests se corrieron con Node 22 y un `Deno.test` simulado, todos OK. La corrida real con Deno es la del CI del PR.
 - **[P] Pendiente.** Desplegar la función después del merge a `main` (el código cambió de archivo, no de comportamiento).
+
+## Paso 6 de la pirámide: tope de tamaño del build y Lighthouse (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/piramide-paso-6` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** Sin SQL ni dependencias. `scripts/checkBundleSize.mjs` y `npm run size`: el CI falla si el JS de entrada pasa 155 kB gzip, una página 35 kB o el CSS 20 kB. Paso nuevo en `.github/workflows/ci.yml` después del build.
+- **[C] Medido.** JS de entrada 146,5 kB, CSS 18,1 kB y `JournalEntry` 16,5 kB (gzip). Lighthouse de Login (3 corridas, móvil): 91-97, LCP 2,6-3,5 s, CLS 0,008. Con un tope de 100 kB el script falla con código 1 (comprobado).
+- **[P] Pendiente.** Lighthouse de Dashboard, Journal y Estadísticas con una cuenta de prueba (pasos en [TESTING](TESTING.md#tamaño-del-build-y-lighthouse)).
 
 ## Borrar el journal de prueba del 17/10/2026 (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-q1wnl6` desde `desarrollo`, PR contra `desarrollo`)
 
@@ -43,6 +49,17 @@
 - **[C] Cambios.** `CLAUDE.md` §6.7 (borrar tablas o columnas con datos lo aprueba Ricardo), §9 (Ricardo responsable técnico y nota del 11/12), §10 (publicar en `main`: solo el dueño avisa a Ricardo), §16; `docs/FLUJO_DE_RAMAS.md`, `docs/OPERACIONES.md` §2, §3 y §5, `docs/PIRAMIDE_TESTING.md`. Se mantiene traer `desarrollo` antes de cada tarea y que el SQL lo aplica una persona a mano.
 - **[P] No ejecutado.** Comprobaciones de la app: el PR solo cambia documentación.
 - **Siguiente paso.** Ricardo revisa y mergea a `desarrollo`.
+
+## Paso 4 de la pirámide: misiones, medallas y plantillas del Coach (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-f0lq51` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Paso 4 de [PIRAMIDE_TESTING](PIRAMIDE_TESTING.md). Decisión de Ricardo (11/12): no agregar funcionalidades hasta cubrir toda la pirámide.
+- **[C] Cambios.** Sin SQL.
+  - `test/registerTsResolve.mjs` y `test/tsResolveHooks.mjs`: `npm test` resuelve imports sin extensión entre módulos de `src/lib/` (Node no lo hace solo). Sin dependencias nuevas.
+  - `src/lib/omegaRecapRules.ts` (nuevo): agrupación por día, rango de fechas, «ayer» del Briefing, plan de acción, Recap Semanal y Cierre Mensual. `omegaRecap.ts` queda solo con las lecturas y recibe `getLatestPriorDisciplineDay`, que estaba en `omegaCoachTemplates.ts`: las plantillas ya no dependen de Supabase.
+  - Arreglo de texto: el veredicto mensual con pérdida decía «P&L neto negativo de $-300.00»; ahora «$300.00».
+- **[C] Pruebas.** 28 tests nuevos (`medals`, `missionCatalog`, `omegaCoachTemplates`, `omegaRecapRules`), los cuatro módulos al 100 % de líneas. `typecheck`, `lint` (0 errores, 11 avisos previos), `npm test` (111) y `build` OK.
+- **[P] No ejecutado.** No se abrió la app; Recap, Cierre y Briefing dan el mismo texto que antes salvo el arreglo del P&L negativo.
+- **[P] Anotado.** `weekBucketKey` (`tradeMetrics.ts`) copia el cálculo de `getWeekBounds` porque antes no se podía importar en tests; ya se puede unificar.
 
 ## Paso 3 de la pirámide: reglas de las cuentas de fondeo (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-f0lq51` desde `desarrollo`, PR contra `desarrollo`)
 
