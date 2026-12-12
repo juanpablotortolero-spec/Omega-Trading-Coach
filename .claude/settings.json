@@ -35,9 +35,9 @@
       "Bash(supabase migration new:*)",
       "Bash(supabase migration list:*)",
       "Bash(supabase db diff:*)",
-      "Bash(supabase db push:*)",
       "Bash(supabase db start:*)",
-      "Bash(supabase db reset --local:*)"
+      "Bash(bash scripts/supabase/push-staging.sh)",
+      "Edit(/trading-mind-coach/supabase/migrations/**)"
     ],
     "deny": [
       "Read(**/.env)",
@@ -66,14 +66,27 @@
       "mcp__Supabase__execute_sql",
       "mcp__Supabase__apply_migration",
       "mcp__Supabase__deploy_edge_function",
-      "Bash(supabase db * sesnlesjsosxfxuzcfng*)",
-      "Bash(supabase migration * sesnlesjsosxfxuzcfng*)",
-      "Bash(supabase db * --db-url*)",
-      "Bash(supabase migration * --db-url*)",
-      "Bash(supabase db reset --linked*)",
-      "Bash(supabase db reset --remote*)",
+      "Bash(supabase db push:*)",
+      "Bash(supabase db reset:*)",
+      "Bash(supabase db pull:*)",
+      "Bash(supabase db dump:*)",
+      "Bash(supabase db *sesnlesjsosxfxuzcfng*)",
+      "Bash(supabase db *--db-url*)",
+      "Bash(supabase migration up:*)",
+      "Bash(supabase migration down:*)",
       "Bash(supabase migration repair:*)",
-      "Bash(supabase migration squash:*)"
+      "Bash(supabase migration squash:*)",
+      "Bash(supabase migration fetch:*)",
+      "Bash(supabase migration *sesnlesjsosxfxuzcfng*)",
+      "Bash(supabase config:*)",
+      "Bash(supabase seed:*)",
+      "Bash(bunx supabase:*)",
+      "Bash(pnpm dlx supabase:*)",
+      "Bash(pnpm exec supabase:*)",
+      "Bash(npm exec supabase:*)",
+      "Bash(yarn dlx supabase:*)",
+      "Edit(**/supabase/.temp/**)",
+      "Write(**/supabase/.temp/**)"
     ]
   }
 }

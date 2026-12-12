@@ -167,9 +167,11 @@ jobs:
         with:
           node-version: '24'
       - run: node --test supabase/tests/compararEsquema.test.mjs
+      # Versión fija (la misma que usa Ricardo): una CLI nueva puede cambiar
+      # `db start` o la imagen de Postgres sin que cambie nada en el repo.
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.6.0
       # Levanta solo Postgres y aplica todas las migraciones en orden.
       - run: supabase db start
       - run: psql -X -At -v ON_ERROR_STOP=1 -f supabase/diagnostico/exportar-esquema.sql > "$RUNNER_TEMP/esquema-migraciones.json"

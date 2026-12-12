@@ -60,7 +60,13 @@ Paso '1/5  Esquema de producción -> migración base (solo lectura)'
 if (Test-Path $BaseMigration) {
   Write-Host "Ya existe $BaseMigration; no se vuelve a sacar."
 } else {
-  Correr supabase db dump "--remote=$ProdRef" -f $BaseMigration
+  try {
+    Correr supabase db dump "--remote=$ProdRef" -f $BaseMigration
+  } catch {
+    # Un volcado a medias no debe quedar: la próxima corrida lo tomaría por bueno.
+    Remove-Item -Force -ErrorAction SilentlyContinue $BaseMigration
+    throw
+  }
   $header = "-- Migración base: esquema de producción (public) sacado con ``supabase db dump```n-- el $(Get-Date -Format 'yyyy-MM-dd'). En producción se marcó como aplicada con ``migration repair``;`n-- en una base nueva (Staging, CI) crea todo desde cero. No editar: los cambios`n-- van en migraciones nuevas.`n`n"
   $content = Get-Content -Raw $BaseMigration
   Set-Content -Path $BaseMigration -Value ($header + $content) -NoNewline -Encoding utf8
