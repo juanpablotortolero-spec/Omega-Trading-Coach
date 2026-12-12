@@ -10,7 +10,7 @@ Qué se comprueba, cómo y qué falta. Las reglas generales están en [CLAUDE.md
 | `npm run lint` | ESLint sobre `src/`. Meta: **0 errores**; los avisos viejos se corrigen cuando una tarea toca ese archivo. | Ninguno |
 | `npm test` | Tests de `src/lib/*.test.ts` con el test runner de Node (`node --test`). | Ninguno: no tocan Supabase ni la red |
 | `npm run build` | Tipos + build de Vite. | Ninguno |
-| `npm run size` | Después de `build`: falla si el JS de entrada, una página o el CSS pasan su tope en gzip ([abajo](#tamaño-del-build-y-lighthouse)). | Ninguno |
+| `npm run size` | Después de `build`: falla si el JS inicial (suma), un archivo con `lazy()` o el CSS pasan su tope en gzip ([abajo](#tamaño-del-build-y-lighthouse)). | Ninguno |
 | `npm run format -- <archivo>` | Formatea con Prettier **solo los archivos que tocaste**. | Reescribe el archivo |
 
 Requiere **Node 22.18 o más nuevo** (Node lee TypeScript directamente desde esa versión). El CI usa Node 24.
@@ -65,15 +65,25 @@ Comando: `node --test --experimental-test-coverage src/lib/*.test.ts` (sin depen
 
 **Tope en CI** (`scripts/checkBundleSize.mjs`, `npm run size` después de `npm run build`). Mide en gzip, que es lo que viaja por la red:
 
-| Archivo | Medido 11/12/2026 | Tope |
+| Archivo | Medido 12/12/2026 | Tope |
 |---|---|---|
-| JS de entrada (el que carga `index.html`) | 146,5 kB | 155 kB |
-| Página más grande (`JournalEntry`, con `lazy()`) | 16,5 kB | 35 kB por página |
+| JS inicial: entrada + `vendor-react` + `vendor-supabase` (lo que `index.html` carga antes de pintar) | 121,4 kB (4,2 + 59,7 + 57,4) | 130 kB en total |
+| Archivo con `lazy()` más grande (`AppAutenticada`: plan, layout, `api.ts`) | 26,8 kB | 35 kB por archivo |
 | CSS | 18,1 kB | 20 kB |
+
+Antes del 12/12/2026 todo el JS inicial era un solo archivo de 146,5 kB. Cómo se partió: la parte con sesión (`src/components/AppAutenticada.tsx`) se carga con `lazy()` y se precarga cuando el navegador queda libre; React, React Router y supabase-js van en archivos propios (`manualChunks` en `vite.config.ts`), que no cambian entre despliegues y quedan en la caché del navegador.
 
 Si un PR sube un tope a propósito, lo dice en su descripción y corrige esta tabla.
 
-**Lighthouse en local** (11/12/2026, Login, móvil simulado, 3 corridas sobre `vite build` + `vite preview` con variables de Supabase falsas): rendimiento 91-97, FCP 1,5 s, LCP 2,6-3,5 s, TBT 10-60 ms, CLS 0,008. El LCP alto viene de cargar los 146 kB del JS de entrada antes de pintar: es lo primero a bajar (separar código común en otro archivo).
+**Lighthouse en local** (Login, móvil simulado, `vite build` + `vite preview` con variables de Supabase falsas):
+
+| Fecha | Corridas | Rendimiento | FCP | LCP | TBT | CLS |
+|---|---|---|---|---|---|---|
+| 11/12/2026 (un solo JS) | 3 | 91-97 | 1,5 s | 2,6-3,5 s | 10-60 ms | 0,008 |
+| 12/12/2026 antes de partir (mismo día y máquina) | 5 | 93-97 | 1,4-1,5 s | 2,6-3,1 s | 0-10 ms | 0,008 |
+| 12/12/2026 después de partir | 4 | 96-97 | 1,4-1,6 s | 2,4-2,8 s | 0-10 ms | 0,008 |
+
+El elemento del LCP es el logo (`public/assets/omega-logo.png`, 320×320 y 208 kB, se ve a 84 px), que el navegador recién descubre cuando el JS pinta el Login, y la hoja de Google Fonts bloquea el primer pintado. **[P]** Lo siguiente para bajar el LCP es achicar ese PNG (o pasarlo a WebP) y precargarlo; ya no es el JS.
 
 Pantallas con sesión (Dashboard, Journal, Estadísticas): las mide Ricardo con una cuenta de prueba, porque necesitan iniciar sesión.
 

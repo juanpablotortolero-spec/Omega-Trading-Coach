@@ -13,6 +13,12 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (111 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Partir el JS principal (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-50u58r` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** La parte con sesión (gate del Manual Operativo, `MainLayout`, rutas) pasó de `App.tsx` a `src/components/AppAutenticada.tsx`, cargada con `lazy()` y precargada con `requestIdleCallback`. `vite.config.ts` separa `vendor-react` y `vendor-supabase` con `manualChunks`. `scripts/checkBundleSize.mjs` mide el JS inicial como la suma de la entrada y los `modulepreload` (tope 130 kB). No toca `api.ts` ni la base.
+- **[C] Comprobado.** JS inicial 146,5 → 121,4 kB gzip (-17 %); typecheck, lint (0 errores), 111 tests, build, `npm run size` y los 6 E2E pasan. Lighthouse del Login: LCP 2,6-3,1 s antes y 2,4-2,8 s después ([TESTING](TESTING.md#tamaño-del-build-y-lighthouse)).
+- **[P] Siguiente.** El LCP ahora lo marca el logo PNG de 208 kB: achicarlo y precargarlo.
+
 ## Revisar la pirámide de testing y pasar a TDD (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-f0lq51` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Cambios.** Solo documentación. `PIRAMIDE_TESTING.md` al día con lo mergeado (PRs #33 a #39; el SQL del #38 ya está aplicado), con una sección de cómo se trabaja con TDD y otra de «qué sigue». TDD escrito en CLAUDE.md (§2, §8 y §16), REVIEW.md (regla 8) y TESTING.md.
