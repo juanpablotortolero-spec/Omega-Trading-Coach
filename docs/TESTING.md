@@ -30,6 +30,7 @@ Solo lógica pura de `src/lib/`, la que cambia lo que el usuario ya ganó o ve e
 | `missionCatalog.test.ts` | Que cada regla del puntaje de disciplina tenga su texto y misión en `CHECK_COPY`, con XP positivo. |
 | `omegaCoachTemplates.test.ts` | Auditoría del día (banda A/B/C, debilidades, 2 misiones), Briefing (diagnóstico, «ayer», regla de oro, noticia macro) y veredictos semanal y mensual. |
 | `omegaRecapRules.test.ts` | Recap Semanal y Cierre Mensual (fuga principal, plan de acción, estadísticas del mes) y el «ayer» del Briefing. |
+| `supabase/functions/economic-calendar/feedCache.test.ts` (Deno) | Caché del calendario: 10 min fresca, una descarga para pedidos simultáneos, copia de hasta 6 h si el feed falla, reintento al minuto, límite de tiempo, validación del feed y clave pública. |
 | `fundingRules.test.ts` | Cuentas de fondeo: barra MLL→meta, ganancia hacia la meta, conteo por estado, Trading Days, variación de 7 días y validación del formulario, del saldo y del payout. |
 | `disciplineScore.test.ts` | Puntaje de disciplina (Ataraxia), bandas A/B/C, colores, línea de tiempo y racha de flujo. |
 
@@ -41,6 +42,14 @@ Solo lógica pura de `src/lib/`, la que cambia lo que el usuario ya ganó o ve e
 - Solo funciones puras: nada que importe `supabaseClient` ni llame a la red. Si una función mezcla lógica y datos, separar la lógica antes de probarla.
 - Toda lógica nueva o arreglada en `src/lib/` lleva su test. Un arreglo de bug empieza por un test que falla.
 - Los tests están fuera de `tsconfig.app.json` (no entran al build); ESLint sí los revisa.
+
+## Edge Functions (Deno)
+
+`supabase/functions/economic-calendar/feedCache.ts` tiene la descarga y la caché del feed, con la descarga y el reloj como parámetros: `feedCache.test.ts` las prueba con un feed falso, sin red. `index.ts` solo arma el servidor y valida al usuario.
+
+- En CI: job «Tests de Edge Functions (Deno)» con `deno test` y `deno check` de `index.ts`.
+- En local (opcional, necesita Deno 2): desde `trading-mind-coach/supabase/functions/`, `DENO_NO_PACKAGE_JSON=1 deno test --no-config .` (igual que el CI).
+- Un cambio en `supabase/functions/` solo llega a producción cuando alguien despliega la función ([OPERACIONES §4](OPERACIONES.md)).
 
 ## Cobertura medida una vez (8 de diciembre de 2026)
 

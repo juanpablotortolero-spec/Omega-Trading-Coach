@@ -13,6 +13,15 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (111 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Paso 7 de la pirámide: tests de la Edge Function del calendario (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/piramide-paso-7` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** Sin SQL ni dependencias de la app.
+  - `economic-calendar/feedCache.ts` (nuevo): descarga del feed, caché (10 min, copia de hasta 6 h, reintento al minuto, una descarga compartida) y `readPublicKey`, sacadas de `index.ts` con la descarga y el reloj como parámetros. Mismo comportamiento.
+  - `feedCache.test.ts`: 9 tests con `deno test`, feed falso y reloj manual.
+  - CI: job nuevo «Tests de Edge Functions (Deno)» (`denoland/setup-deno@v2`, `deno test` y `deno check` de `index.ts`).
+- **[C] Pruebas.** Deno no se puede instalar en el entorno de Claude (red bloqueada a deno.land): los 9 tests se corrieron con Node 22 y un `Deno.test` simulado, todos OK. La corrida real con Deno es la del CI del PR.
+- **[P] Pendiente.** Desplegar la función después del merge a `main` (el código cambió de archivo, no de comportamiento).
+
 ## Paso 6 de la pirámide: tope de tamaño del build y Lighthouse (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/piramide-paso-6` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Cambios.** Sin SQL ni dependencias. `scripts/checkBundleSize.mjs` y `npm run size`: el CI falla si el JS de entrada pasa 155 kB gzip, una página 35 kB o el CSS 20 kB. Paso nuevo en `.github/workflows/ci.yml` después del build.

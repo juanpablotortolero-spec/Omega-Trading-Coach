@@ -52,3 +52,27 @@ jobs:
       - run: npm run build
       # Tope de tamaño del JS y el CSS en gzip (scripts/checkBundleSize.mjs).
       - run: npm run size
+
+  edge-functions:
+    name: Tests de Edge Functions (Deno)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: trading-mind-coach/supabase/functions
+    # Sin red ni secretos de Supabase: los tests usan un feed falso
+    # (supabase/functions/economic-calendar/feedCache.test.ts).
+    # DENO_NO_PACKAGE_JSON y --no-config: que Deno no tome el package.json de la
+    # app (trading-mind-coach/) como configuración de las funciones.
+    env:
+      DENO_NO_PACKAGE_JSON: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno test --no-config --no-prompt .
+      # Tipos de la función completa (baja supabase-js de npm, sin ejecutarla).
+      - run: deno check --no-config economic-calendar/index.ts
