@@ -4,7 +4,7 @@
 // que la base rechace el sellado o las medallas de usuarios reales.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { CHECK_COPY } from './missionCatalog.ts';
 import { MEDAL_TIER_STEPS, MEDAL_TIER_XP } from './medals.ts';
 import { rankPenaltyMultiplier, stageBadges } from './virtus.ts';
@@ -56,9 +56,20 @@ test('multiplicadores de penalización: Carga del Rango × Tilt coinciden con vi
   assert.deepEqual(sqlMultipliers, fromCode);
 });
 
-// api.ts no se puede importar en node --test (crea el cliente de Supabase), así
-// que se lee como texto para comparar sus catálogos con el SQL.
-const apiSource = readText(new URL('./api.ts', import.meta.url));
+// El acceso a datos (api.ts y sus módulos en api/) no se puede importar en
+// node --test (crea el cliente de Supabase), así que se lee como texto para
+// comparar sus catálogos con el SQL. Se leen todos los módulos para que el test
+// siga encontrando cada catálogo aunque cambie de archivo.
+const apiDir = new URL('./api/', import.meta.url);
+const apiSource = [
+  new URL('./api.ts', import.meta.url),
+  ...readdirSync(apiDir)
+    .filter((file) => file.endsWith('.ts'))
+    .sort()
+    .map((file) => new URL(file, apiDir)),
+]
+  .map(readText)
+  .join('\n');
 
 function functionBody(source: string, name: string): string {
   const start = source.indexOf(`export function ${name}(`);

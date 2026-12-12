@@ -61,7 +61,8 @@ La app **no** está en la raíz: está en `trading-mind-coach/`. Todos los coman
     │   ├── hooks/
     │   └── lib/                ← lógica y acceso a datos
     │       ├── supabaseClient.ts   ← cliente único de Supabase
-    │       ├── api.ts              ← casi todas las lecturas/escrituras a Supabase
+    │       ├── api.ts              ← reexporta los módulos de api/ (la app importa de aquí)
+    │       ├── api/                ← lecturas/escrituras a Supabase, un módulo por tema (journal, funding, agoras…)
     │       ├── database.types.ts   ← tipos generados del esquema
     │       ├── virtus.ts, medals.ts, missionCatalog.ts, disciplineScore.ts
     │       ├── omegaCoachTemplates.ts, omegaRecap.ts
@@ -120,7 +121,7 @@ npm run format -- <archivo>   # Prettier, solo en archivos que tocaste
 
 - El navegador usa un único cliente: `src/lib/supabaseClient.ts`. No crees otros clientes en el frontend.
 - La sesión se guarda en `localStorage` si el usuario marcó "Recuérdame" y en `sessionStorage` si no (clave `pat_remember_me`).
-- Las lecturas y escrituras van en `src/lib/api.ts`. Si agregas una consulta nueva, ponla ahí (o en un archivo de `src/lib/`), no dentro del componente.
+- Las lecturas y escrituras van en `src/lib/api/`, un módulo por tema (`journal.ts`, `funding.ts`, `agoras.ts`…), y `src/lib/api.ts` las reexporta: la app importa siempre de `lib/api`. Si agregas una consulta nueva, ponla en el módulo de su tema (o en uno nuevo, sumando su `export *` en `api.ts`), no dentro del componente.
 - Errores de Edge Functions: usa `readFunctionErrorMessage` de `src/lib/functionsError.ts` para mostrar el mensaje real.
 
 ### Variables de entorno
@@ -315,8 +316,8 @@ Merge con squash y borrando la rama: `gh pr merge <número> --squash --delete-br
 
 - **Una tarea = una rama = un PR.** Ramas cortas: idealmente se mergean en 1 a 3 días.
 - **Nunca trabajes en la rama del otro.** No hagas commit, push, rebase ni borres ramas que no creaste en esta sesión. Si necesitas algo de otra rama, espera a que se mergee a `desarrollo`.
-- **Avisar antes de tocar archivos "calientes".** Estos archivos los tocan casi todas las tareas y generan conflictos: `src/lib/api.ts`, `src/styles.css`, `src/App.tsx`, `src/components/MainLayout.tsx`, `src/lib/database.types.ts`, `package.json` / `package-lock.json`, `docs/ESTADO_ACTUAL.md`. Antes de empezar, revisa si hay PRs abiertos que los toquen. Si los hay, avisa a quien te habla.
-- **Agregar en vez de reescribir.** En `api.ts` y `styles.css` agrega funciones o clases nuevas al final de su sección en vez de reordenar o reformatear lo que ya existe. No hagas cambios de formato masivos.
+- **Avisar antes de tocar archivos "calientes".** Estos archivos los tocan casi todas las tareas y generan conflictos: los módulos de `src/lib/api/` más usados (`journal.ts`, `missions.ts`), `src/styles.css`, `src/App.tsx`, `src/components/MainLayout.tsx`, `src/lib/database.types.ts`, `package.json` / `package-lock.json`, `docs/ESTADO_ACTUAL.md`. Antes de empezar, revisa si hay PRs abiertos que los toquen. Si los hay, avisa a quien te habla.
+- **Agregar en vez de reescribir.** En los módulos de `src/lib/api/` y en `styles.css` agrega funciones o clases nuevas al final de su sección en vez de reordenar o reformatear lo que ya existe. No hagas cambios de formato masivos.
 - **Mantener la rama al día** con `git fetch origin && git merge origin/desarrollo` (no rebase) y vuelve a correr `npm run build`.
 - **Dependencias nuevas**: solo una persona a la vez cambia `package.json`; si dos PRs lo tocan, se mergea uno y el otro se actualiza.
 
@@ -381,7 +382,7 @@ Lo eligen las personas al abrir la sesión. Como referencia: Sonnet para documen
 Rige para código **nuevo o tocado**. Modelos a imitar: `src/lib/tradeMetrics.ts`, `src/lib/risk.ts`, `src/lib/disciplineScore.ts` (funciones puras, nombres claros, comentario del porqué, con tests).
 
 - **Una responsabilidad por módulo y por función; nombres que explican la intención.** Si una función necesita un comentario para explicar *qué* hace, extraerla y nombrarla. El comentario queda para el *porqué*.
-- **Separar lógica de datos y de pantalla.** Reglas puras (cálculos, validaciones, transformaciones) en `src/lib/<tema>-rules.ts` o en el módulo de su tema, sin importar `supabaseClient`; acceso a Supabase en `api.ts` (o en un archivo `src/lib/<tema>Api.ts` cuando se separe una parte); los componentes solo muestran y llaman. Así la lógica se prueba con `node --test` sin red.
+- **Separar lógica de datos y de pantalla.** Reglas puras (cálculos, validaciones, transformaciones) en `src/lib/<tema>-rules.ts` o en el módulo de su tema, sin importar `supabaseClient`; acceso a Supabase en el módulo de su tema en `src/lib/api/`; los componentes solo muestran y llaman. Así la lógica se prueba con `node --test` sin red.
 - **Sin números ni textos mágicos:** constantes con nombre (como `RISK_LOCK_DANGER_PCT`). Si un valor está duplicado entre el navegador y una Edge Function, comentarlo en los dos lados.
 - **Errores explícitos:** validar los datos al entrar (formularios, respuestas de servicios externos); mensajes al usuario en español y sin detalles internos; no tragar errores de Supabase con un `catch` vacío sin un comentario que diga por qué es seguro.
 - **TDD: primero el test que falla.** Decisión de Ricardo (12/12/2026): toda funcionalidad nueva y todo arreglo de bug empiezan por un test que falla (rojo), después el código mínimo para que pase (verde) y al final se ordena con los tests en verde. Así el test prueba lo que la regla debe hacer, no lo que el código ya hace. En qué capa va cada test: [`docs/PIRAMIDE_TESTING.md`](docs/PIRAMIDE_TESTING.md#cómo-se-trabaja-desde-ahora-tdd).
@@ -399,5 +400,5 @@ Rige para código **nuevo o tocado**. Modelos a imitar: `src/lib/tradeMetrics.ts
 ### Código heredado
 
 - No reordenarlo ni reformatearlo por estética ni como parte de otra tarea: mejorarlo solo cuando una tarea lo toca, con cambios pequeños y su test.
-- `api.ts`, `JournalEntry.tsx` y `Estadisticas.tsx` son grandes y "calientes" (sección 10): separarlos por partes, una parte por PR y revisando antes si hay PRs abiertos que los toquen, nunca de una vez.
+- `api.ts` ya está separado por temas en `src/lib/api/` (12/12/2026). `JournalEntry.tsx` y `Estadisticas.tsx` son grandes y "calientes" (sección 10): separarlos por partes, una parte por PR y revisando antes si hay PRs abiertos que los toquen, nunca de una vez.
 - El plan de pruebas y rendimiento está en [`docs/PIRAMIDE_TESTING.md`](docs/PIRAMIDE_TESTING.md).

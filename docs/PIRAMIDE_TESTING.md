@@ -75,4 +75,4 @@ Los hallazgos de la auditoría del backend se suman aquí como pasos nuevos o co
 - **Pruebas de carga** contra Supabase o Vercel: la única base es producción; gastarían cuota y arriesgarían datos reales.
 - **Perseguir un porcentaje de cobertura**: sirve para encontrar huecos, no para puntuar.
 - **Tests que leen el código como texto**: un test ejecuta el código real o no sirve.
-- **Un gran refactor de `api.ts` de una vez**: chocaría con el trabajo en paralelo; se separa por partes, cuando una tarea toca esa parte.
+- **Un gran refactor de `api.ts` de una vez**: chocaría con el trabajo en paralelo. Excepción decidida por Ricardo el 12/12/2026: `api.ts` se separó en módulos de `src/lib/api/` moviendo el código tal cual, sin PRs abiertos que lo tocaran; sacar lógica pura de esos módulos sigue yendo por partes.
