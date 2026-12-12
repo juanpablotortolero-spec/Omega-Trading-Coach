@@ -13,10 +13,10 @@ Documento vivo, adaptado del de Mi bella dama. Cada PR que cierra un paso marca 
 | Dependencias | **Hecho (paso 1)** | `npm audit --omit=dev --audit-level=high` en CI. |
 | Cobertura | **Medida una vez (paso 2)** | [Informe](TESTING.md#cobertura-medida-una-vez-8-de-diciembre-de-2026). Sin meta de porcentaje. |
 | Base de datos y RLS | **Hueco** | Las políticas solo se revisan a mano. No hay base de pruebas: la única es producción. |
-| Edge Functions (Deno) | **Hueco** | Sin tests de `economic-calendar` (la única Edge Function desde que se quitó Tradovate). |
+| Edge Functions (Deno) | **Hecho (paso 7)** | `deno test` de la caché del feed en CI, con feed falso. |
 | Componentes React | **Hueco, no prioritario** | Se cubren mejor sacando la lógica a `src/lib/` (ver «Código limpio» en CLAUDE.md). |
 | E2E en navegador | **Hecho (paso 9)** | 6 tests de Playwright en CI contra un Supabase falso: login (4), sesión del día de punta a punta y quiz post-sesión con sellado ([TESTING](TESTING.md#tests-e2e-con-playwright-paso-9)). |
-| Rendimiento | **Sin medir** | JS principal ~496 kB sin comprimir (~144 kB gzip) en el build del 7/12; sin presupuesto ni Lighthouse. |
+| Rendimiento | **Medido (paso 6)** | Tope de tamaño en CI; Lighthouse de Login 91-97 (11/12). JS de entrada 146,5 kB gzip. |
 | Carga y concurrencia | **No se hará** | Solo hay base de producción (ver abajo). |
 
 ## Plan en orden (marcar al cerrar cada paso)
@@ -28,10 +28,10 @@ Un PR pequeño por paso. Los pasos con **(OK)** necesitan el visto bueno de Rica
 | 1 | `npm audit` de dependencias de producción en CI | **Hecho** (este PR) |
 | 2 | Medir la cobertura una vez | **Hecho** (este PR) |
 | 3 | Unitarias de las cuentas de fondeo cargadas a mano: distancia al drawdown por tipo (EOD, trailing, diario), objetivo de ganancia, payouts; separar las reglas a `src/lib/` | **Hecho** (11/12/2026, `fundingRules.ts`). El MLL es fijo para los tres tipos: el cálculo por tipo es una funcionalidad aparte |
-| 4 | Unitarias de misiones, medallas y plantillas del Coach (`missionCatalog`, `medals`, `omegaCoachTemplates`, `omegaRecap`) | Pendiente |
+| 4 | Unitarias de misiones, medallas y plantillas del Coach (`missionCatalog`, `medals`, `omegaCoachTemplates`, `omegaRecap`) | **Hecho** (11/12/2026, `omegaRecapRules.ts`). La lógica de misiones dentro de `api.ts` (`reconcileDeterministicMissions`, candidatas a medalla) sigue en el paso 5 |
 | 5 | Sacar lógica pura de `api.ts` y de `JournalEntry`/`Estadisticas` a `src/lib/*-rules.ts`, con tests, **solo cuando una tarea toque esa parte** | Continuo |
-| 6 | Presupuesto de tamaño del build en CI y medición con Lighthouse en local (rendimiento de una persona) | Pendiente |
-| 7 | Tests de `economic-calendar` con `deno test` y un proveedor falso (OK: Deno en CI) | Pendiente |
+| 6 | Presupuesto de tamaño del build en CI y medición con Lighthouse en local (rendimiento de una persona) | **Hecho** (11/12/2026, `npm run size` en CI y Lighthouse de Login). Falta medir las pantallas con sesión con una cuenta de prueba ([TESTING](TESTING.md#tamaño-del-build-y-lighthouse)) |
+| 7 | Tests de `economic-calendar` con `deno test` y un proveedor falso (OK: Deno en CI) | **Hecho** (11/12/2026, `feedCache.ts` y job de Deno en CI) |
 | 8 | Tests de RLS y de los `.sql` sobre un Postgres desechable en Docker, nunca contra producción (OK: Docker) | Pendiente |
 | 9 | 3 o 4 recorridos E2E con Playwright y Supabase simulado: login, journal del día, quiz post-sesión (OK: dependencia nueva) | **Hecho** (11/12/2026, `e2e/`, `@playwright/test` 1.66.0, job «Tests E2E (Playwright)» del CI) |
 | Después | Accesibilidad automática (axe), regresión visual | Sin fecha |

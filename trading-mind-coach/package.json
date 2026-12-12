@@ -9,8 +9,9 @@
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc -b",
     "lint": "eslint .",
-    "test": "node --test src/lib/*.test.ts",
+    "test": "node --import ./test/registerTsResolve.mjs --test src/lib/*.test.ts",
     "format": "prettier --write",
+    "size": "node scripts/checkBundleSize.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {
