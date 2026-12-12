@@ -4,7 +4,7 @@
 
 import { checkScreenshotFile, screenshotContentType, SIGNED_URL_TTL_SECONDS, storageObjectName } from '../storageRules';
 import { supabase } from '../supabaseClient';
-import type { ScreenshotItem } from '../api';
+import type { ScreenshotItem } from './journal';
 
 // ---------------------------------------------------------------------------
 // Screenshots (Supabase Storage)
