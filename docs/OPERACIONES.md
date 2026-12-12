@@ -106,7 +106,7 @@ Segundo proyecto de Supabase, en la misma cuenta compartida, con el mismo esquem
 
 | | Staging | Producción |
 |---|---|---|
-| Supabase | `<ref de Staging>` (anotarlo aquí al crearlo) | `sesnlesjsosxfxuzcfng` |
+| Supabase | `hrvgmdsmymrpdizsnwan` (`omega-staging`, creado el 12/12/2026) | `sesnlesjsosxfxuzcfng` |
 | Vercel | Preview (`desarrollo` y PRs) y Development | Production (`main`) |
 | Migraciones | Primero; Claude puede aplicarlas | Después, solo una persona |
 | Usuarios | Cuentas de prueba (signup público apagado) | Reales |
