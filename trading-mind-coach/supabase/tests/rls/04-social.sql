@@ -63,7 +63,7 @@ select tests.afirmar((select count(*) from profiles) = 2, 'con una solicitud pen
 -- La app rechaza con status 'rejected' (api.ts, respondToFriendRequest); la
 -- base lo admite desde el 12/12/2026 (PR #38).
 select tests.afirmar(
-  tests.funciona($$update friend_requests set status = 'rejected'$$),
+  tests.filas($$update friend_requests set status = 'rejected'$$) = 1,
   'Beto puede rechazar la solicitud de Ana como lo hace la app (status rejected)'
 );
 update friend_requests set status = 'accepted' where to_user = (select beto from ids);
@@ -118,7 +118,7 @@ select tests.afirmar(
   'un miembro no puede borrar el Ágora'
 );
 select tests.afirmar(
-  tests.funciona($$delete from agora_members where user_id = (select beto from ids)$$),
+  tests.filas($$delete from agora_members where user_id = (select beto from ids)$$) = 1,
   'un miembro puede salir del Ágora'
 );
 

@@ -81,7 +81,7 @@ if (Array.isArray(schema.permisos_tablas)) {
       .map((privilege) => privilege.trim())
       .filter((privilege) => privilege && privilege !== 'MAINTAIN');
     if (privileges.length === 0) continue;
-    emit(`grant ${privileges.join(', ')} on ${qualified(grant.tabla)} to ${grant.rol}`);
+    emit(`grant ${privileges.join(', ')} on public.${quoteIdent(grant.tabla)} to ${grant.rol}`);
   }
 }
 
