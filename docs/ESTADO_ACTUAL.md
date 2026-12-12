@@ -13,6 +13,14 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (111 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Tests de RLS sobre un Postgres desechable, paso 8 de la pirámide (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/piramide-paso-8` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Paso 8 de [PIRAMIDE_TESTING](PIRAMIDE_TESTING.md): probar las políticas RLS reales sin tocar producción.
+- **[C] Cambios.** `trading-mind-coach/supabase/tests/`: entorno parecido a Supabase, generador del esquema desde la foto de producción, ayudas de test y 6 archivos de tests (97 comprobaciones y 11 PENDIENTE). Job «Tests de RLS (Postgres)» en CI con `postgres:17`. Detalle en [TESTING](TESTING.md#tests-de-rls-sobre-un-postgres-desechable-paso-8). No cambia la app ni la base.
+- **[C] Comprobado.** `correr.sh` pasa en local (Postgres 16). Con una política aflojada a propósito (`using (true)` en `funding_accounts`) o con RLS apagado en `operations`, los tests fallan. Revisión con contexto limpio: `debe_fallar` exige el código de error (había 6 comprobaciones que pasaban por la recursión o por un permiso de la tabla de test), `correr.sh` rechaza servidores no locales y borra la base al terminar, y el generador avisa si la foto trae vistas o no trae permisos de tablas.
+- **[P] Hallazgos.** 6 fallos reales en producción, marcados como PENDIENTE (tabla en TESTING): compartir journals y sumar o sacar miembros de un Ágora chocan con una recursión de políticas; rechazar una amistad viola una restricción; una amistad se puede forzar sin consentimiento de dos maneras; una operación se puede colgar del journal de otro. Se arreglan con un `.sql` aparte que aplica Ricardo.
+- **[P] No ejecutado.** Los `.sql` de `supabase/sql/` no se prueban en la réplica. No se confirmó en producción que compartir y las Ágoras fallen: se ve en la réplica con las mismas políticas.
+
 ## Tests E2E con Playwright, paso 9 de la pirámide (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/piramide-paso-9` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Objetivo.** Paso 9 de [PIRAMIDE_TESTING](PIRAMIDE_TESTING.md): los recorridos que no pueden fallar, en un navegador real y sin tocar producción.

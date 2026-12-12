@@ -105,3 +105,38 @@ jobs:
           name: playwright-report
           path: trading-mind-coach/playwright-report
           retention-days: 7
+
+  rls:
+    # Paso 8 de docs/PIRAMIDE_TESTING.md: las políticas RLS de la foto del
+    # esquema de producción, probadas en un Postgres desechable del CI. No se
+    # conecta a Supabase.
+    name: Tests de RLS (Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    defaults:
+      run:
+        working-directory: trading-mind-coach
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: bash supabase/tests/correr.sh
