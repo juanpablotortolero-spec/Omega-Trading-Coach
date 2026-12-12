@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "test": "node --import ./test/registerTsResolve.mjs --test src/lib/*.test.ts",
     "format": "prettier --write",
-    "size": "node scripts/checkBundleSize.mjs"
+    "size": "node scripts/checkBundleSize.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.3",
@@ -21,6 +22,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.66.0",
+    "@types/node": "^22.20.8",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.3",

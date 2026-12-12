@@ -85,6 +85,19 @@ Pantallas con sesión (Dashboard, Journal, Estadísticas): las mide Ricardo con 
 - 8/12/2026: `react-router` 7.18.2 tenía avisos «high» (uno aplica a una SPA: ReDoS en `matchPath`). Se subió a 7.18.7 con `npm audit fix` (solo `package-lock.json`). También `source-map-js` (desarrollo).
 - **[P]** Queda `esbuild` (moderado, solo afecta al servidor de desarrollo `npm run dev`): se arregla subiendo Vite a una versión mayor, que es un cambio aparte.
 
+## Tests E2E con Playwright (paso 9)
+
+Recorren la app en un Chromium real, como un usuario, **sin tocar Supabase**.
+
+- **Cómo.** `playwright.config.ts` construye la app con `VITE_SUPABASE_URL=http://supabase.test` en `dist-e2e/` y la sirve en el puerto 4174. Cada test crea un `SupabaseFalso` (`e2e/supabaseFalso.ts`) que intercepta esas peticiones con `page.route`: login, tablas (filtros `eq`, `is`, `in`, `gt/gte/lt/lte`, orden y límite), RPC, Storage y Realtime responden desde una memoria del test. Lo que la app escribe queda en `db.tablas` y `db.escrituras` para afirmarlo.
+- **Qué cubre** (11/12/2026, 6 tests):
+  - `login.spec.ts`: con Manual Operativo entra al Inicio; sin él va a la Bienvenida; con contraseña equivocada muestra el error; cerrar sesión vuelve al login.
+  - `sesion-del-dia.spec.ts`: el journal de hoy está bloqueado sin check-in; check-in en 4 pasos, briefing aceptado, Fase 1 sellada, una operación NQ long con captura y Fase 2 sellada; comprueba lo que se guarda (journal, `save_journal_operations`).
+  - `quiz-post-sesion.spec.ts`: con la ejecución ya sellada, las 16 pantallas del quiz, el análisis post-mercado y el sellado; comprueba `sealed_at`, las respuestas, `post_session_responses` y que `replace_virtus_events` incluya `MISSION_QUIZ_COMPLETED`.
+- **Correrlo en local:** `npx playwright install chromium` (una vez) y `npm run test:e2e`. No necesita `.env.local`.
+- **Escribir uno nuevo.** `baseConPlan()` y `entrar(page, db)` de `e2e/ayudas.ts` dejan al usuario dentro de la app; cargar datos con `db.tabla('nombre').push({...})` y responder RPC con `db.rpcs.nombre = (args) => …`. `db.sinRespuesta` lista lo que la app pidió y el falso no supo contestar. Buscar elementos por texto o rol, como los ve el usuario.
+- **Límite.** El falso no aplica RLS ni restricciones: eso lo cubren los tests del paso 8. Si una pantalla nueva usa otro filtro de PostgREST, hay que sumarlo en `cumpleFiltro`.
+
 ## Pendiente [P]
 
 - Sin tests de componentes ni de páginas (no hay librería para eso; agregar una requiere aprobación).

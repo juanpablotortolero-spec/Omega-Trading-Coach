@@ -15,7 +15,7 @@ Documento vivo, adaptado del de Mi bella dama. Cada PR que cierra un paso marca 
 | Base de datos y RLS | **Hueco** | Las políticas solo se revisan a mano. No hay base de pruebas: la única es producción. |
 | Edge Functions (Deno) | **Hecho (paso 7)** | `deno test` de la caché del feed en CI, con feed falso. |
 | Componentes React | **Hueco, no prioritario** | Se cubren mejor sacando la lógica a `src/lib/` (ver «Código limpio» en CLAUDE.md). |
-| E2E en navegador | **Hueco** | Ningún recorrido automático. |
+| E2E en navegador | **Hecho (paso 9)** | 6 tests de Playwright en CI contra un Supabase falso: login (4), sesión del día de punta a punta y quiz post-sesión con sellado ([TESTING](TESTING.md#tests-e2e-con-playwright-paso-9)). |
 | Rendimiento | **Medido (paso 6)** | Tope de tamaño en CI; Lighthouse de Login 91-97 (11/12). JS de entrada 146,5 kB gzip. |
 | Carga y concurrencia | **No se hará** | Solo hay base de producción (ver abajo). |
 
@@ -33,7 +33,7 @@ Un PR pequeño por paso. Los pasos con **(OK)** necesitan el visto bueno de Rica
 | 6 | Presupuesto de tamaño del build en CI y medición con Lighthouse en local (rendimiento de una persona) | **Hecho** (11/12/2026, `npm run size` en CI y Lighthouse de Login). Falta medir las pantallas con sesión con una cuenta de prueba ([TESTING](TESTING.md#tamaño-del-build-y-lighthouse)) |
 | 7 | Tests de `economic-calendar` con `deno test` y un proveedor falso (OK: Deno en CI) | **Hecho** (11/12/2026, `feedCache.ts` y job de Deno en CI) |
 | 8 | Tests de RLS y de los `.sql` sobre un Postgres desechable en Docker, nunca contra producción (OK: Docker) | Pendiente |
-| 9 | 3 o 4 recorridos E2E con Playwright y Supabase simulado: login, journal del día, quiz post-sesión (OK: dependencia nueva) | Pendiente |
+| 9 | 3 o 4 recorridos E2E con Playwright y Supabase simulado: login, journal del día, quiz post-sesión (OK: dependencia nueva) | **Hecho** (11/12/2026, `e2e/`, `@playwright/test` 1.66.0, job «Tests E2E (Playwright)» del CI) |
 | Después | Accesibilidad automática (axe), regresión visual | Sin fecha |
 
 Los hallazgos de la auditoría del backend se suman aquí como pasos nuevos o como prioridad de los existentes.

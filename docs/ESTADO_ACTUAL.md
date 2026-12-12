@@ -13,6 +13,13 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (111 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
 
+## Tests E2E con Playwright, paso 9 de la pirámide (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/piramide-paso-9` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Objetivo.** Paso 9 de [PIRAMIDE_TESTING](PIRAMIDE_TESTING.md): los recorridos que no pueden fallar, en un navegador real y sin tocar producción.
+- **[C] Cambios.** Dependencia de desarrollo `@playwright/test` 1.66.0 (fija), `playwright.config.ts`, `tsconfig.e2e.json` (el typecheck también revisa los tests), `e2e/` con un Supabase falso y 6 tests (login, sesión del día, quiz post-sesión), `npm run test:e2e` y job «Tests E2E (Playwright)» en CI. No cambia la app. Detalle en [TESTING](TESTING.md#tests-e2e-con-playwright-paso-9).
+- **[C] Comprobado.** 6 de 6 pasan, dos corridas seguidas (~11 s). Si se rompe a propósito el guardado de la aceptación del briefing (`acknowledged_at: null` en `api.ts`), `sesion-del-dia` falla. typecheck y lint (0 errores) pasan.
+- **[P] Pendiente.** Más recorridos cuando una funcionalidad nueva lo pida (TDD); accesibilidad automática y regresión visual siguen sin fecha.
+
 ## Paso 7 de la pirámide: tests de la Edge Function del calendario (11 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/piramide-paso-7` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Cambios.** Sin SQL ni dependencias de la app.
