@@ -31,9 +31,9 @@ Solo hay una base de Supabase y es **producción**.
 
 ## 4. Edge Functions
 
-`economic-calendar` es la única Edge Function del repo; se despliega a mano, por una persona, desde su computador. Claude no la despliega: `.claude/settings.json` le prohíbe la CLI de Supabase (`Bash(supabase:*)`, `Bash(npx supabase:*)`) y CLAUDE.md §6 lo dice.
+`economic-calendar` es la única Edge Function del repo; se despliega desde un computador con la CLI de Supabase logueada. Desde el 12/12/2026 la redespliega Claude cuando hace falta (CLAUDE.md §6); `.claude/settings.json` le permite solo `supabase functions deploy` (con confirmación) y le sigue prohibiendo el resto de la CLI. Si Claude no puede, la corre Ricardo con los mismos pasos.
 
-Quién: Ricardo (o quien tenga acceso al proyecto en Supabase). Cuándo: después de que el cambio de la función llegó a `main`.
+Cuándo: después de que el cambio de la función llegó a `main`.
 
 ```powershell
 git checkout main
