@@ -122,6 +122,10 @@ Con la foto del 12/12/2026 los tests de estos hallazgos pasaron de PENDIENTE a c
 | `04` | Quien recibe una solicitud puede cambiar `from_user` al responderla. | Lo mismo: una amistad aceptada con un tercero que no la pidió. |
 | `02` | La política de `operations` solo mira `user_id`, no de quién es el journal. | Alguien puede colgar una operación suya del journal de otro; quien reciba ese journal compartido la ve. |
 
+## Migraciones desde cero (job «migraciones» del CI)
+
+Levanta el Postgres local de la CLI de Supabase (`supabase db start`, misma imagen que Supabase), que aplica todas las migraciones de `supabase/migrations/` en orden. Después corre [`exportar-esquema.sql`](../trading-mind-coach/supabase/diagnostico/exportar-esquema.sql) sobre esa base y [`compararEsquema.mjs`](../trading-mind-coach/supabase/tests/compararEsquema.mjs) la compara con la foto de producción: columnas, RLS, políticas (public y Storage), funciones, triggers, buckets y Realtime. Si algo falta o sobra, el job falla y lo lista. Tests de la comparación: `node --test supabase/tests/compararEsquema.test.mjs`.
+
 ## Tests E2E con Playwright (paso 9)
 
 Recorren la app en un Chromium real, como un usuario, **sin tocar Supabase**.
