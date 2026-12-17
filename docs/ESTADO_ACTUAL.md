@@ -12,11 +12,16 @@
 - **Base de datos.** Pasando a dos proyectos de Supabase (Staging y Producción) con migraciones de la CLI en `trading-mind-coach/supabase/migrations/` ([OPERACIONES §1 y §9](OPERACIONES.md)). Staging (`hrvgmdsmymrpdizsnwan`) tiene el esquema de producción desde el 12/12/2026; los Previews lo usan cuando estén las variables de Vercel. Hasta el 11/12/2026 los cambios se escribían en `supabase/sql/` y se aplicaban a mano. **[P]** No hay registro aquí de qué scripts de `supabase/sql/` ya están aplicados: anotarlo en cada bloque desde ahora.
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (111 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** Ninguno de operaciones: el despliegue de Edge Functions ya está en [OPERACIONES §4](OPERACIONES.md).
-- **Prácticas profesionales pendientes, en orden** (acordadas con Ricardo el 12/12/2026; los backups con restauración probada quedan fuera por ahora). Hecho: Staging y migraciones (PR #47). Sigue:
-  1. Runbook de incidentes y Dependabot.
-  2. Accesibilidad.
-  3. Más adelante: prueba de carga, feature flags, ADR y SLO.
-  4. Sentry y PostHog, con el monitoreo de disponibilidad (uptime) de Sentry. Al final de la lista por decisión de Ricardo (17/12/2026): eligió no montar UptimeRobot ni un cron de GitHub Actions y esperar a Sentry.
+- **Prácticas profesionales pendientes, en orden** (acordadas con Ricardo el 12/12/2026; los backups con restauración probada quedan fuera por ahora). Hecho: Staging y migraciones (PR #47), runbook de incidentes y Dependabot (PR #49). Sigue:
+  1. Accesibilidad (en curso, 3 PRs: axe, contraste y teclado).
+  2. Más adelante: prueba de carga, feature flags, ADR y SLO.
+  3. Sentry y PostHog, con el monitoreo de disponibilidad (uptime) de Sentry. Al final de la lista por decisión de Ricardo (17/12/2026): eligió no montar UptimeRobot ni un cron de GitHub Actions y esperar a Sentry.
+
+## Accesibilidad, PR 1 de 3: axe en los E2E (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Decisión.** Ricardo eligió el plan completo en 3 PRs: (1) axe en los E2E y sus arreglos, (2) colores de texto con contraste AA, (3) teclado (divs clicables y foco visible). Aprobó la dependencia de desarrollo `@axe-core/playwright` (CLAUDE.md §12).
+- **[C] Cambios.** `e2e/accesibilidad.spec.ts` (13 tests: login y 12 pantallas, falla con fallos `serious`/`critical` de WCAG 2.1 A/AA). Con TDD: el test falló primero en Manual Operativo (4 campos de calidad sin etiqueta) y Estadísticas (`aria-label` del filtro sin el texto visible); los dos arreglados. TESTING.md («Accesibilidad», con el contraste medido de la paleta) y PIRAMIDE_TESTING al día.
+- **[P] Siguiente.** PR 2: variantes de texto más claras para `--trade-bearish`, `--trade-bullish`, `--accent-sapphire` y `--accent-bronze` (hoy entre 2,3 y 3,6:1 sobre las tarjetas; AA pide 4,5). Después, PR 3: teclado.
 
 ## Runbook de incidentes y Dependabot (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
 

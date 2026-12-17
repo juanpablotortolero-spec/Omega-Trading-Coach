@@ -131,13 +131,24 @@ Levanta el Postgres local de la CLI de Supabase (`supabase db start`, misma imag
 Recorren la app en un Chromium real, como un usuario, **sin tocar Supabase**.
 
 - **Cómo.** `playwright.config.ts` construye la app con `VITE_SUPABASE_URL=http://supabase.test` en `dist-e2e/` y la sirve en el puerto 4174. Cada test crea un `SupabaseFalso` (`e2e/supabaseFalso.ts`) que intercepta esas peticiones con `page.route`: login, tablas (filtros `eq`, `is`, `in`, `gt/gte/lt/lte`, orden y límite), RPC, Storage y Realtime responden desde una memoria del test. Lo que la app escribe queda en `db.tablas` y `db.escrituras` para afirmarlo.
-- **Qué cubre** (11/12/2026, 6 tests):
+- **Qué cubre** (11/12/2026, 6 tests; más los 13 de accesibilidad del 17/12/2026, ver «Accesibilidad»):
   - `login.spec.ts`: con Manual Operativo entra al Inicio; sin él va a la Bienvenida; con contraseña equivocada muestra el error; cerrar sesión vuelve al login.
   - `sesion-del-dia.spec.ts`: el journal de hoy está bloqueado sin check-in; check-in en 4 pasos, briefing aceptado, Fase 1 sellada, una operación NQ long con captura y Fase 2 sellada; comprueba lo que se guarda (journal, `save_journal_operations`).
   - `quiz-post-sesion.spec.ts`: con la ejecución ya sellada, las 16 pantallas del quiz, el análisis post-mercado y el sellado; comprueba `sealed_at`, las respuestas, `post_session_responses` y que `replace_virtus_events` incluya `MISSION_QUIZ_COMPLETED`.
 - **Correrlo en local:** `npx playwright install chromium` (una vez) y `npm run test:e2e`. No necesita `.env.local`.
 - **Escribir uno nuevo.** `baseConPlan()` y `entrar(page, db)` de `e2e/ayudas.ts` dejan al usuario dentro de la app; cargar datos con `db.tabla('nombre').push({...})` y responder RPC con `db.rpcs.nombre = (args) => …`. `db.sinRespuesta` lista lo que la app pidió y el falso no supo contestar. Buscar elementos por texto o rol, como los ve el usuario.
 - **Límite.** El falso no aplica RLS ni restricciones: eso lo cubren los tests del paso 8. Si una pantalla nueva usa otro filtro de PostgREST, hay que sumarlo en `cumpleFiltro`.
+
+## Accesibilidad
+
+Plan en 3 PRs (decisión de Ricardo, 17/12/2026): (1) axe en los E2E, (2) colores de texto con contraste AA, (3) teclado.
+
+- **Automático (axe).** `e2e/accesibilidad.spec.ts` pasa [axe](https://github.com/dequelabs/axe-core) (`@axe-core/playwright`) por el login y las 12 pantallas con sesión, con el Supabase falso. Falla si hay un fallo de WCAG 2.1 A/AA con impacto `serious` o `critical`; el mensaje dice la regla y el elemento. Corre con el resto de los E2E (`npm run test:e2e`, también en CI). Para revisar una pantalla nueva, sumar su ruta a `PANTALLAS`.
+- **Qué no ve axe.**
+  - **Contraste:** con los degradados y transparencias de la app axe lo deja como «incompleto», no como fallo. Se revisa calculando la relación entre el color del texto y el fondo (mínimo 4,5:1 para texto normal y 3:1 para texto grande, WCAG AA). Medido el 17/12/2026 sobre `--bg-surface`: `--text-primary` 15,6, `--text-muted` 6,9, `--accent-gold` 7,6, `--accent-terracota` 4,4, `--accent-bronze` 3,6, `--trade-bullish` 3,6, `--accent-sapphire` 3,1 y `--trade-bearish` 2,3. Los cuatro últimos fallan como color de texto: es el PR 2.
+  - **Teclado:** que se llegue a todo con Tab y que el foco se vea. El 17/12/2026 había 33 `div` con `onClick` (no reciben foco) y 9 reglas `outline: none` en `styles.css`: es el PR 3. Revisión manual: recorrer la pantalla con Tab, Shift+Tab, Enter y Espacio, sin mouse.
+  - **Pantallas con datos y modales:** el escaneo usa cuentas vacías (empty states). El check-in, el briefing y el quiz se cubren cuando un recorrido E2E los abre.
+- **Hallazgos del primer escaneo (17/12/2026), arreglados en el mismo PR:** 4 campos de «Calidades de Setup» del Manual Operativo sin etiqueta, y el filtro de periodo de Estadísticas, cuyo `aria-label` («Filtrar por periodo») no incluía el texto visible («Mes»).
 
 ## Pendiente [P]
 

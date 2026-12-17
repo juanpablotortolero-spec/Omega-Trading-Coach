@@ -432,6 +432,7 @@ function TradingPlan() {
                 <input
                   type="text"
                   value={tier}
+                  aria-label={`Calidad ${index + 1}`}
                   onChange={(event) =>
                     set(
                       'quality_tiers',
@@ -442,7 +443,7 @@ function TradingPlan() {
                 <button
                   type="button"
                   className="icon-btn"
-                  aria-label="Eliminar calidad"
+                  aria-label={`Eliminar calidad ${tier}`}
                   onClick={() =>
                     set(
                       'quality_tiers',
