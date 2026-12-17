@@ -17,6 +17,12 @@
   2. Más adelante: prueba de carga, feature flags, ADR y SLO.
   3. Sentry y PostHog, con el monitoreo de disponibilidad (uptime) de Sentry. Al final de la lista por decisión de Ricardo (17/12/2026): eligió no montar UptimeRobot ni un cron de GitHub Actions y esperar a Sentry.
 
+## Accesibilidad, PR 2 de 3: contraste de los colores de texto (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** Variantes de texto en `:root`: `--trade-bullish-text` #608E83, `--trade-bearish-text` #C46C68, `--accent-sapphire-text` #638BA6, `--accent-bronze-text` #A27E5C y `--accent-terracota-text` #D16630 (mismo tono, más claro; 4,7-5,3:1 sobre los dos fondos). Las 43 reglas `color:` de `styles.css` que usaban esos acentos (incluidas `.bullish`/`.bearish` del P&L), la letra del medidor de Juego A/B/C y los nombres de las zonas del modal de Ataraxia pasan a la variante. Fondos, bordes, gráficos y el export del journal no cambian. CLAUDE.md §8 lo dice.
+- **[C] Tests (TDD).** `src/lib/contrast.ts` (fórmula de WCAG) con 6 tests; `e2e/contraste.spec.ts` falló primero (variantes sin definir) y pasa con ellas.
+- **[P] Siguiente.** PR 3: teclado (33 `div` con `onClick` y 9 `outline: none`).
+
 ## Accesibilidad, PR 1 de 3: axe en los E2E (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Decisión.** Ricardo eligió el plan completo en 3 PRs: (1) axe en los E2E y sus arreglos, (2) colores de texto con contraste AA, (3) teclado (divs clicables y foco visible). Aprobó la dependencia de desarrollo `@axe-core/playwright` (CLAUDE.md §12).

@@ -35,7 +35,7 @@ Un bug se arregla igual: primero el test que lo reproduce y falla, después el a
 | Edge Functions (Deno) | **Hecho (paso 7)** | 9 tests de la caché de `economic-calendar` con un feed falso, y `deno check` de la función, en CI. |
 | Componentes React | **No prioritario** | Se cubren mejor sacando la lógica a `src/lib/` (ver «Código limpio» en CLAUDE.md). |
 | E2E en navegador | **Hecho (paso 9)** | 6 tests de Playwright en CI contra un Supabase falso: login (4), sesión del día de punta a punta y quiz post-sesión con sellado ([TESTING](TESTING.md#tests-e2e-con-playwright-paso-9)). |
-| Accesibilidad | **En curso** | axe revisa el login y 12 pantallas en los E2E (17/12/2026). Faltan contraste de colores de texto y uso con teclado ([TESTING](TESTING.md#accesibilidad)). |
+| Accesibilidad | **En curso** | axe revisa el login y 12 pantallas en los E2E y un test exige contraste AA a los colores de texto de la paleta (17/12/2026). Falta el uso con teclado ([TESTING](TESTING.md#accesibilidad)). |
 | Rendimiento | **Medido (paso 6)** | Tope de tamaño del build en CI (`npm run size`). JS de entrada 146,5 kB gzip. Lighthouse de Login 91-97 (11/12). Falta medir las pantallas con sesión. |
 | Carga y concurrencia | **No se hará** | Solo hay base de producción (ver abajo). |
 
@@ -60,7 +60,7 @@ Un bug se arregla igual: primero el test que lo reproduce y falla, después el a
 3. **Un test por cada bug.** Primero el test que lo reproduce; así ese bug no puede volver sin que el CI lo note.
 4. **Cobertura otra vez.** Volver a medirla para encontrar módulos sin tests (empezar por `journalExport` y lo que quede en `api.ts`). Sirve para ver huecos, no para perseguir un porcentaje.
 5. **Un E2E contra el Preview.** Hoy los E2E corren contra un Supabase falso. Falta uno de humo que entre al Preview de Vercel con una cuenta de prueba y abra las pantallas principales, sin crear datos (la base del Preview es la de producción). Antes hay que decidir dónde se guarda la clave de la cuenta de prueba.
-6. **Accesibilidad:** axe en los E2E desde el 17/12/2026; contraste y teclado en curso ([TESTING](TESTING.md#accesibilidad)). Regresión visual, sin fecha.
+6. **Accesibilidad:** axe en los E2E y contraste de la paleta desde el 17/12/2026; teclado en curso ([TESTING](TESTING.md#accesibilidad)). Regresión visual, sin fecha.
 
 Los hallazgos de la auditoría del backend se suman aquí como pasos nuevos o como prioridad de los existentes.
 
