@@ -59,7 +59,17 @@ export function setup() {
     JSON.stringify({ email: variable('EMAIL'), password: variable('PASSWORD') }),
     { headers: { apikey: anon, 'Content-Type': 'application/json' } },
   );
-  if (respuesta.status !== 200) fail(`No se pudo iniciar sesión en Staging (HTTP ${respuesta.status}).`);
+  if (respuesta.status !== 200) {
+    // Mostrar el motivo que da Supabase (clave incorrecta, correo sin confirmar…).
+    let motivo = '';
+    try {
+      const cuerpo = respuesta.json();
+      motivo = cuerpo.msg || cuerpo.error_description || cuerpo.error_code || '';
+    } catch {
+      motivo = String(respuesta.body).slice(0, 200);
+    }
+    fail(`No se pudo iniciar sesion en Staging (HTTP ${respuesta.status}): ${motivo}`);
+  }
   const sesion = respuesta.json();
   return { url, anon, token: sesion.access_token, userId: sesion.user.id };
 }
