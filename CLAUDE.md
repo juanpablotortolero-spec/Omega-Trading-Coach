@@ -272,6 +272,7 @@ Los dos están haciendo cambios **en paralelo**, así que `desarrollo` cambia se
    - `db/<descripcion>` si el cambio es solo SQL
    - En los hilos de Proyectos de Claude la rama la asigna el sistema (`claude/…`): úsala, pero créala igual desde `origin/desarrollo`.
 3. **Trabajar con commits pequeños** y mensajes claros en español, en infinitivo (ej. "Agregar filtro por símbolo en Historial").
+   - Un PR que corrige un bug se titula **«Corregir …»** (ej. "Corregir capturas del journal") y su cuerpo dice **«Introducido en #N»** con el PR que trajo el bug (o «Introducido en: desconocido» si no se encuentra). Por qué: `/eval-builder` de Claude Code mide qué bugs reales se le escapan a `/code-review` usando los PRs que los introdujeron, y necesita unos 20 casos para dar una nota estable (decisión de Ricardo, 17/12/2026).
 4. **Verificar** (sección 13): typecheck, lint, tests y build desde `trading-mind-coach/`.
 5. **Push y PR contra `desarrollo`**, abierto como **borrador** hasta que la verificación pase. Cuerpo del PR en español (simple si es el dueño):
    - **Qué cambió**, visto desde el usuario
@@ -280,6 +281,7 @@ Los dos están haciendo cambios **en paralelo**, así que `desarrollo` cambia se
    - **Comandos ejecutados** y su resultado real
    - **No ejecutado** y por qué (nunca simular un resultado)
    - **Riesgos** y **Revisión** (hallazgos de la revisión de la sección 13)
+   - **Introducido en #N**, solo si el PR corrige un bug (ver paso 3)
 6. **Revisar y pasar a "listo"**: revisión de código según [`REVIEW.md`](REVIEW.md); con hallazgos corregidos o anotados, el PR pasa de borrador a listo.
 7. **Probar el Preview** del PR: lo prueba quien lo abrió. Si afecta algo que el otro está trabajando, avísale.
 8. **Merge a `desarrollo`**: lo hace **quien abrió el PR** (o su Claude, cuando lo pida), con "Squash and merge", con la rama al día con `desarrollo`. Después se borra la rama.
