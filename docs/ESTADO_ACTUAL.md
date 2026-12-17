@@ -18,6 +18,13 @@
   3. Más adelante: prueba de carga, feature flags, ADR y SLO.
   4. Sentry y PostHog, con el monitoreo de disponibilidad (uptime) de Sentry. Al final de la lista por decisión de Ricardo (17/12/2026): eligió no montar UptimeRobot ni un cron de GitHub Actions y esperar a Sentry.
 
+## Runbook de incidentes y Dependabot (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** La lista de prácticas pendientes queda escrita en el resumen. Sentry y PostHog pasan al final, y el uptime va con ellos: Ricardo eligió esperar al monitor de Sentry (plan gratis: 1 monitor cada 60 s, avisos por correo, un solo usuario) en vez de UptimeRobot o un cron de Actions. Nuevo `docs/RUNBOOK_INCIDENTES.md` (gravedad, volver atrás en Vercel, qué hacer según el síntoma, hotfix y registro del incidente); OPERACIONES §3 apunta a él. Nuevo `.github/dependabot.yml`: npm de `trading-mind-coach/` semanal y GitHub Actions mensual, a `desarrollo`, menores y parches agrupados, 7 días de espera por versión nueva. OPERACIONES §10, FLUJO_DE_RAMAS y CLAUDE.md §3 al día. No toca la app ni la base.
+- **[P] Falta (dueño, administrador del repo).** Activar *Dependabot alerts* y *Dependabot security updates* en Settings → Code security; sin eso solo llegan las actualizaciones de versión. Los PRs de seguridad irán contra `main` (hotfix).
+- **Riesgos.** Los primeros PRs de Dependabot pueden ser varios a la vez (tope de 3 de npm y 2 de acciones): mergear uno a la vez.
+- **[P] Siguiente.** Accesibilidad.
+
 ## Convención para PRs de corrección (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-3wh1cp` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Cambios.** CLAUDE.md §10 (pasos 3 y 5): un PR que corrige un bug se titula «Corregir …» y dice «Introducido en #N» en su cuerpo. Solo documentación.
