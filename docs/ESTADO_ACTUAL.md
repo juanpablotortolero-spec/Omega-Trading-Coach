@@ -13,8 +13,16 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (121 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** Ninguno de operaciones: el despliegue de Edge Functions ya está en [OPERACIONES §4](OPERACIONES.md).
 - **Prácticas profesionales pendientes, en orden** (acordadas con Ricardo el 12/12/2026; los backups con restauración probada quedan fuera por ahora). Hecho: Staging y migraciones (PR #47), runbook de incidentes y Dependabot (PR #49), accesibilidad (PRs #50, #51 y #52), ADR ([`adr/`](adr/README.md)). Sigue:
-  1. Feature flags; prueba de carga medida (50 usuarios, p95 281 ms, 0 % fallos; falta repetirla con datos realistas); los SLO, después de Sentry (los mide Sentry).
+  1. Prueba de carga medida (50 usuarios, p95 281 ms, 0 % fallos; falta repetirla con datos realistas); los SLO, después de Sentry (los mide Sentry). Feature flags: pospuestos hasta abrir Omega al público (decisión de Ricardo, 17/12/2026), cuando haya usuarios a quienes probarles algo; la opción preferida entonces es una tabla `feature_flags` en Supabase.
   2. Sentry y PostHog, con el monitoreo de disponibilidad (uptime) de Sentry. Al final de la lista por decisión de Ricardo (17/12/2026): eligió no montar UptimeRobot ni un cron de GitHub Actions y esperar a Sentry.
+
+## Juntar consultas repetidas del Dashboard (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Decisión.** Ricardo pospuso los feature flags hasta abrir el proyecto al público y eligió seguir con esta mejora.
+- **[C] Cambios.** `src/lib/shareInFlight.ts`: junta los pedidos simultáneos con la misma clave en una sola consulta y la olvida al terminar (no es caché: no devuelve datos viejos). Lo usan `getTradingPlan` y `getTodayBriefingAckStatus`. `carga/apertura.js` deja de simular esas repeticiones.
+- **[C] Tests (TDD).** `shareInFlight.test.ts` (5 tests) y `e2e/consultas-dashboard.spec.ts` fallaron primero (3 pedidos de `trading_plan`) y pasan con el cambio. Al abrir el Dashboard: 29 → 27 consultas.
+- **[C] Corrección.** El hallazgo del PR #54 («`trading_plan` 4 veces») contaba pedidos de la página anterior; eran 3.
+- **[P] Siguiente.** Sacar la segunda consulta de `trading_plan` haría falta pasar el plan de la puerta a las páginas (cambio más grande, sin urgencia con p95 de 281 ms).
 
 ## Prueba de carga con k6 (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
 
