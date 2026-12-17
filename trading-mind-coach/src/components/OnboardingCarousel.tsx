@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useDialog } from '../hooks/useDialog';
 import { requestNotificationPermission } from '../lib/desktopNotifications';
 import OmegaMark from './OmegaMark';
 
@@ -125,6 +126,7 @@ function SlideMedia({ image, callouts }: { image: string; callouts: Callout[] })
 
 function OnboardingCarousel({ onClose }: { onClose: () => void }) {
   const [index, setIndex] = useState(0);
+  const panelRef = useDialog(true, onClose);
   const [notifState, setNotifState] = useState<'idle' | 'asked'>('idle');
   const total = SLIDES.length + 1; // +1 por la slide final de notificaciones
   const isCtaSlide = index === SLIDES.length;
@@ -139,7 +141,7 @@ function OnboardingCarousel({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="onboarding-backdrop">
-      <div className="onboarding-panel">
+      <div className="onboarding-panel" ref={panelRef} role="dialog" aria-modal="true" aria-label="Bienvenida a Omega" tabIndex={-1}>
         <div className="onboarding-eyebrow-row">
           <OmegaMark size={28} />
           <button type="button" className="onboarding-skip-btn" onClick={onClose}>

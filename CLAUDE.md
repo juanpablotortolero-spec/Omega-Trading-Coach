@@ -203,6 +203,7 @@ La guía completa está en `trading-mind-coach/.claude/CLAUDE_INSTRUCTIONS.md`. 
 - Estilos: agrega clases en `src/styles.css`. No agregues Tailwind, CSS-in-JS ni librerías de UI sin aprobación.
 - Textos de la interfaz: en **español**. Comentarios del código: en español, explicando el *porqué*.
 - Nuevas páginas: regístralas en `src/App.tsx` con `lazy()` y en el menú de `MainLayout` si corresponde.
+- Modales: usa el hook `useDialog` (`src/hooks/useDialog.ts`) y pon en el panel `role="dialog"`, `aria-modal="true"`, un nombre (`aria-labelledby` o `aria-label`) y `tabIndex={-1}`, para que se puedan usar con teclado (foco adentro, Tab atrapado, Escape y foco de vuelta). Lo comprueba `e2e/teclado.spec.ts`.
 - TDD: toda lógica nueva o corregida empieza por un test que falla (sección 16).
 - Prettier se aplica solo a los archivos que tocas (`npm run format -- <archivo>`), nunca a todo el proyecto: generaría conflictos con el trabajo del otro.
 

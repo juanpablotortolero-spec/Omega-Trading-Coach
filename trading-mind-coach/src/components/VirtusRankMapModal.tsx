@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
+import { useDialog } from '../hooks/useDialog';
 import { currentStage, stageBadges } from '../lib/virtus';
 import VirtusIcon, { type VirtusLevel } from './VirtusIcon';
 
@@ -11,14 +12,8 @@ function VirtusRankMapModal({
   onClose: () => void;
   virtusTotal: number;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [open, onClose]);
+  const titleId = useId();
+  const panelRef = useDialog(open, onClose);
 
   useEffect(() => {
     if (!open) return;
@@ -35,9 +30,16 @@ function VirtusRankMapModal({
 
   return (
     <div className="info-modal-backdrop" onClick={onClose}>
-      <div className="info-modal-panel recap-modal-panel" onClick={(event) => event.stopPropagation()}>
+      <div className="info-modal-panel recap-modal-panel"
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="info-modal-header">
-          <h2>Mapa de Rangos Virtus</h2>
+          <h2 id={titleId}>Mapa de Rangos Virtus</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar">
             ✕
           </button>

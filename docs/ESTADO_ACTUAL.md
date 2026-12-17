@@ -10,12 +10,18 @@
 
 - **Ramas.** `main` es Production (Vercel). `desarrollo` es la rama de integración: cada trabajo va en su propia rama desde `desarrollo` y vuelve por PR; `desarrollo` pasa a `main` por PR ([flujo](FLUJO_DE_RAMAS.md)).
 - **Base de datos.** Pasando a dos proyectos de Supabase (Staging y Producción) con migraciones de la CLI en `trading-mind-coach/supabase/migrations/` ([OPERACIONES §1 y §9](OPERACIONES.md)). Staging (`hrvgmdsmymrpdizsnwan`) tiene el esquema de producción desde el 12/12/2026; los Previews lo usan cuando estén las variables de Vercel. Hasta el 11/12/2026 los cambios se escribían en `supabase/sql/` y se aplicaban a mano. **[P]** No hay registro aquí de qué scripts de `supabase/sql/` ya están aplicados: anotarlo en cada bloque desde ahora.
-- **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (111 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
+- **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (121 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** Ninguno de operaciones: el despliegue de Edge Functions ya está en [OPERACIONES §4](OPERACIONES.md).
-- **Prácticas profesionales pendientes, en orden** (acordadas con Ricardo el 12/12/2026; los backups con restauración probada quedan fuera por ahora). Hecho: Staging y migraciones (PR #47), runbook de incidentes y Dependabot (PR #49). Sigue:
-  1. Accesibilidad (en curso, 3 PRs: axe, contraste y teclado).
-  2. Más adelante: prueba de carga, feature flags, ADR y SLO.
-  3. Sentry y PostHog, con el monitoreo de disponibilidad (uptime) de Sentry. Al final de la lista por decisión de Ricardo (17/12/2026): eligió no montar UptimeRobot ni un cron de GitHub Actions y esperar a Sentry.
+- **Prácticas profesionales pendientes, en orden** (acordadas con Ricardo el 12/12/2026; los backups con restauración probada quedan fuera por ahora). Hecho: Staging y migraciones (PR #47), runbook de incidentes y Dependabot (PR #49), accesibilidad (PRs #50, #51 y el de teclado). Sigue:
+  1. Prueba de carga, feature flags, ADR y SLO.
+  2. Sentry y PostHog, con el monitoreo de disponibilidad (uptime) de Sentry. Al final de la lista por decisión de Ricardo (17/12/2026): eligió no montar UptimeRobot ni un cron de GitHub Actions y esperar a Sentry.
+
+## Accesibilidad, PR 3 de 3: teclado y modales (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Hallazgo que cambió el alcance.** Los «33 `div` con `onClick`» del PR 1 eran casi todos fondos de modal (clic afuera para cerrar) y el `stopPropagation` de sus paneles: no hacía falta convertirlos en botones, porque cada modal ya tiene su botón ✕. Las 9 reglas `outline: none` tienen un estilo de foco que las reemplaza (lo comprueba el test nuevo). Lo que faltaba de verdad era el comportamiento de diálogo: ningún modal tenía `role="dialog"`, el foco no entraba al abrir, Tab se escapaba a la página de atrás y al cerrar el foco no volvía.
+- **[C] Cambios.** Hook `src/hooks/useDialog.ts` (foco al abrir, Tab y Shift+Tab atrapados en el panel, Escape cierra, foco de vuelta a quien abrió) con la lógica pura en `src/lib/focusTrap.ts`. Aplicado a los 16 modales de información y recaps, al calendario de briefings, al carrusel de bienvenida, al check-in pre-sesión (Escape cierra solo en el check-in, no en el Briefing obligatorio), al quiz post-sesión y a la intervención de Ataraxia (`alertdialog`, sin Escape: exige el acuse). Los paneles llevan `role="dialog"`, `aria-modal` y su título como nombre. Se quitaron los `useEffect` de Escape repetidos en cada modal.
+- **[C] Tests (TDD).** `src/lib/focusTrap.test.ts` y `e2e/teclado.spec.ts` (foco visible al recorrer 4 pantallas con Tab; un modal recibe el foco, lo retiene y lo devuelve con Escape). El test del modal falló primero (no había `role="dialog"`). typecheck, lint (0 errores, 11 avisos previos), 121 tests unitarios, build y los 25 E2E en verde.
+- **[P] Siguiente.** Con esto termina la accesibilidad. Revisión manual con lector de pantalla no hecha. Sigue la prueba de carga, feature flags, ADR y SLO.
 
 ## Accesibilidad, PR 2 de 3: contraste de los colores de texto (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
 

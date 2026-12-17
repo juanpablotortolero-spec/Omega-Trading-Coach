@@ -3,6 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useRefresh } from '../contexts/RefreshContext';
 import { acknowledgeBriefing, getTodayBriefingAckStatus, savePreSessionResponse, type PreSessionResponseInput } from '../lib/api';
 import { localIsoDate } from '../lib/calendar';
+import { useDialog } from '../hooks/useDialog';
 import BriefingPreSesion from './BriefingPreSesion';
 import OmegaMark from './OmegaMark';
 
@@ -108,6 +109,8 @@ function PreSessionCheckInModal({ onClose, initialStep = 'quiz' }: { onClose: ()
 
   const [step, setStep] = useState<Step>(initialStep);
   const [quizStep, setQuizStep] = useState(0);
+  // Escape cierra solo en el check-in, igual que la ✕: el Briefing es obligatorio.
+  const panelRef = useDialog(true, step === 'quiz' ? onClose : undefined);
 
   const [feeling, setFeeling] = useState<string | null>(null);
   const [whyTrading, setWhyTrading] = useState<string | null>(null);
@@ -171,7 +174,7 @@ function PreSessionCheckInModal({ onClose, initialStep = 'quiz' }: { onClose: ()
 
   return (
     <div className="pre-session-backdrop">
-      <div className="pre-session-panel">
+      <div className="pre-session-panel" ref={panelRef} role="dialog" aria-modal="true" aria-label={step === 'quiz' ? 'Check-in pre-sesión' : 'Briefing Pre-Sesión'} tabIndex={-1}>
         <div className="pre-session-eyebrow-row">
           <OmegaMark size={28} />
           <span className="eyebrow">{step === 'quiz' ? 'Check-in pre-sesión' : 'Briefing Pre-Sesión'}</span>

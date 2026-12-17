@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { useDialog } from '../hooks/useDialog';
 import {
   createFundingPayout,
   getFundingAccountsSummary,
@@ -53,6 +54,9 @@ function FundingHistoryModal({
     };
   }, [open, userId]);
 
+  const titleId = useId();
+  const panelRef = useDialog(open, onClose);
+
   if (!open) return null;
 
   const handleAddPayout = async () => {
@@ -81,9 +85,16 @@ function FundingHistoryModal({
 
   return (
     <div className="info-modal-backdrop" onClick={onClose}>
-      <div className="info-modal-panel" onClick={(event) => event.stopPropagation()}>
+      <div className="info-modal-panel"
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="info-modal-header">
-          <h2>Historial de Cuentas</h2>
+          <h2 id={titleId}>Historial de Cuentas</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar">
             ✕
           </button>
