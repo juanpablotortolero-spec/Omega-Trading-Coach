@@ -13,6 +13,12 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (111 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** Ninguno de operaciones: el despliegue de Edge Functions ya está en [OPERACIONES §4](OPERACIONES.md).
 
+## Convención para PRs de corrección (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-3wh1cp` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** CLAUDE.md §10 (pasos 3 y 5): un PR que corrige un bug se titula «Corregir …» y dice «Introducido en #N» en su cuerpo. Solo documentación.
+- **[C] Decisión.** Ricardo revisó `/eval-builder` y `/claude-api build-eval`/`hillclimb` (17/12/2026). Por ahora no se usan: Omega ya no usa IA, y el historial tiene un solo PR de corrección cuando `/eval-builder` pide unos 20. La convención sirve para juntar esos casos.
+- **[P] Siguiente.** Con unos 20 PRs «Introducido en #N», probar `/eval-builder` en local (suscripción sin `ANTHROPIC_API_KEY`, Claude Code v2.1.346 o más nuevo, Git Bash en Windows) y llevar sus reglas a REVIEW.md.
+
 ## Staging y migraciones de Supabase (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-echdgz` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Cambios.** `supabase/migrations/` con la base `20261212000000_esquema_base.sql` (`supabase db dump` de producción) y `20261212000001_auth_storage_realtime.sql` (buckets, políticas de `storage.objects`, Realtime y trigger de `auth.users`, que el dump no saca). Scripts `scripts/supabase/montar-staging.ps1` (montaje único) y `push-staging.sh` (único camino de Claude para `db push`, con el ref de Staging fijo). Job de CI «Migraciones desde cero» (CLI 3.6.0) que compara la base de las migraciones con la foto: columnas, restricciones, políticas con sus condiciones, funciones con `SECURITY DEFINER`/`search_path`/permisos, triggers, buckets, permisos de tablas y Realtime (`supabase/tests/compararEsquema.mjs`, 7 tests). `.claude/settings.json` prohíbe entero lo que escribe en una base remota o cambia el enlace. CLAUDE.md §6, REVIEW.md, OPERACIONES §1/§2/§5/§9, FLUJO_DE_RAMAS y TESTING al día.
