@@ -18,9 +18,9 @@
 
 ## Registro de decisiones (ADR) (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
 
-- **[C] Cambios.** `docs/adr/` con README (cuándo y cómo escribir uno, índice), plantilla y 9 ADR de decisiones ya tomadas: 0001 usar ADR, 0002 Coach sin IA, 0003 sin brokers, 0004 «hoy» = hora del dispositivo, 0005 rama `desarrollo`, 0006 Staging y migraciones, 0007 TDD, 0008 sin backups propios por ahora, 0009 Sentry al final. Donde el motivo no quedó escrito en el repo, el ADR lo dice en vez de inventarlo. CLAUDE.md §3 y §15 apuntan a `docs/adr/`.
+- **[C] Cambios.** `docs/adr/` con README (cuándo y cómo escribir uno, índice), plantilla y 9 ADR de decisiones ya tomadas: 0001 usar ADR, 0002 Coach sin IA, 0003 sin brokers, 0004 «hoy» = hora del dispositivo, 0005 rama `desarrollo`, 0006 Staging y migraciones, 0007 TDD, 0008 sin backups propios por ahora, 0009 Sentry al final. Ricardo completó los motivos que faltaban: la IA se quitó por el costo de la API, los brokers porque su API no conecta con cuentas de prop firm, y los backups esperan a abrir el proyecto al público. CLAUDE.md §3 y §15 apuntan a `docs/adr/`.
 - **[P] No ejecutado.** Comprobaciones de la app: el PR solo cambia documentación.
-- **[P] Siguiente.** Completar los motivos que faltan en 0002, 0003 y 0008 si Ricardo o el dueño los recuerdan (con un ADR nuevo o editando el contexto, que todavía no se usó para decidir nada). Después, prueba de carga o feature flags.
+- **[P] Siguiente.** Prueba de carga o feature flags. Antes de abrir Omega al público: copias de seguridad con restauración probada (ADR 0008).
 
 ## Accesibilidad, PR 3 de 3: teclado y modales (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
 
