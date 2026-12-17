@@ -13,11 +13,10 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (111 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** Ninguno de operaciones: el despliegue de Edge Functions ya está en [OPERACIONES §4](OPERACIONES.md).
 - **Prácticas profesionales pendientes, en orden** (acordadas con Ricardo el 12/12/2026; los backups con restauración probada quedan fuera por ahora). Hecho: Staging y migraciones (PR #47). Sigue:
-  1. Monitoreo de disponibilidad (uptime).
-  2. Runbook de incidentes y Dependabot.
-  3. Accesibilidad.
-  4. Más adelante: prueba de carga, feature flags, ADR y SLO.
-  5. Sentry y PostHog (al final de la lista por decisión de Ricardo, 17/12/2026).
+  1. Runbook de incidentes y Dependabot.
+  2. Accesibilidad.
+  3. Más adelante: prueba de carga, feature flags, ADR y SLO.
+  4. Sentry y PostHog, con el monitoreo de disponibilidad (uptime) de Sentry. Al final de la lista por decisión de Ricardo (17/12/2026): eligió no montar UptimeRobot ni un cron de GitHub Actions y esperar a Sentry.
 
 ## Convención para PRs de corrección (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-3wh1cp` desde `desarrollo`, PR contra `desarrollo`)
 
