@@ -37,7 +37,7 @@ Un bug se arregla igual: primero el test que lo reproduce y falla, después el a
 | E2E en navegador | **Hecho (paso 9)** | 6 tests de Playwright en CI contra un Supabase falso: login (4), sesión del día de punta a punta y quiz post-sesión con sellado ([TESTING](TESTING.md#tests-e2e-con-playwright-paso-9)). |
 | Accesibilidad | **Hecho** | axe revisa el login y 12 pantallas en los E2E, un test exige contraste AA a los colores de texto de la paleta y otro el foco visible y el comportamiento de los modales con teclado (17/12/2026, [TESTING](TESTING.md#accesibilidad)). |
 | Rendimiento | **Medido (paso 6)** | Tope de tamaño del build en CI (`npm run size`). JS de entrada 146,5 kB gzip. Lighthouse de Login 91-97 (11/12). Falta medir las pantallas con sesión. |
-| Carga y concurrencia | **No se hará** | Solo hay base de producción (ver abajo). |
+| Carga y concurrencia | **Medido una vez** | `carga/apertura.js` (k6), solo contra Staging. 17/12/2026: 50 usuarios simultáneos, p95 281 ms, 0 % de fallos, con una cuenta sin datos ([TESTING](TESTING.md#prueba-de-carga-k6)). Falta una corrida con datos realistas. |
 
 ## Plan de la pirámide
 
@@ -73,7 +73,7 @@ Los hallazgos de la auditoría del backend se suman aquí como pasos nuevos o co
 
 ## Qué no se hará (y por qué)
 
-- **Pruebas de carga** contra Supabase o Vercel: la única base es producción; gastarían cuota y arriesgarían datos reales.
+- **Pruebas de carga contra producción**: arriesgarían a los usuarios reales. Desde el 12/12/2026 hay Staging y la prueba corre solo ahí (el script se niega con el ref de producción).
 - **Perseguir un porcentaje de cobertura**: sirve para encontrar huecos, no para puntuar.
 - **Tests que leen el código como texto**: un test ejecuta el código real o no sirve.
 - **Un gran refactor de `api.ts` de una vez**: chocaría con el trabajo en paralelo. Excepción decidida por Ricardo el 12/12/2026: `api.ts` se separó en módulos de `src/lib/api/` moviendo el código tal cual, sin PRs abiertos que lo tocaran; sacar lógica pura de esos módulos sigue yendo por partes.
