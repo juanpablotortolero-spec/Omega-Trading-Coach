@@ -362,10 +362,14 @@ function Estadisticas() {
               type="button"
               className="stats-filter-btn"
               onClick={() => setFilterOpen((v) => !v)}
-              aria-label="Filtrar por periodo"
+              // Sin aria-label: el lector de pantalla tiene que decir el
+              // periodo que se ve («Mes»). El título del botón da el contexto.
+              title="Filtrar por periodo"
+              aria-haspopup="true"
+              aria-expanded={filterOpen}
             >
               {periods.find((p) => p.value === period)?.label}
-              <span className="stats-filter-chevron">{filterOpen ? '▴' : '▾'}</span>
+              <span className="stats-filter-chevron" aria-hidden="true">{filterOpen ? '▴' : '▾'}</span>
             </button>
             {filterOpen && (
               <div className="stats-filter-menu">
