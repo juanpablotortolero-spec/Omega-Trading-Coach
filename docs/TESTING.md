@@ -152,7 +152,7 @@ Plan en 3 PRs (decisión de Ricardo, 17/12/2026): (1) axe en los E2E, (2) colore
 
 ## Prueba de carga (k6)
 
-`trading-mind-coach/carga/apertura.js` simula traders que abren el Dashboard a la vez, como en la apertura de Nueva York. Cada usuario virtual hace las 29 consultas que la app hace al cargar el Dashboard (`http.batch`, en paralelo como el navegador), espera 5-10 s y repite. Sube en escalones: 10, 25 y 50 usuarios en 6 minutos.
+`trading-mind-coach/carga/apertura.js` simula traders que abren el Dashboard a la vez, como en la apertura de Nueva York. Cada usuario virtual hace las consultas que la app hace al cargar el Dashboard (29 en la corrida del 17/12/2026; 26 desde que se juntan las repetidas) (`http.batch`, en paralelo como el navegador), espera 5-10 s y repite. Sube en escalones: 10, 25 y 50 usuarios en 6 minutos.
 
 - **Solo contra Staging.** El script falla si la URL es la de producción. Staging es un proyecto del plan gratis: la prueba gasta su cuota, no la de producción.
 - **Metas** (si se pasan, k6 termina con error): menos de 1 % de consultas fallidas y p95 menor a 1,5 s (el 95 % de las consultas responde en menos de 1,5 s).
@@ -172,7 +172,7 @@ Plan en 3 PRs (decisión de Ricardo, 17/12/2026): (1) axe en los E2E, (2) colore
   | 17/12/2026 | apertura (6 min) | 50 | 28.131 (77/s) | 281 ms | 261 ms | 1,72 s | 0 % | Ricardo desde Chile, cuenta de prueba **sin datos** (respuestas vacías). El mínimo de 166 ms es casi todo la ida y vuelta por red. |
 
   Lectura: con 50 traders abriendo el Dashboard cada 5-10 s, Staging (plan gratis) respondió sin errores y sin degradarse. Como la cuenta no tenía datos, esto mide la capacidad de Supabase para atender pedidos, no el costo de consultas pesadas: un trader con meses de operaciones devuelve hasta 1.000 filas en las consultas de `operations` y `journal_entries`. Siguiente corrida útil: con una cuenta de prueba cargada con datos parecidos a los reales, o con más usuarios (100) para buscar el límite.
-- **Hallazgo de la captura:** al abrir el Dashboard la app hace unas 30 consultas, varias repetidas: `trading_plan` 4 veces, `omega_briefings` y `weekly_missions` 2 veces cada una. Juntarlas bajaría la carga sin cambiar nada visible; queda como mejora (medir antes y después con esta prueba).
+- **Consultas repetidas (17/12/2026).** La primera captura contaba también pedidos de la página anterior. Contadas bien (`e2e/consultas-dashboard.spec.ts`, que empieza a contar desde una página en blanco), al abrir el Dashboard la app hacía 29 consultas: `trading_plan` 3 veces y `omega_briefings` 2 (las 2 de `weekly_missions` son consultas distintas). Con `shareInFlight` (`src/lib/shareInFlight.ts`), los pedidos simultáneos iguales se juntan en uno: 27 consultas, `trading_plan` 2 (la puerta de AppAutenticada va antes y por separado) y `omega_briefings` 1. El test falla si vuelven a repetirse.
 
 ## Pendiente [P]
 

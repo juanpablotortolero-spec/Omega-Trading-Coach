@@ -4,6 +4,7 @@
 
 import { localIsoDate } from '../calendar';
 import { supabase } from '../supabaseClient';
+import { shareInFlight } from '../shareInFlight';
 
 // ---------------------------------------------------------------------------
 // Recap Semanal — Omega Coach
@@ -32,7 +33,7 @@ export async function getMissionCompletionEventsInRange(
 
 // --- Omega Coach: briefings persistidos (omega_briefings) ---
 
-export async function getTodayBriefingAckStatus(
+async function fetchTodayBriefingAckStatus(
   userId: string,
   date: string,
 ): Promise<{ exists: boolean; acknowledged: boolean }> {
@@ -47,6 +48,9 @@ export async function getTodayBriefingAckStatus(
   if (!data) return { exists: false, acknowledged: false };
   return { exists: true, acknowledged: data.acknowledged_at !== null };
 }
+
+// El layout, el Dashboard y las notificaciones lo piden a la vez: una sola consulta en vuelo (ver shareInFlight).
+export const getTodayBriefingAckStatus = shareInFlight(fetchTodayBriefingAckStatus);
 
 /** "Contrato de lectura" — el propio trader marca que leyó el briefing de hoy. Sin XP asociado, RLS lo permite. */
 export async function acknowledgeBriefing(userId: string, date: string): Promise<void> {

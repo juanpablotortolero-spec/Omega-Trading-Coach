@@ -1,7 +1,8 @@
 // Prueba de carga de Omega con k6 (https://k6.io): simula traders que abren
 // el Dashboard a la vez, como en la apertura de Nueva York. Cada usuario
 // virtual hace las mismas consultas que la app al cargar el Dashboard
-// (capturadas el 17/12/2026 con el Supabase falso de los E2E; ver
+// (capturadas el 17/12/2026 con el Supabase falso de los E2E, ya sin las
+// consultas simultáneas repetidas que junta shareInFlight; ver
 // docs/TESTING.md, «Prueba de carga»), espera unos segundos y repite.
 //
 // SOLO contra Staging: nunca con la URL de producción, porque la carga cae
@@ -102,15 +103,12 @@ function consultasDelDashboard(uid) {
   return [
     ['GET', `trading_plan?select=*&${u}`],
     ['GET', `trading_plan?select=*&${u}`],
-    ['GET', `trading_plan?select=*&${u}`],
-    ['GET', `trading_plan?select=*&${u}`],
     [
       'GET',
       `operations?select=pnl,entry_date&${u}&entry_date=gte.${isoLocal(sumarDias(hoy, -7))}&order=id.asc&offset=0&limit=1000`,
     ],
     ['GET', `ai_missions?select=*&${u}`],
     ['GET', `pre_session_responses?select=*&${u}&order=created_at.desc&limit=1`],
-    ['GET', `omega_briefings?select=acknowledged_at&${u}&briefing_date=eq.${h}`],
     ['GET', `omega_briefings?select=acknowledged_at&${u}&briefing_date=eq.${h}`],
     ['GET', `core_mission_completions?select=mission_key&${u}`],
     ['GET', `weekly_missions?select=mission_key&${u}`],
