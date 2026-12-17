@@ -1,22 +1,21 @@
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
+import { useDialog } from '../hooks/useDialog';
 import type { WeeklyRecapResult } from '../lib/omegaRecap';
 import OmegaMark from './OmegaMark';
 import PsychoProfileCard from './PsychoProfileCard';
 
 function WeeklyRecapModal({ open, onClose, result }: { open: boolean; onClose: () => void; result: WeeklyRecapResult | null }) {
+  const titleId = useId();
+  const panelRef = useDialog(open && !!result, onClose);
+
   useEffect(() => {
     if (!open) return;
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKey);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
-      window.removeEventListener('keydown', handleKey);
       document.body.style.overflow = previousOverflow;
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open || !result) return null;
 
@@ -24,11 +23,18 @@ function WeeklyRecapModal({ open, onClose, result }: { open: boolean; onClose: (
 
   return (
     <div className="info-modal-backdrop" onClick={onClose}>
-      <div className="info-modal-panel recap-modal-panel" onClick={(event) => event.stopPropagation()}>
+      <div className="info-modal-panel recap-modal-panel"
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="info-modal-header">
           <div className="omega-feedback-eyebrow">
             <OmegaMark size={28} />
-            <h2>Presentación Semanal</h2>
+            <h2 id={titleId}>Presentación Semanal</h2>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar">
             ✕

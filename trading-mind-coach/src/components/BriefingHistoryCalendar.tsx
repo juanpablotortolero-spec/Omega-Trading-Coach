@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { useDialog } from '../hooks/useDialog';
 import { getBriefingByDate, getBriefingDatesInRange } from '../lib/api';
 import { buildWeeks, dateKey, weekdayLabels } from '../lib/calendar';
 
@@ -31,6 +32,8 @@ function BriefingHistoryCalendar({
   const [month, setMonth] = useState(today.getMonth());
   const [datesWithBriefing, setDatesWithBriefing] = useState<Set<string>>(new Set());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const briefingTitleId = useId();
+  const briefingPanelRef = useDialog(selectedDate !== null, () => setSelectedDate(null));
   const [selectedContent, setSelectedContent] = useState<string | null>(null);
   const [loadingContent, setLoadingContent] = useState(false);
 
@@ -183,9 +186,17 @@ function BriefingHistoryCalendar({
 
       {selectedDate && (
         <div className="info-modal-backdrop" onClick={() => setSelectedDate(null)}>
-          <div className="info-modal-panel" onClick={(event) => event.stopPropagation()}>
+          <div
+            className="info-modal-panel"
+            ref={briefingPanelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={briefingTitleId}
+            tabIndex={-1}
+            onClick={(event) => event.stopPropagation()}
+          >
             <div className="info-modal-header">
-              <h3>Briefing del {selectedDate}</h3>
+              <h3 id={briefingTitleId}>Briefing del {selectedDate}</h3>
               <button type="button" className="icon-btn" onClick={() => setSelectedDate(null)} aria-label="Cerrar">
                 ✕
               </button>

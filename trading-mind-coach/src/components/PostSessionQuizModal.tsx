@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useDialog } from '../hooks/useDialog';
 import { autoGrow } from '../lib/autoGrow';
 import {
   postMarketQuizQuestions,
@@ -67,6 +68,7 @@ function PostSessionQuizModal({
   onClose,
 }: Props) {
   const [stepIndex, setStepIndex] = useState(0);
+  const panelRef = useDialog(true, onClose);
   const step = STEPS[stepIndex];
   const isLast = stepIndex === STEPS.length - 1;
 
@@ -88,7 +90,7 @@ function PostSessionQuizModal({
 
   return createPortal(
     <div className="post-session-quiz-backdrop">
-      <div className="post-session-quiz-panel">
+      <div className="post-session-quiz-panel" ref={panelRef} role="dialog" aria-modal="true" aria-label="Quiz Post-Sesión" tabIndex={-1}>
         <div className="pre-session-eyebrow-row">
           <OmegaMark size={28} />
           <span className="eyebrow">
