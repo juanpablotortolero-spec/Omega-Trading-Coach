@@ -45,7 +45,7 @@ La app **no** está en la raíz: está en `trading-mind-coach/`. Todos los coman
 ├── .mcp.json                   ← servidor `supabase-omega` (solo lectura, sección 5)
 ├── .github/workflows/ci.yml    ← CI: typecheck, lint, tests y build en cada PR
 ├── .github/dependabot.yml      ← PRs automáticos de dependencias a `desarrollo` (OPERACIONES §10)
-├── docs/                       ← ESTADO_ACTUAL, FLUJO_DE_RAMAS, TESTING, OPERACIONES, RUNBOOK_INCIDENTES y CONEXIONES_MCP
+├── docs/                       ← ESTADO_ACTUAL, FLUJO_DE_RAMAS, TESTING, OPERACIONES, RUNBOOK_INCIDENTES, CONEXIONES_MCP y adr/ (decisiones)
 ├── *.jpg                       ← imágenes de referencia del diseño (no se usan en la app)
 └── trading-mind-coach/         ← la aplicación
     ├── package.json
@@ -380,6 +380,7 @@ Lo eligen las personas al abrir la sesión. Como referencia: Sonnet para documen
 - [`docs/ESTADO_ACTUAL.md`](docs/ESTADO_ACTUAL.md) es el **único estado vivo**: un resumen vigente y un bloque corto por PR, el más nuevo arriba.
 - Al empezar: leer el resumen y el último bloque. Al cerrar una tarea: agregar su bloque **en el mismo PR** con fecha, quién (dueño o Ricardo), rama, qué cambió, qué se comprobó **[C]**, qué quedó pendiente o no se ejecutó **[P]**, riesgos y el siguiente paso. Si dos PRs chocan en ese archivo, se conservan los dos bloques.
 - Cuando haya más de unos ocho bloques, mover los más viejos, sin cambiarlos, a `docs/historial/ESTADO_ACTUAL_HISTORIAL.md`.
+- **Decisiones (ADR):** una decisión difícil de deshacer o que se va a cuestionar después (elegir o dejar un servicio, quitar una funcionalidad, cambiar cómo se guardan los datos o el flujo de trabajo) se escribe como ADR en [`docs/adr/`](docs/adr/README.md), en el mismo PR. Antes de proponer deshacer algo, revisar si tiene ADR.
 - `REVIEW.md` crece solo con reglas que salieron de errores reales repetidos en dos o más PRs.
 - La memoria de Claude guarda preferencias de trabajo, nunca estado técnico del proyecto: eso va en `docs/ESTADO_ACTUAL.md`.
 

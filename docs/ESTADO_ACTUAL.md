@@ -12,9 +12,15 @@
 - **Base de datos.** Pasando a dos proyectos de Supabase (Staging y Producción) con migraciones de la CLI en `trading-mind-coach/supabase/migrations/` ([OPERACIONES §1 y §9](OPERACIONES.md)). Staging (`hrvgmdsmymrpdizsnwan`) tiene el esquema de producción desde el 12/12/2026; los Previews lo usan cuando estén las variables de Vercel. Hasta el 11/12/2026 los cambios se escribían en `supabase/sql/` y se aplicaban a mano. **[P]** No hay registro aquí de qué scripts de `supabase/sql/` ya están aplicados: anotarlo en cada bloque desde ahora.
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (121 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** Ninguno de operaciones: el despliegue de Edge Functions ya está en [OPERACIONES §4](OPERACIONES.md).
-- **Prácticas profesionales pendientes, en orden** (acordadas con Ricardo el 12/12/2026; los backups con restauración probada quedan fuera por ahora). Hecho: Staging y migraciones (PR #47), runbook de incidentes y Dependabot (PR #49), accesibilidad (PRs #50, #51 y el de teclado). Sigue:
-  1. Prueba de carga, feature flags, ADR y SLO.
+- **Prácticas profesionales pendientes, en orden** (acordadas con Ricardo el 12/12/2026; los backups con restauración probada quedan fuera por ahora). Hecho: Staging y migraciones (PR #47), runbook de incidentes y Dependabot (PR #49), accesibilidad (PRs #50, #51 y #52), ADR ([`adr/`](adr/README.md)). Sigue:
+  1. Prueba de carga y feature flags; los SLO, después de Sentry (los mide Sentry).
   2. Sentry y PostHog, con el monitoreo de disponibilidad (uptime) de Sentry. Al final de la lista por decisión de Ricardo (17/12/2026): eligió no montar UptimeRobot ni un cron de GitHub Actions y esperar a Sentry.
+
+## Registro de decisiones (ADR) (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** `docs/adr/` con README (cuándo y cómo escribir uno, índice), plantilla y 9 ADR de decisiones ya tomadas: 0001 usar ADR, 0002 Coach sin IA, 0003 sin brokers, 0004 «hoy» = hora del dispositivo, 0005 rama `desarrollo`, 0006 Staging y migraciones, 0007 TDD, 0008 sin backups propios por ahora, 0009 Sentry al final. Ricardo completó los motivos que faltaban: la IA se quitó por el costo de la API, los brokers porque su API no conecta con cuentas de prop firm, y los backups esperan a abrir el proyecto al público. CLAUDE.md §3 y §15 apuntan a `docs/adr/`.
+- **[P] No ejecutado.** Comprobaciones de la app: el PR solo cambia documentación.
+- **[P] Siguiente.** Prueba de carga o feature flags. Antes de abrir Omega al público: copias de seguridad con restauración probada (ADR 0008).
 
 ## Accesibilidad, PR 3 de 3: teclado y modales (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
 
