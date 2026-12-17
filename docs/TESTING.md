@@ -165,6 +165,13 @@ Plan en 3 PRs (decisión de Ricardo, 17/12/2026): (1) axe en los E2E, (2) colore
 - **Cómo leer el resultado:** `http_req_duration` p(95) y `http_req_failed` en el resumen; con `--summary-mode=full`, cada consulta por nombre (`GET journal_entries`, `POST rpc/get_my_virtus_total`…). Si falla en un escalón y no en el anterior, ese es el límite actual. Anotar la corrida aquí (fecha, perfil, p95, fallos).
 - **Si la app cambia sus consultas:** la lista salió el 17/12/2026 de un test de Playwright que registraba las peticiones al Supabase falso al abrir `/dashboard`. Si el Dashboard cambia mucho, repetir esa captura y actualizar `consultasDelDashboard`.
 - **Comprobado (17/12/2026):** el script corre con k6 1.8.3 contra un servidor falso local (perfil `humo`, 100 % de respuestas 2xx) y se niega con la URL de producción. **No ejecutado** contra Staging: este entorno no llega a Supabase.
+- **Corridas:**
+
+  | Fecha | Perfil | Usuarios máx. | Consultas | p95 | p90 | Máx. | Fallos | Notas |
+  |---|---|---|---|---|---|---|---|---|
+  | 17/12/2026 | apertura (6 min) | 50 | 28.131 (77/s) | 281 ms | 261 ms | 1,72 s | 0 % | Ricardo desde Chile, cuenta de prueba **sin datos** (respuestas vacías). El mínimo de 166 ms es casi todo la ida y vuelta por red. |
+
+  Lectura: con 50 traders abriendo el Dashboard cada 5-10 s, Staging (plan gratis) respondió sin errores y sin degradarse. Como la cuenta no tenía datos, esto mide la capacidad de Supabase para atender pedidos, no el costo de consultas pesadas: un trader con meses de operaciones devuelve hasta 1.000 filas en las consultas de `operations` y `journal_entries`. Siguiente corrida útil: con una cuenta de prueba cargada con datos parecidos a los reales, o con más usuarios (100) para buscar el límite.
 - **Hallazgo de la captura:** al abrir el Dashboard la app hace unas 30 consultas, varias repetidas: `trading_plan` 4 veces, `omega_briefings` y `weekly_missions` 2 veces cada una. Juntarlas bajaría la carga sin cambiar nada visible; queda como mejora (medir antes y después con esta prueba).
 
 ## Pendiente [P]
