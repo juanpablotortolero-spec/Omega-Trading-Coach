@@ -27,6 +27,8 @@ Los Previews (`desarrollo` y cada PR) usan el Supabase de **Staging**, no el de 
 2. Corregir solo el problema urgente, sin mezclar otras mejoras.
 3. PR a `main` y, después del merge, PR de `main` a `desarrollo` (o `git merge origin/main` en una rama nueva desde `desarrollo`) para que el arreglo no se pierda.
 
+Los PRs de seguridad de Dependabot llegan contra `main` y siguen este mismo camino ([OPERACIONES §10](OPERACIONES.md#10-dependabot)). Si algo se rompe en producción, el [runbook de incidentes](RUNBOOK_INCIDENTES.md) dice qué hacer antes del hotfix.
+
 ## Migraciones y publicación
 
 Una migración (`trading-mind-coach/supabase/migrations/`) viaja así ([OPERACIONES §1](OPERACIONES.md#1-aplicar-una-migración)):

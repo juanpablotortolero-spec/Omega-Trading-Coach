@@ -1,0 +1,51 @@
+# Dependabot de Omega Trading Coach.
+# Por qué: que una librería con una versión nueva o un parche llegue como PR
+# revisable, con el CI y el Preview de Vercel corriendo solos, en vez de
+# enterarnos tarde o actualizar todo de golpe.
+#
+# Reglas (detalle en docs/OPERACIONES.md §10):
+# - Los PRs de versión van a `desarrollo`, como cualquier trabajo (CLAUDE.md §10).
+#   Los de seguridad, si el dueño activa las alertas en Settings, GitHub los abre
+#   contra `main`: se tratan como un hotfix (docs/FLUJO_DE_RAMAS.md).
+# - Menores y parches van juntos en un PR por ecosistema; cada mayor va solo,
+#   porque puede romper la API y se revisa aparte.
+# - cooldown: Dependabot espera unos días antes de proponer una versión recién
+#   publicada. Si esa versión resulta comprometida o rota, suele retirarse antes.
+# - Pocos PRs abiertos a la vez: CLAUDE.md §10 pide que solo un PR toque
+#   package.json a la vez; al mergear uno, Dependabot actualiza los demás.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/trading-mind-coach"
+    target-branch: "desarrollo"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "America/Santiago"
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
+    groups:
+      menores-y-parches:
+        update-types: ["minor", "patch"]
+        patterns: ["*"]
+    commit-message:
+      prefix: "deps"
+    labels: ["dependencias"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "desarrollo"
+    schedule:
+      interval: "monthly"
+      timezone: "America/Santiago"
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
+    groups:
+      acciones:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci"
+    labels: ["dependencias"]

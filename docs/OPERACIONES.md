@@ -30,6 +30,8 @@ Si `db push` da error, no arreglar a mano en el SQL Editor: corregir el archivo 
 
 ## 3. Si algo se rompe en producción
 
+Resumen; el detalle por síntoma, quién responde y qué hacer después está en el [runbook de incidentes](RUNBOOK_INCIDENTES.md).
+
 1. **Primero volver atrás, después investigar.** En Vercel: proyecto → Deployments → el despliegue anterior que funcionaba → "Promote to Production" (o "Instant Rollback"). Tarda segundos y no toca la base de datos.
 2. Si lo detecta el dueño, avisar a Ricardo.
 3. Corregir con una rama `hotfix/<tema>` desde `main`, PR a `main` y después pasar el arreglo a `desarrollo` ([flujo](FLUJO_DE_RAMAS.md#hotfix)).
@@ -131,4 +133,14 @@ Si un PR se abandona con su migración ya aplicada en Staging: escribir el SQL i
 ### Proyectos gratis en pausa
 
 En el plan gratis Supabase pausa los proyectos que pasan una semana sin uso. Si el Preview da error de conexión, abrir el proyecto de Staging en el dashboard y pulsar *Restore*.
+
+## 10. Dependabot
+
+`.github/dependabot.yml` abre PRs solos cuando una dependencia tiene versión nueva. Por qué: que las actualizaciones lleguen de a poco, con el CI y el Preview corriendo, en vez de quedarse años atrás y actualizar todo de golpe.
+
+- **Qué revisa:** npm de `trading-mind-coach/` cada lunes y las acciones de GitHub (`.github/workflows/`) una vez al mes. Espera 7 días desde que sale una versión antes de proponerla (`cooldown`): una versión comprometida o rota suele retirarse antes.
+- **Cómo agrupa:** menores y parches en un solo PR por ecosistema; cada versión mayor en su propio PR, porque puede cambiar la API.
+- **A dónde van:** a `desarrollo`, como cualquier trabajo, con etiqueta `dependencias` (si la etiqueta no existe en el repo, GitHub la ignora).
+- **Cómo se atienden:** quien los revise mira el CI y el Preview, lee las notas de versión en los mayores y mergea con squash. Uno a la vez, porque todos tocan `package.json` (CLAUDE.md §10): al mergear uno, Dependabot actualiza los demás. Un mayor que rompe algo se cierra con un comentario o se deja para una tarea propia.
+- **Alertas de seguridad (falta activarlas):** solo alguien con permiso de administrador del repo, hoy el dueño, puede activarlas en *Settings → Code security → Dependabot alerts* y *Dependabot security updates*. Los PRs de seguridad GitHub los abre contra `main`, no contra `desarrollo`: se tratan como un hotfix ([FLUJO_DE_RAMAS](FLUJO_DE_RAMAS.md#hotfix)) y después se pasan a `desarrollo`.
 

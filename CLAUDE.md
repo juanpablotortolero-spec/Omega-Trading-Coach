@@ -44,7 +44,8 @@ La app **no** está en la raíz: está en `trading-mind-coach/`. Todos los coman
 ├── .claude/                    ← agente `revisor`, skill `verify` y permisos compartidos (`settings.json`)
 ├── .mcp.json                   ← servidor `supabase-omega` (solo lectura, sección 5)
 ├── .github/workflows/ci.yml    ← CI: typecheck, lint, tests y build en cada PR
-├── docs/                       ← ESTADO_ACTUAL, FLUJO_DE_RAMAS, TESTING, OPERACIONES y CONEXIONES_MCP
+├── .github/dependabot.yml      ← PRs automáticos de dependencias a `desarrollo` (OPERACIONES §10)
+├── docs/                       ← ESTADO_ACTUAL, FLUJO_DE_RAMAS, TESTING, OPERACIONES, RUNBOOK_INCIDENTES y CONEXIONES_MCP
 ├── *.jpg                       ← imágenes de referencia del diseño (no se usan en la app)
 └── trading-mind-coach/         ← la aplicación
     ├── package.json
