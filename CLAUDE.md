@@ -191,7 +191,7 @@ Hay **dos** proyectos de Supabase (desde el 12/12/2026): **Producción** (`sesnl
 La guía completa está en `trading-mind-coach/.claude/CLAUDE_INSTRUCTIONS.md`. Úsala para todo lo visual. Los rangos y puntos de Virtus están en `src/lib/virtus.ts`.
 
 - Tipografías: **Cinzel** para títulos, insignias y textos del Coach; **Inter** para datos, tablas, botones y UI.
-- Colores: usa siempre las variables de `:root` en `src/styles.css` (`--bg-app`, `--bg-surface`, `--border-subtle`, `--text-primary`, `--text-muted`, `--accent-gold`, `--accent-bronze`, `--trade-bullish`, `--trade-bearish`, `--accent-sapphire`, `--accent-terracota`). No inventes colores sueltos.
+- Colores: usa siempre las variables de `:root` en `src/styles.css` (`--bg-app`, `--bg-surface`, `--border-subtle`, `--text-primary`, `--text-muted`, `--accent-gold`, `--accent-bronze`, `--trade-bullish`, `--trade-bearish`, `--accent-sapphire`, `--accent-terracota`). No inventes colores sueltos. Para **texto** con esos acentos usa su variante `-text` (`--trade-bearish-text`, `--trade-bullish-text`, `--accent-sapphire-text`, `--accent-bronze-text`, `--accent-terracota-text`): los acentos no llegan al contraste WCAG AA (4,5:1) sobre los fondos oscuros y quedan para fondos, bordes y gráficos. Lo comprueba `e2e/contraste.spec.ts`.
 - Nada de `<select>` genéricos en formularios: usa botones tipo "pill", toggles y selectores visuales.
 - Transiciones suaves (0.3s ease) en todo lo clickeable, skeletons mientras carga y "empty states" con mensaje en vez de pantallas vacías.
 

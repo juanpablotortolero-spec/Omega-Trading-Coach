@@ -28,21 +28,22 @@ const pillars = [
   {
     name: 'Miedo/Indisciplina',
     range: '0% – 35%',
-    color: '#8B3A36',
+    // Variantes de texto de la paleta (contraste AA): el nombre se lee sobre el modal.
+    color: 'var(--trade-bearish-text)',
     description:
       'Caos y Tilt. Dominan el FOMO, la venganza o las decisiones fuera de tu plan. En esta zona, tus penalizaciones de Virtus se multiplican ×1.5 — los errores cometidos en Tilt cuestan más caro.',
   },
   {
     name: 'Atlas',
     range: '36% – 74%',
-    color: '#8A6B4E',
+    color: 'var(--accent-bronze-text)',
     description:
       'Fricción y lucha. Hay dudas y aciertos mezclados con errores — estás sosteniendo el peso, pero sin fluidez. Aquí no hay bonos ni castigos extra: tus puntos Virtus se registran a valor normal.',
   },
   {
     name: 'Ataraxia',
     range: '75% – 100%',
-    color: '#4A6B82',
+    color: 'var(--accent-sapphire-text)',
     description:
       'Mente fría y ejecución mecánica. Sostener esta zona 3 sesiones seguidas activa una Racha de Flujo: todos tus puntos Virtus positivos de esa sesión suman +20%.',
   },

@@ -14,6 +14,14 @@
   --accent-terracota: #C9622D;
   --shadow-soft: 0 24px 60px rgba(0, 0, 0, 0.38);
   --gradient-gold: linear-gradient(135deg, rgba(201, 166, 107, 0.14), rgba(138, 107, 78, 0.22));
+  /* Variantes para TEXTO de los acentos: el mismo tono, más claro, para llegar
+     a WCAG AA (4,5:1) sobre --bg-app y --bg-surface. Los acentos de arriba
+     siguen para fondos, bordes y gráficos. Lo comprueba e2e/contraste.spec.ts. */
+  --trade-bullish-text: #608E83;
+  --trade-bearish-text: #C46C68;
+  --accent-sapphire-text: #638BA6;
+  --accent-bronze-text: #A27E5C;
+  --accent-terracota-text: #D16630;
 }
 
 * {
@@ -562,7 +570,7 @@ h1, h2, h3, .brand-mark {
 .meta-chip {
   background: rgba(82, 121, 111, 0.12);
   border: 1px solid rgba(82, 121, 111, 0.34);
-  color: var(--trade-bullish);
+  color: var(--trade-bullish-text);
 }
 
 .hero-figure {
@@ -592,7 +600,7 @@ h1, h2, h3, .brand-mark {
 }
 
 .price-block small {
-  color: var(--trade-bullish);
+  color: var(--trade-bullish-text);
   font-size: 0.8rem;
 }
 
@@ -889,8 +897,8 @@ h1, h2, h3, .brand-mark {
   letter-spacing: 0.04em;
 }
 
-.bullish { color: var(--trade-bullish); }
-.bearish { color: var(--trade-bearish); }
+.bullish { color: var(--trade-bullish-text); }
+.bearish { color: var(--trade-bearish-text); }
 .neutral { color: var(--text-muted); }
 
 .content-grid {
@@ -1033,7 +1041,7 @@ tbody tr:hover {
 }
 
 .badge-mark.bronze {
-  color: var(--accent-bronze);
+  color: var(--accent-bronze-text);
 }
 
 .badge-mark-icon {
@@ -1096,7 +1104,7 @@ tbody tr:hover {
 }
 
 .virtus-map-card.bronze .virtus-map-icon {
-  color: var(--accent-bronze);
+  color: var(--accent-bronze-text);
   --badge-glow-color: rgba(138, 107, 78, 0.6);
 }
 
@@ -1453,11 +1461,11 @@ tbody tr:hover {
 }
 
 .save-status.saved {
-  color: var(--trade-bullish);
+  color: var(--trade-bullish-text);
 }
 
 .save-status.error {
-  color: var(--trade-bearish);
+  color: var(--trade-bearish-text);
 }
 
 .field-grid-2 {
@@ -1745,11 +1753,11 @@ textarea {
 }
 
 .agora-user-color-1 {
-  color: var(--accent-bronze);
+  color: var(--accent-bronze-text);
 }
 
 .agora-user-color-2 {
-  color: var(--accent-sapphire);
+  color: var(--accent-sapphire-text);
 }
 
 .agora-user-color-3 {
@@ -1978,7 +1986,7 @@ textarea {
 
 .icon-btn:hover {
   border-color: rgba(139, 58, 54, 0.5);
-  color: var(--trade-bearish);
+  color: var(--trade-bearish-text);
 }
 
 .add-item-btn {
@@ -2475,7 +2483,7 @@ textarea {
 
 .status-icon.done {
   background: rgba(82, 121, 111, 0.15);
-  color: var(--trade-bullish);
+  color: var(--trade-bullish-text);
   border: 1px solid rgba(82, 121, 111, 0.4);
 }
 
@@ -2677,31 +2685,31 @@ textarea {
 
 .funding-chip.dll {
   border-color: rgba(74, 107, 130, 0.4);
-  color: var(--accent-sapphire);
+  color: var(--accent-sapphire-text);
   background: rgba(74, 107, 130, 0.12);
 }
 
 .funding-chip.risk {
   border-color: rgba(82, 121, 111, 0.4);
-  color: var(--trade-bullish);
+  color: var(--trade-bullish-text);
   background: rgba(82, 121, 111, 0.12);
 }
 
 .funding-chip.risk.danger {
   border-color: rgba(139, 58, 54, 0.5);
-  color: var(--trade-bearish);
+  color: var(--trade-bearish-text);
   background: rgba(139, 58, 54, 0.16);
 }
 
 .funding-chip.status.active {
   border-color: rgba(82, 121, 111, 0.4);
-  color: var(--trade-bullish);
+  color: var(--trade-bullish-text);
   background: rgba(82, 121, 111, 0.14);
 }
 
 .funding-chip.status.breached {
   border-color: rgba(139, 58, 54, 0.4);
-  color: var(--trade-bearish);
+  color: var(--trade-bearish-text);
   background: rgba(139, 58, 54, 0.14);
 }
 
@@ -2786,11 +2794,11 @@ textarea {
 }
 
 .funding-slider-label.mll {
-  color: var(--trade-bearish);
+  color: var(--trade-bearish-text);
 }
 
 .funding-slider-label.target {
-  color: var(--trade-bullish);
+  color: var(--trade-bullish-text);
 }
 
 .funding-balance-edit {
@@ -2995,7 +3003,7 @@ textarea {
 }
 
 .mission-row.done .mission-row-header {
-  color: var(--trade-bullish);
+  color: var(--trade-bullish-text);
 }
 
 .mission-meta {
@@ -3216,11 +3224,11 @@ textarea {
 }
 
 .xp-delta-badge.positive {
-  color: var(--trade-bullish);
+  color: var(--trade-bullish-text);
 }
 
 .xp-delta-badge.negative {
-  color: var(--trade-bearish);
+  color: var(--trade-bearish-text);
 }
 
 .xp-bounds-row {
@@ -3734,7 +3742,7 @@ textarea {
 }
 
 .friend-emblem.bronze {
-  color: var(--accent-bronze);
+  color: var(--accent-bronze-text);
   --badge-glow-color: rgba(138, 107, 78, 0.65);
 }
 
@@ -3963,11 +3971,11 @@ textarea {
 }
 
 .historial-total.bullish .historial-total-label-inline {
-  color: var(--trade-bullish);
+  color: var(--trade-bullish-text);
 }
 
 .historial-total.bullish .historial-total-value {
-  color: var(--trade-bullish);
+  color: var(--trade-bullish-text);
 }
 
 .historial-total.bearish {
@@ -3976,11 +3984,11 @@ textarea {
 }
 
 .historial-total.bearish .historial-total-label-inline {
-  color: var(--trade-bearish);
+  color: var(--trade-bearish-text);
 }
 
 .historial-total.bearish .historial-total-value {
-  color: var(--trade-bearish);
+  color: var(--trade-bearish-text);
 }
 
 .year-grid {
@@ -4411,7 +4419,7 @@ textarea {
 
 .error-banner {
   padding: 14px 18px;
-  color: var(--trade-bearish);
+  color: var(--trade-bearish-text);
   background: rgba(139, 58, 54, 0.08);
   border: 1px solid rgba(139, 58, 54, 0.28);
   font-size: 0.85rem;
@@ -4518,7 +4526,7 @@ textarea {
 
 .econ-impact-badge.high {
   background: rgba(139, 58, 54, 0.18);
-  color: var(--trade-bearish);
+  color: var(--trade-bearish-text);
   border: 1px solid rgba(139, 58, 54, 0.4);
 }
 
@@ -4789,7 +4797,7 @@ textarea {
   padding: 0.7rem 0.9rem;
   border-radius: 10px;
   font-size: 0.82rem;
-  color: var(--trade-bearish);
+  color: var(--trade-bearish-text);
   background: rgba(139, 58, 54, 0.1);
   border: 1px solid rgba(139, 58, 54, 0.32);
 }
@@ -5146,13 +5154,13 @@ textarea {
 }
 
 .auth-message.error {
-  color: var(--trade-bearish);
+  color: var(--trade-bearish-text);
   background: rgba(139, 58, 54, 0.1);
   border: 1px solid rgba(139, 58, 54, 0.3);
 }
 
 .auth-message.info {
-  color: var(--trade-bullish);
+  color: var(--trade-bullish-text);
   background: rgba(82, 121, 111, 0.1);
   border: 1px solid rgba(82, 121, 111, 0.3);
 }
@@ -5485,11 +5493,11 @@ textarea {
 }
 
 .info-points-value.positive {
-  color: var(--trade-bullish);
+  color: var(--trade-bullish-text);
 }
 
 .info-points-value.negative {
-  color: var(--trade-bearish);
+  color: var(--trade-bearish-text);
 }
 
 .info-steps-list {
@@ -5566,12 +5574,12 @@ textarea {
 }
 
 .omega-effect-chip.positive {
-  color: var(--trade-bullish);
+  color: var(--trade-bullish-text);
   border-color: rgba(82, 121, 111, 0.4);
 }
 
 .omega-effect-chip.negative {
-  color: var(--trade-bearish);
+  color: var(--trade-bearish-text);
   border-color: rgba(139, 58, 54, 0.4);
 }
 
@@ -5584,7 +5592,7 @@ textarea {
 .omega-chat-error {
   margin: 0 16px 10px;
   font-size: 0.78rem;
-  color: var(--trade-bearish);
+  color: var(--trade-bearish-text);
 }
 
 .omega-alert-backdrop {
@@ -5626,7 +5634,7 @@ textarea {
 }
 
 .omega-alert-card.critical .eyebrow {
-  color: var(--accent-terracota);
+  color: var(--accent-terracota-text);
 }
 
 .omega-alert-eyebrow {
@@ -5995,11 +6003,11 @@ textarea {
 }
 
 .psycho-card.strength .psycho-card-list li::marker {
-  color: var(--trade-bullish);
+  color: var(--trade-bullish-text);
 }
 
 .psycho-card.leak .psycho-card-list li::marker {
-  color: var(--trade-bearish);
+  color: var(--trade-bearish-text);
 }
 
 .omega-hq-col-status {
@@ -6031,7 +6039,8 @@ textarea {
   font-family: 'Cinzel', serif;
   font-size: 3.2rem;
   font-weight: 700;
-  color: var(--meter-color);
+  /* La letra usa la variante de texto (contraste AA); el aro, el acento. */
+  color: var(--meter-text, var(--meter-color));
 }
 
 .tendler-meter-caption {
@@ -6365,11 +6374,11 @@ h3.omega-section-title,
 }
 
 .virtus-reasons-points.positive {
-  color: var(--trade-bullish);
+  color: var(--trade-bullish-text);
 }
 
 .virtus-reasons-points.negative {
-  color: var(--trade-bearish);
+  color: var(--trade-bearish-text);
 }
 
 .risk-account-list {
@@ -6406,7 +6415,7 @@ h3.omega-section-title,
 }
 
 .risk-account-pct.at-risk {
-  color: var(--trade-bearish);
+  color: var(--trade-bearish-text);
 }
 
 .omega-conversation-psycho {
