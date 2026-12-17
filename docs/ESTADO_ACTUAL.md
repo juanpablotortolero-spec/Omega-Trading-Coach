@@ -13,8 +13,16 @@
 - **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (121 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** Ninguno de operaciones: el despliegue de Edge Functions ya está en [OPERACIONES §4](OPERACIONES.md).
 - **Prácticas profesionales pendientes, en orden** (acordadas con Ricardo el 12/12/2026; los backups con restauración probada quedan fuera por ahora). Hecho: Staging y migraciones (PR #47), runbook de incidentes y Dependabot (PR #49), accesibilidad (PRs #50, #51 y #52), ADR ([`adr/`](adr/README.md)). Sigue:
-  1. Prueba de carga y feature flags; los SLO, después de Sentry (los mide Sentry).
+  1. Feature flags; prueba de carga lista para correr (falta la primera corrida en Staging); los SLO, después de Sentry (los mide Sentry).
   2. Sentry y PostHog, con el monitoreo de disponibilidad (uptime) de Sentry. Al final de la lista por decisión de Ricardo (17/12/2026): eligió no montar UptimeRobot ni un cron de GitHub Actions y esperar a Sentry.
+
+## Prueba de carga con k6 (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Decisión.** Ricardo eligió la prueba de carga antes que los feature flags.
+- **[C] Cambios.** `trading-mind-coach/carga/apertura.js` (k6): las 29 consultas del Dashboard por usuario virtual, escalones de 10, 25 y 50 usuarios, metas de p95 < 1,5 s y < 1 % de fallos, y se niega a correr con el ref de producción. TESTING («Prueba de carga») y PIRAMIDE_TESTING al día (la fila «Carga» pasa de «No se hará» a «Script listo»).
+- **[C] Comprobado.** Con k6 1.8.3 contra un servidor falso local: perfil `humo` 100 % 2xx; con la URL de producción falla en `setup`.
+- **[P] No ejecutado.** Corrida contra Staging: necesita una cuenta de prueba de Staging y este entorno no llega a Supabase. La corre Ricardo en local y anota el resultado en TESTING.
+- **[P] Anotado.** El Dashboard pide `trading_plan` 4 veces y `omega_briefings`/`weekly_missions` 2 veces al abrir: mejora de rendimiento para después, medida con esta prueba.
 
 ## Registro de decisiones (ADR) (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
 

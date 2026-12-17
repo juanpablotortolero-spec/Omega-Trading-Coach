@@ -150,6 +150,23 @@ Plan en 3 PRs (decisión de Ricardo, 17/12/2026): (1) axe en los E2E, (2) colore
   - **Pantallas con datos y modales:** el escaneo usa cuentas vacías (empty states). El check-in, el briefing y el quiz se cubren cuando un recorrido E2E los abre.
 - **Hallazgos del primer escaneo (17/12/2026), arreglados en el mismo PR:** 4 campos de «Calidades de Setup» del Manual Operativo sin etiqueta, y el filtro de periodo de Estadísticas, cuyo `aria-label` («Filtrar por periodo») no incluía el texto visible («Mes»).
 
+## Prueba de carga (k6)
+
+`trading-mind-coach/carga/apertura.js` simula traders que abren el Dashboard a la vez, como en la apertura de Nueva York. Cada usuario virtual hace las 29 consultas que la app hace al cargar el Dashboard (`http.batch`, en paralelo como el navegador), espera 5-10 s y repite. Sube en escalones: 10, 25 y 50 usuarios en 6 minutos.
+
+- **Solo contra Staging.** El script falla si la URL es la de producción. Staging es un proyecto del plan gratis: la prueba gasta su cuota, no la de producción.
+- **Metas** (si se pasan, k6 termina con error): menos de 1 % de consultas fallidas y p95 menor a 1,5 s (el 95 % de las consultas responde en menos de 1,5 s).
+- **Cómo correrla** (desde `trading-mind-coach/`, con [k6 instalado](https://grafana.com/docs/k6/latest/set-up/install-k6/)):
+  ```bash
+  k6 run --no-usage-report -e PERFIL=humo -e SUPABASE_URL=https://<ref-staging>.supabase.co \
+    -e SUPABASE_ANON_KEY=<anon de staging> -e EMAIL=<cuenta de prueba> -e PASSWORD=<clave> carga/apertura.js
+  ```
+  `PERFIL=humo` corre 1 usuario 30 s para comprobar que todo anda; sin `PERFIL` corre la subida completa. Las credenciales van por `-e` en la terminal, nunca en el archivo. `--no-usage-report` evita que k6 mande estadísticas de uso a Grafana.
+- **Cómo leer el resultado:** `http_req_duration` p(95) y `http_req_failed` en el resumen; con `--summary-mode=full`, cada consulta por nombre (`GET journal_entries`, `POST rpc/get_my_virtus_total`…). Si falla en un escalón y no en el anterior, ese es el límite actual. Anotar la corrida aquí (fecha, perfil, p95, fallos).
+- **Si la app cambia sus consultas:** la lista salió el 17/12/2026 de un test de Playwright que registraba las peticiones al Supabase falso al abrir `/dashboard`. Si el Dashboard cambia mucho, repetir esa captura y actualizar `consultasDelDashboard`.
+- **Comprobado (17/12/2026):** el script corre con k6 1.8.3 contra un servidor falso local (perfil `humo`, 100 % de respuestas 2xx) y se niega con la URL de producción. **No ejecutado** contra Staging: este entorno no llega a Supabase.
+- **Hallazgo de la captura:** al abrir el Dashboard la app hace unas 30 consultas, varias repetidas: `trading_plan` 4 veces, `omega_briefings` y `weekly_missions` 2 veces cada una. Juntarlas bajaría la carga sin cambiar nada visible; queda como mejora (medir antes y después con esta prueba).
+
 ## Pendiente [P]
 
 - Sin tests de componentes ni de páginas (no hay librería para eso; agregar una requiere aprobación).
