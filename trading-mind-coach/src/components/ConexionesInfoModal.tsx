@@ -1,14 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
+import { useDialog } from '../hooks/useDialog';
 
 function ConexionesInfoModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  useEffect(() => {
-    if (!open) return;
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [open, onClose]);
+  const titleId = useId();
+  const panelRef = useDialog(open, onClose);
 
   useEffect(() => {
     if (!open) return;
@@ -23,9 +18,16 @@ function ConexionesInfoModal({ open, onClose }: { open: boolean; onClose: () => 
 
   return (
     <div className="info-modal-backdrop" onClick={onClose}>
-      <div className="info-modal-panel" onClick={(event) => event.stopPropagation()}>
+      <div className="info-modal-panel"
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="info-modal-header">
-          <h2>Cómo funciona Conexiones</h2>
+          <h2 id={titleId}>Cómo funciona Conexiones</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar">
             ✕
           </button>

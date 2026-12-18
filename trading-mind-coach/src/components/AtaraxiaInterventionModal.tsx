@@ -1,4 +1,5 @@
 import { useAtaraxiaIntervention } from '../contexts/AtaraxiaRealtimeContext';
+import { useDialog } from '../hooks/useDialog';
 import OmegaMark from './OmegaMark';
 
 /**
@@ -10,12 +11,21 @@ import OmegaMark from './OmegaMark';
  */
 function AtaraxiaInterventionModal() {
   const { intervention, acknowledgeIntervention } = useAtaraxiaIntervention();
+  // Sin onClose: Escape no la cierra, porque exige el acuse explícito.
+  const cardRef = useDialog(intervention !== null);
 
   if (!intervention) return null;
 
   return (
-    <div className="ataraxia-intervention-backdrop" role="alertdialog" aria-label="Intervención de Omega">
-      <div className="ataraxia-intervention-card">
+    <div className="ataraxia-intervention-backdrop">
+      <div
+        className="ataraxia-intervention-card"
+        ref={cardRef}
+        role="alertdialog"
+        aria-modal="true"
+        aria-label="Intervención de Omega"
+        tabIndex={-1}
+      >
         <div className="ataraxia-intervention-icon">
           <OmegaMark size={48} />
         </div>

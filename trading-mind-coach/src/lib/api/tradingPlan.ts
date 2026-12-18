@@ -2,6 +2,7 @@
 // Se reexporta desde ../api.ts, así que el resto de la app sigue importando de ahí.
 
 import { supabase } from '../supabaseClient';
+import { shareInFlight } from '../shareInFlight';
 
 export type TraderType = 'Scalper' | 'Day trader' | 'Swing trader' | 'Position trader';
 
@@ -78,7 +79,7 @@ export const emptyTradingPlan: TradingPlan = {
   quality_tiers: defaultQualityTiers,
 };
 
-export async function getTradingPlan(userId: string): Promise<TradingPlan | null> {
+async function fetchTradingPlan(userId: string): Promise<TradingPlan | null> {
   const { data, error } = await supabase
     .from('trading_plan')
     .select(
@@ -125,6 +126,9 @@ export async function getTradingPlan(userId: string): Promise<TradingPlan | null
         : defaultQualityTiers,
   } as TradingPlan;
 }
+
+// Varios componentes lo piden a la vez al abrir la app: una sola consulta en vuelo (ver shareInFlight).
+export const getTradingPlan = shareInFlight(fetchTradingPlan);
 
 /**
  * trading_plan has a UNIQUE(user_id) constraint (added alongside this feature) — one

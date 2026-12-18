@@ -44,7 +44,9 @@ La app **no** está en la raíz: está en `trading-mind-coach/`. Todos los coman
 ├── .claude/                    ← agente `revisor`, skill `verify` y permisos compartidos (`settings.json`)
 ├── .mcp.json                   ← servidor `supabase-omega` (solo lectura, sección 5)
 ├── .github/workflows/ci.yml    ← CI: typecheck, lint, tests y build en cada PR
-├── docs/                       ← ESTADO_ACTUAL, FLUJO_DE_RAMAS, TESTING, OPERACIONES y CONEXIONES_MCP
+├── .github/dependabot.yml      ← PRs automáticos de dependencias a `desarrollo` (OPERACIONES §10)
+├── .github/ISSUE_TEMPLATE/     ← plantillas de issue: bug, funcionalidad y mantenimiento (sección 10)
+├── docs/                       ← ESTADO_ACTUAL, FLUJO_DE_RAMAS, TESTING, OPERACIONES, RUNBOOK_INCIDENTES, CONEXIONES_MCP y adr/ (decisiones)
 ├── *.jpg                       ← imágenes de referencia del diseño (no se usan en la app)
 └── trading-mind-coach/         ← la aplicación
     ├── package.json
@@ -74,7 +76,8 @@ La app **no** está en la raíz: está en `trading-mind-coach/`. Todos los coman
     │   ├── functions/          ← Edge Functions (Deno)
     │   │   ├── economic-calendar/
     │   │   └── _shared/        ← cors.ts
-    │   ├── sql/                ← scripts SQL con fecha (ver sección 6)
+    │   ├── migrations/         ← migraciones de la CLI (el esquema, ver sección 6)
+    │   ├── sql/                ← SQL aplicado a mano hasta el 11/12/2026 (historial congelado)
     │   └── *.sql               ← scripts SQL sueltos ya aplicados (históricos)
     └── .claude/
         └── CLAUDE_INSTRUCTIONS.md  ← guía de identidad visual (ver sección 8)
@@ -130,7 +133,7 @@ No existe `.env.example`. Las variables que usa el código son:
 
 | Variable | Dónde | Para qué |
 |---|---|---|
-| `VITE_SUPABASE_URL` | `trading-mind-coach/.env.local` y Vercel | URL del proyecto Supabase |
+| `VITE_SUPABASE_URL` | `trading-mind-coach/.env.local` y Vercel | URL del proyecto Supabase: Staging en `.env.local` y en Preview/Development de Vercel; Producción solo en Production |
 | `VITE_SUPABASE_ANON_KEY` | `trading-mind-coach/.env.local` y Vercel | Llave pública (anon) |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Secrets de las Edge Functions (los pone Supabase) | Solo en el servidor |
 
@@ -163,16 +166,17 @@ Cada colaborador necesita su propio `trading-mind-coach/.env.local` con las dos 
 
 ## 6. Base de datos: reglas
 
-Hoy **no** hay carpeta `supabase/migrations/` ni entorno de desarrollo separado: existe un solo proyecto de Supabase, que es **producción**, y los cambios de esquema se aplican a mano en el SQL Editor de Supabase. Por eso:
+Hay **dos** proyectos de Supabase (desde el 12/12/2026): **Producción** (`sesnlesjsosxfxuzcfng`, la usan `main` y los usuarios) y **Staging** (la usan los Preview de Vercel y `npm run dev`). Los cambios de esquema son **migraciones** de la CLI de Supabase en `trading-mind-coach/supabase/migrations/`, que se aplican primero en Staging y después en Producción. Pasos en [OPERACIONES §1 y §9](docs/OPERACIONES.md).
 
-1. Claude no ejecuta SQL que escriba, no usa el MCP de Supabase para escribir, no despliega Edge Functions y no cambia nada en el dashboard de Supabase, porque cualquier error ahí cae directo sobre los datos reales de los usuarios. Para cambios, solo escribe archivos. Sí puede **consultar** producción en solo lectura con el servidor `supabase-omega` (ver «Consultar Supabase y Vercel desde Claude Code» en la sección 5).
-2. Todo cambio de esquema (tablas, columnas, políticas RLS, funciones, triggers, buckets) se escribe como un archivo nuevo en `trading-mind-coach/supabase/sql/` con el nombre `AAAA-MM-DD-descripcion.sql`, con un comentario al inicio que explique en español qué hace y por qué.
-3. El SQL debe poder correrse más de una vez sin romper nada cuando sea posible (`if not exists`, `if exists`).
-4. El PR que trae un `.sql` lo dice claramente en la descripción ("**Toca la base de datos: sí**") y explica en qué orden se aplica respecto del merge.
-5. Claude revisa el SQL con cuidado y se recomienda que el otro colaborador también lo mire. Lo aplica en el SQL Editor quien abrió el PR (nunca Claude). Un PR cuyo código depende de un SQL no se mergea hasta que ese SQL esté aplicado.
-6. Toda tabla con datos de usuario tiene RLS activado y políticas que limitan cada fila a su dueño (`user_id = auth.uid()`). Si el cliente necesita escribir en una tabla, la política de `insert`/`update` tiene que existir (ver `supabase/fix_briefing_rls.sql` como ejemplo).
-7. Nunca borres tablas ni columnas con datos sin que Ricardo lo apruebe por escrito en la conversación, porque el borrado no se puede deshacer; prefiere renombrar o dejar de usar. Con una tabla o columna vacía basta revisarlo en el PR.
-8. Los Previews de Vercel probablemente usan la **misma base de producción**. Probar un Preview escribe datos reales: usa una cuenta de prueba.
+1. **Producción: Claude no escribe.** No ejecuta SQL que escriba, no corre `db push`/`migration repair` contra producción, no usa el MCP de Supabase para escribir y no cambia nada en el dashboard, porque un error ahí cae sobre los datos reales de los usuarios. `.claude/settings.json` prohíbe entero todo lo de la CLI que escribe en una base remota o cambia a cuál apunta la carpeta (`db push`, `db reset`, `db pull`, `db dump`, `migration up/down/repair`, `config`, `seed`, `link`), sea cual sea el ref. **Excepción (decisión de Ricardo, 12/12/2026):** Claude redespliega Edge Functions con `supabase functions deploy <nombre> --remote=sesnlesjsosxfxuzcfng --yes` ([OPERACIONES §4](docs/OPERACIONES.md)), solo con el código que ya está en `main`, porque un despliegue no toca datos y se deshace volviendo a desplegar la versión anterior. Sí puede **consultar** producción en solo lectura con el servidor `supabase-omega` (sección 5).
+2. **Staging: Claude sí aplica migraciones**, con confirmación (decisión de Ricardo, 12/12/2026): `supabase migration new`, `supabase db diff` y `bash scripts/supabase/push-staging.sh`, que trae el ref de Staging escrito adentro. `supabase db push` directo está prohibido porque, sin `--remote`, va al proyecto enlazado, que en otra computadora puede ser producción. Staging no tiene datos de usuarios y se puede rehacer desde las migraciones.
+3. **Todo cambio de esquema** (tablas, columnas, políticas RLS, funciones, triggers, buckets) es un archivo nuevo creado con `supabase migration new <descripcion>` (nombre `AAAAMMDDHHMMSS_descripcion.sql`), con un comentario al inicio en español que explique qué hace y por qué. Una migración ya aplicada en producción **no se edita**: se corrige con otra nueva. `supabase/sql/` queda congelado como historial de lo que se aplicó a mano hasta el 11/12/2026.
+4. **Que se pueda correr más de una vez** cuando sea posible (`if not exists`, `if exists`), y **compatible con el código que está en `main`**, porque producción recibe la migración antes que el código.
+5. **El CI arma la base desde cero** con todas las migraciones (job «Migraciones desde cero») y la compara con la foto de producción (`supabase/esquema/esquema-produccion.json`). Si una migración cambia el esquema a propósito, el mismo PR refresca la foto **desde Staging** después de aplicarla allí (los dos proyectos tienen el mismo esquema) y regenera los tipos ([OPERACIONES §1](docs/OPERACIONES.md)), así el CI queda en verde antes de tocar producción.
+6. **El PR que trae una migración** lo dice en la descripción ("**Toca la base de datos: sí**"), con qué archivo y en qué paso se aplica. Claude lo revisa con la revisión con contexto limpio (sección 13). Orden: Staging (Claude o quien abrió el PR) → foto y tipos → probar el Preview → `db push` a Producción → merge. A producción la empuja quien abrió el PR si es Ricardo; si el PR es del dueño, la empuja Ricardo (al dueño no se le piden comandos). Nunca Claude.
+7. Toda tabla con datos de usuario tiene RLS activado y políticas que limitan cada fila a su dueño (`user_id = auth.uid()`). Si el cliente necesita escribir en una tabla, la política de `insert`/`update` tiene que existir (ver `supabase/fix_briefing_rls.sql` como ejemplo).
+8. Nunca borres tablas ni columnas con datos sin que Ricardo lo apruebe por escrito en la conversación, porque el borrado no se puede deshacer; prefiere renombrar o dejar de usar. Con una tabla o columna vacía basta revisarlo en el PR.
+9. Probar un Preview escribe en **Staging**, no en producción. Staging se comparte entre los PRs abiertos de los dos: si una migración de un PR que se abandona ya está en Staging, avisa a quien te habla para deshacerla ([OPERACIONES §9](docs/OPERACIONES.md)).
 
 ## 7. Seguridad
 
@@ -188,7 +192,7 @@ Hoy **no** hay carpeta `supabase/migrations/` ni entorno de desarrollo separado:
 La guía completa está en `trading-mind-coach/.claude/CLAUDE_INSTRUCTIONS.md`. Úsala para todo lo visual. Los rangos y puntos de Virtus están en `src/lib/virtus.ts`.
 
 - Tipografías: **Cinzel** para títulos, insignias y textos del Coach; **Inter** para datos, tablas, botones y UI.
-- Colores: usa siempre las variables de `:root` en `src/styles.css` (`--bg-app`, `--bg-surface`, `--border-subtle`, `--text-primary`, `--text-muted`, `--accent-gold`, `--accent-bronze`, `--trade-bullish`, `--trade-bearish`, `--accent-sapphire`, `--accent-terracota`). No inventes colores sueltos.
+- Colores: usa siempre las variables de `:root` en `src/styles.css` (`--bg-app`, `--bg-surface`, `--border-subtle`, `--text-primary`, `--text-muted`, `--accent-gold`, `--accent-bronze`, `--trade-bullish`, `--trade-bearish`, `--accent-sapphire`, `--accent-terracota`). No inventes colores sueltos. Para **texto** con esos acentos usa su variante `-text` (`--trade-bearish-text`, `--trade-bullish-text`, `--accent-sapphire-text`, `--accent-bronze-text`, `--accent-terracota-text`): los acentos no llegan al contraste WCAG AA (4,5:1) sobre los fondos oscuros y quedan para fondos, bordes y gráficos. Lo comprueba `e2e/contraste.spec.ts`.
 - Nada de `<select>` genéricos en formularios: usa botones tipo "pill", toggles y selectores visuales.
 - Transiciones suaves (0.3s ease) en todo lo clickeable, skeletons mientras carga y "empty states" con mensaje en vez de pantallas vacías.
 
@@ -200,6 +204,7 @@ La guía completa está en `trading-mind-coach/.claude/CLAUDE_INSTRUCTIONS.md`. 
 - Estilos: agrega clases en `src/styles.css`. No agregues Tailwind, CSS-in-JS ni librerías de UI sin aprobación.
 - Textos de la interfaz: en **español**. Comentarios del código: en español, explicando el *porqué*.
 - Nuevas páginas: regístralas en `src/App.tsx` con `lazy()` y en el menú de `MainLayout` si corresponde.
+- Modales: usa el hook `useDialog` (`src/hooks/useDialog.ts`) y pon en el panel `role="dialog"`, `aria-modal="true"`, un nombre (`aria-labelledby` o `aria-label`) y `tabIndex={-1}`, para que se puedan usar con teclado (foco adentro, Tab atrapado, Escape y foco de vuelta). Lo comprueba `e2e/teclado.spec.ts`.
 - TDD: toda lógica nueva o corregida empieza por un test que falla (sección 16).
 - Prettier se aplica solo a los archivos que tocas (`npm run format -- <archivo>`), nunca a todo el proyecto: generaría conflictos con el trabajo del otro.
 
@@ -224,6 +229,7 @@ Al empezar una sesión, revisa quién está trabajando con `git config user.emai
 
 - Habla en **español simple, sin jerga**. Si tienes que usar una palabra técnica, explícala en una frase.
 - **Encárgate tú de todo Git**: actualizar `desarrollo`, crear la rama, commits, push, abrir el PR y hacer el merge cuando él lo pida. Nunca le pidas que ejecute comandos, que resuelva conflictos ni que lea código.
+- **Issues** (sección 10): cuando te pida algo o te cuente un bug, busca si ya hay un issue; si no, créalo tú con la plantilla que corresponde y con sus palabras, asígnaselo y pásale el link. No le pidas que llene plantillas. Antes de tomar un issue, mira que no esté asignado a Ricardo.
 - Antes de programar, cuéntale en 2 o 3 frases qué vas a hacer y cómo se va a ver, y espera su "ok".
 - Al terminar, dale: el link del PR, el link del Preview de Vercel (aparece en el PR unos minutos después) y una lista corta de **qué probar y cómo**, paso a paso.
 - **Merge**: cuando él diga que el Preview se ve bien y pida mergear, hazlo tú: a `desarrollo` con squash (`gh pr merge <número> --squash --delete-branch`), siempre que `npm run build` haya pasado y la rama esté al día con `desarrollo`. Para publicar en producción (`desarrollo` → `main`), explícale que eso publica también el trabajo de Ricardo y sugiérele avisarle antes (sección 10).
@@ -258,11 +264,21 @@ Los dos están haciendo cambios **en paralelo**, así que `desarrollo` cambia se
 2. **Cuéntale a quien te habla qué cambió**: resumen corto (en español simple si es el dueño) de los PRs que el otro mergeó desde la última vez, para que nadie trabaje sobre algo que ya cambió o que ya está hecho.
 3. **Antes de abrir un PR y antes de mergear**: vuelve a `git fetch origin`. Si `desarrollo` avanzó, tráelo a tu rama con `git merge origin/desarrollo`, vuelve a correr `npm run build` y, si algo del otro cambió cómo funciona tu parte, avisa.
 4. **Si tienes cambios sin guardar** cuando aparecen cambios nuevos, primero haz commit en tu rama y después trae `desarrollo`. Nunca descartes trabajo local para poder actualizar.
-5. **Si el otro cambió algo de la base de datos** (un `.sql` nuevo en `supabase/sql/`), avisa a quien te habla: puede que la app necesite ese SQL aplicado para funcionar.
+5. **Si el otro cambió algo de la base de datos** (una migración nueva en `supabase/migrations/`), avisa a quien te habla: puede que la app necesite ese SQL aplicado para funcionar.
+
+### Issues: la lista de pendientes
+
+Los pendientes viven en los [issues de GitHub](https://github.com/juanpablotortolero-spec/Omega-Trading-Coach/issues) desde el 18/12/2026 (decisión de Ricardo). Por qué: es una sola lista que ven los dos y sus sesiones de Claude, el dueño puede reportar un bug desde la web o el celular sin pasar por Ricardo, y cada bug queda unido al PR que lo corrige (lo que necesita `/eval-builder`, paso 3 del ciclo).
+
+- **Un issue por tarea**, con una de las tres plantillas, que pone su etiqueta: `bug` (algo no funciona), `funcionalidad` (algo nuevo o distinto que el usuario ve) o `mantenimiento` (trabajo técnico sin cambio visible: monitoreo, backups, dependencias, deuda técnica, rendimiento). Lo que se arregla en unos 5 minutos no necesita issue.
+- **Cada uno se asigna su issue** antes de empezar, para que el otro sepa que ya está tomado. No trabajes un issue asignado al otro.
+- **El PR lo nombra con «Closes #N»** en el cuerpo y en el mensaje de al menos un commit. Por qué los dos: la rama por defecto del repo es `main`, así que GitHub no cierra el issue al mergear en `desarrollo`; con el squash el mensaje de los commits pasa al commit de `desarrollo`, y el issue se cierra solo cuando ese commit llega a `main`. Así, **issue cerrado = ya está en producción**.
+- **Bug → PR «Corregir …»** con «Closes #N» e «Introducido en #N» (paso 3 del ciclo).
+- **`docs/ESTADO_ACTUAL.md` sigue siendo el estado** (qué se hizo, qué se comprobó, qué decisiones hay); los issues son la lista de lo que falta. No copies uno en el otro: el bloque del PR menciona el issue y listo.
 
 ### Ciclo de cada tarea
 
-1. **Leer el estado**: el resumen y el último bloque de [`docs/ESTADO_ACTUAL.md`](docs/ESTADO_ACTUAL.md).
+1. **Leer el estado**: el resumen y el último bloque de [`docs/ESTADO_ACTUAL.md`](docs/ESTADO_ACTUAL.md). **Elegir el issue** y asignártelo (o crearlo con su plantilla), salvo que sea un arreglo de 5 minutos.
 2. **Sincronizar** (siempre, ver arriba) y **crear una rama nueva desde `desarrollo`**, en minúsculas y con guiones:
    - `feature/<descripcion>` para funcionalidades nuevas (ej. `feature/filtro-por-simbolo`)
    - `fix/<descripcion>` para corregir errores (ej. `fix/capturas-journal`)
@@ -270,6 +286,7 @@ Los dos están haciendo cambios **en paralelo**, así que `desarrollo` cambia se
    - `db/<descripcion>` si el cambio es solo SQL
    - En los hilos de Proyectos de Claude la rama la asigna el sistema (`claude/…`): úsala, pero créala igual desde `origin/desarrollo`.
 3. **Trabajar con commits pequeños** y mensajes claros en español, en infinitivo (ej. "Agregar filtro por símbolo en Historial").
+   - Un PR que corrige un bug se titula **«Corregir …»** (ej. "Corregir capturas del journal") y su cuerpo dice **«Introducido en #N»** con el PR que trajo el bug (o «Introducido en: desconocido» si no se encuentra). Por qué: `/eval-builder` de Claude Code mide qué bugs reales se le escapan a `/code-review` usando los PRs que los introdujeron, y necesita unos 20 casos para dar una nota estable (decisión de Ricardo, 17/12/2026).
 4. **Verificar** (sección 13): typecheck, lint, tests y build desde `trading-mind-coach/`.
 5. **Push y PR contra `desarrollo`**, abierto como **borrador** hasta que la verificación pase. Cuerpo del PR en español (simple si es el dueño):
    - **Qué cambió**, visto desde el usuario
@@ -278,6 +295,8 @@ Los dos están haciendo cambios **en paralelo**, así que `desarrollo` cambia se
    - **Comandos ejecutados** y su resultado real
    - **No ejecutado** y por qué (nunca simular un resultado)
    - **Riesgos** y **Revisión** (hallazgos de la revisión de la sección 13)
+   - **Closes #N** con el issue que resuelve (ver «Issues: la lista de pendientes»)
+   - **Introducido en #N**, solo si el PR corrige un bug (ver paso 3)
 6. **Revisar y pasar a "listo"**: revisión de código según [`REVIEW.md`](REVIEW.md); con hallazgos corregidos o anotados, el PR pasa de borrador a listo.
 7. **Probar el Preview** del PR: lo prueba quien lo abrió. Si afecta algo que el otro está trabajando, avísale.
 8. **Merge a `desarrollo`**: lo hace **quien abrió el PR** (o su Claude, cuando lo pida), con "Squash and merge", con la rama al día con `desarrollo`. Después se borra la rama.
@@ -332,7 +351,7 @@ Merge con squash y borrando la rama: `gh pr merge <número> --squash --delete-br
 
 Detente y pide confirmación si la tarea:
 
-- Toca la base de datos, las políticas RLS, las Edge Functions o la autenticación
+- Toca la base de datos de producción, las políticas RLS, las Edge Functions o la autenticación
 - Modifica más de 5 archivos, o archivos que no tienen relación con la tarea
 - Requiere instalar una librería nueva
 - Implica borrar código, archivos o datos existentes
@@ -347,7 +366,7 @@ La verificación se hace una vez, al final del cambio, no después de cada edici
 2. **Comprobaciones**: `npm run typecheck`, `npm run lint` (0 errores), `npm test` y `npm run build`. Las mismas corre el CI en cada PR; un PR con el CI en rojo no se mergea.
 3. **Revisión de código** del diff del PR con las reglas de [`REVIEW.md`](REVIEW.md) (en Claude Code, `/code-review`). Los hallazgos se corrigen o se anotan en la sección "Revisión" del cuerpo del PR.
 4. **Revisión con contexto limpio** si el cambio toca SQL, políticas RLS, Storage, Edge Functions, autenticación, puntos Virtus/medallas o el cálculo de P&L. En esos casos un error cae sobre datos reales y quien escribió el cambio tiende a no ver sus propios supuestos, así que la revisión la hace un subagente que solo ve el diff y el código conectado (en local, el agente `revisor`; en un hilo de Proyectos, la herramienta Agent con las reglas de `.claude/agents/revisor.md`). En el PR #14 esa revisión encontró seis fallos que la sesión principal no había visto. Una sola pasada sobre el diff final basta.
-5. **Ver la app** si el cambio es visual: `npm run dev` usa la base de **producción**; hazlo solo con una cuenta de prueba y sin crear datos reales, o deja la prueba para el Preview.
+5. **Ver la app** si el cambio es visual: con `.env.local` apuntando a Staging, `npm run dev` no toca producción; usa una cuenta de prueba de Staging o deja la prueba para el Preview.
 
 **No simular resultados**, porque el PR es lo único que el otro lee antes de mergear. Lo que no se pudo ejecutar se escribe como **no ejecutado** con el motivo. Un fallo se lee y se corrige; no se reintenta hasta que pase.
 
@@ -374,6 +393,7 @@ Lo eligen las personas al abrir la sesión. Como referencia: Sonnet para documen
 - [`docs/ESTADO_ACTUAL.md`](docs/ESTADO_ACTUAL.md) es el **único estado vivo**: un resumen vigente y un bloque corto por PR, el más nuevo arriba.
 - Al empezar: leer el resumen y el último bloque. Al cerrar una tarea: agregar su bloque **en el mismo PR** con fecha, quién (dueño o Ricardo), rama, qué cambió, qué se comprobó **[C]**, qué quedó pendiente o no se ejecutó **[P]**, riesgos y el siguiente paso. Si dos PRs chocan en ese archivo, se conservan los dos bloques.
 - Cuando haya más de unos ocho bloques, mover los más viejos, sin cambiarlos, a `docs/historial/ESTADO_ACTUAL_HISTORIAL.md`.
+- **Decisiones (ADR):** una decisión difícil de deshacer o que se va a cuestionar después (elegir o dejar un servicio, quitar una funcionalidad, cambiar cómo se guardan los datos o el flujo de trabajo) se escribe como ADR en [`docs/adr/`](docs/adr/README.md), en el mismo PR. Antes de proponer deshacer algo, revisar si tiene ADR.
 - `REVIEW.md` crece solo con reglas que salieron de errores reales repetidos en dos o más PRs.
 - La memoria de Claude guarda preferencias de trabajo, nunca estado técnico del proyecto: eso va en `docs/ESTADO_ACTUAL.md`.
 

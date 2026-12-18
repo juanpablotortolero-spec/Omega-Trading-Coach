@@ -9,9 +9,92 @@
 ## Resumen vigente (7 de diciembre de 2026)
 
 - **Ramas.** `main` es Production (Vercel). `desarrollo` es la rama de integración: cada trabajo va en su propia rama desde `desarrollo` y vuelve por PR; `desarrollo` pasa a `main` por PR ([flujo](FLUJO_DE_RAMAS.md)).
-- **Base de datos.** Un solo proyecto de Supabase (producción). Los cambios de esquema se escriben en `trading-mind-coach/supabase/sql/` y se aplican a mano. **[P]** No hay registro aquí de qué scripts de `supabase/sql/` ya están aplicados: anotarlo en cada bloque desde ahora.
-- **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (111 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
-- **Pendientes conocidos.** **[P]** Comando de despliegue de Edge Functions sin documentar ([OPERACIONES §4](OPERACIONES.md)).
+- **Base de datos.** Pasando a dos proyectos de Supabase (Staging y Producción) con migraciones de la CLI en `trading-mind-coach/supabase/migrations/` ([OPERACIONES §1 y §9](OPERACIONES.md)). Staging (`hrvgmdsmymrpdizsnwan`) tiene el esquema de producción desde el 12/12/2026; los Previews lo usan cuando estén las variables de Vercel. Hasta el 11/12/2026 los cambios se escribían en `supabase/sql/` y se aplicaban a mano. **[P]** No hay registro aquí de qué scripts de `supabase/sql/` ya están aplicados: anotarlo en cada bloque desde ahora.
+- **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (121 tests de `src/lib/` con `node --test`) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
+- **Pendientes conocidos.** Ninguno de operaciones: el despliegue de Edge Functions ya está en [OPERACIONES §4](OPERACIONES.md).
+- **Pendientes.** Desde el 18/12/2026 la lista de lo que falta vive en los [issues de GitHub](https://github.com/juanpablotortolero-spec/Omega-Trading-Coach/issues) (etiquetas `bug`, `funcionalidad` y `mantenimiento`; reglas en CLAUDE.md §10, «Issues: la lista de pendientes»). Este archivo sigue siendo el estado: qué se hizo, qué se comprobó y qué se decidió.
+- **Prácticas profesionales pendientes, en orden** (acordadas con Ricardo el 12/12/2026; los backups con restauración probada quedan fuera por ahora). Hecho: Staging y migraciones (PR #47), runbook de incidentes y Dependabot (PR #49), accesibilidad (PRs #50, #51 y #52), ADR ([`adr/`](adr/README.md)). Sigue:
+  1. Prueba de carga medida (50 usuarios, p95 281 ms, 0 % fallos; falta repetirla con datos realistas); los SLO, después de Sentry (los mide Sentry). Feature flags: pospuestos hasta abrir Omega al público (decisión de Ricardo, 17/12/2026), cuando haya usuarios a quienes probarles algo; la opción preferida entonces es una tabla `feature_flags` en Supabase.
+  2. Sentry y PostHog, con el monitoreo de disponibilidad (uptime) de Sentry. Al final de la lista por decisión de Ricardo (17/12/2026): eligió no montar UptimeRobot ni un cron de GitHub Actions y esperar a Sentry.
+
+## Trabajar con issues de GitHub (18 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-c8tcpa` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Decisión.** Ricardo eligió llevar los pendientes en issues de GitHub, con tres etiquetas: `bug`, `funcionalidad` y `mantenimiento` (trabajo técnico sin cambio visible).
+- **[C] Cambios.** `.github/ISSUE_TEMPLATE/` con tres plantillas de formulario (cada una pone su etiqueta) y `config.yml` sin issues en blanco. CLAUDE.md §10 «Issues: la lista de pendientes» (un issue por tarea salvo arreglos de 5 minutos, cada uno se asigna el suyo, «Closes #N» en el PR y en un commit, bug → «Corregir …») y §9 (el Claude del dueño crea los issues por él). Resumen de este archivo apunta a los issues.
+- **[C] En GitHub.** Etiquetas `funcionalidad` y `mantenimiento` creadas; `bug` con descripción en español. Las etiquetas por defecto (`enhancement`, `documentation`…) quedan, sin uso. Issues de lo pendiente: #56 feature flags y #57 backups (antes de abrir al público), #58 Sentry, #59 uptime, #60 PostHog, #61 SLO (al final), #62 segunda consulta del Manual al abrir y #63 prueba de carga con datos realistas.
+- **[C] Anotado.** La rama por defecto es `main`: un issue se cierra cuando el commit con «Closes #N» llega a `main` (issue cerrado = en producción), no al mergear en `desarrollo`.
+- **[P] No ejecutado.** Comprobaciones de la app: el PR solo cambia documentación y plantillas.
+
+## Juntar consultas repetidas del Dashboard (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Decisión.** Ricardo pospuso los feature flags hasta abrir el proyecto al público y eligió seguir con esta mejora.
+- **[C] Cambios.** `src/lib/shareInFlight.ts`: junta los pedidos simultáneos con la misma clave en una sola consulta y la olvida al terminar (no es caché: no devuelve datos viejos). Lo usan `getTradingPlan` y `getTodayBriefingAckStatus`. `carga/apertura.js` deja de simular esas repeticiones.
+- **[C] Tests (TDD).** `shareInFlight.test.ts` (5 tests) y `e2e/consultas-dashboard.spec.ts` fallaron primero (3 pedidos de `trading_plan`) y pasan con el cambio. Al abrir el Dashboard: 29 → 27 consultas.
+- **[C] Corrección.** El hallazgo del PR #54 («`trading_plan` 4 veces») contaba pedidos de la página anterior; eran 3.
+- **[P] Siguiente.** Sacar la segunda consulta de `trading_plan` haría falta pasar el plan de la puerta a las páginas (cambio más grande, sin urgencia con p95 de 281 ms).
+
+## Prueba de carga con k6 (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Decisión.** Ricardo eligió la prueba de carga antes que los feature flags.
+- **[C] Cambios.** `trading-mind-coach/carga/apertura.js` (k6): las 29 consultas del Dashboard por usuario virtual, escalones de 10, 25 y 50 usuarios, metas de p95 < 1,5 s y < 1 % de fallos, y se niega a correr con el ref de producción. TESTING («Prueba de carga») y PIRAMIDE_TESTING al día (la fila «Carga» pasa de «No se hará» a «Script listo»).
+- **[C] Comprobado.** Con k6 1.8.3 contra un servidor falso local: perfil `humo` 100 % 2xx; con la URL de producción falla en `setup`.
+- **[C] Corrida en Staging (Ricardo, 17/12/2026).** Perfil `apertura`, hasta 50 usuarios, 6 min: 28.131 consultas, p95 281 ms, p90 261 ms, máx. 1,72 s, 0 % de fallos; las tres metas pasaron. La cuenta de prueba no tenía datos, así que no mide consultas pesadas.
+- **[P] Pendiente.** Repetir con una cuenta de prueba con datos realistas (o con 100 usuarios para buscar el límite).
+- **[P] Anotado.** El Dashboard pide `trading_plan` 4 veces y `omega_briefings`/`weekly_missions` 2 veces al abrir: mejora de rendimiento para después, medida con esta prueba.
+
+## Registro de decisiones (ADR) (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** `docs/adr/` con README (cuándo y cómo escribir uno, índice), plantilla y 9 ADR de decisiones ya tomadas: 0001 usar ADR, 0002 Coach sin IA, 0003 sin brokers, 0004 «hoy» = hora del dispositivo, 0005 rama `desarrollo`, 0006 Staging y migraciones, 0007 TDD, 0008 sin backups propios por ahora, 0009 Sentry al final. Ricardo completó los motivos que faltaban: la IA se quitó por el costo de la API, los brokers porque su API no conecta con cuentas de prop firm, y los backups esperan a abrir el proyecto al público. CLAUDE.md §3 y §15 apuntan a `docs/adr/`.
+- **[P] No ejecutado.** Comprobaciones de la app: el PR solo cambia documentación.
+- **[P] Siguiente.** Prueba de carga o feature flags. Antes de abrir Omega al público: copias de seguridad con restauración probada (ADR 0008).
+
+## Accesibilidad, PR 3 de 3: teclado y modales (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Hallazgo que cambió el alcance.** Los «33 `div` con `onClick`» del PR 1 eran casi todos fondos de modal (clic afuera para cerrar) y el `stopPropagation` de sus paneles: no hacía falta convertirlos en botones, porque cada modal ya tiene su botón ✕. Las 9 reglas `outline: none` tienen un estilo de foco que las reemplaza (lo comprueba el test nuevo). Lo que faltaba de verdad era el comportamiento de diálogo: ningún modal tenía `role="dialog"`, el foco no entraba al abrir, Tab se escapaba a la página de atrás y al cerrar el foco no volvía.
+- **[C] Cambios.** Hook `src/hooks/useDialog.ts` (foco al abrir, Tab y Shift+Tab atrapados en el panel, Escape cierra, foco de vuelta a quien abrió) con la lógica pura en `src/lib/focusTrap.ts`. Aplicado a los 16 modales de información y recaps, al calendario de briefings, al carrusel de bienvenida, al check-in pre-sesión (Escape cierra solo en el check-in, no en el Briefing obligatorio), al quiz post-sesión y a la intervención de Ataraxia (`alertdialog`, sin Escape: exige el acuse). Los paneles llevan `role="dialog"`, `aria-modal` y su título como nombre. Se quitaron los `useEffect` de Escape repetidos en cada modal.
+- **[C] Tests (TDD).** `src/lib/focusTrap.test.ts` y `e2e/teclado.spec.ts` (foco visible al recorrer 4 pantallas con Tab; un modal recibe el foco, lo retiene y lo devuelve con Escape). El test del modal falló primero (no había `role="dialog"`). typecheck, lint (0 errores, 11 avisos previos), 121 tests unitarios, build y los 25 E2E en verde.
+- **[P] Siguiente.** Con esto termina la accesibilidad. Revisión manual con lector de pantalla no hecha. Sigue la prueba de carga, feature flags, ADR y SLO.
+
+## Accesibilidad, PR 2 de 3: contraste de los colores de texto (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** Variantes de texto en `:root`: `--trade-bullish-text` #608E83, `--trade-bearish-text` #C46C68, `--accent-sapphire-text` #638BA6, `--accent-bronze-text` #A27E5C y `--accent-terracota-text` #D16630 (mismo tono, más claro; 4,7-5,3:1 sobre los dos fondos). Las 43 reglas `color:` de `styles.css` que usaban esos acentos (incluidas `.bullish`/`.bearish` del P&L), la letra del medidor de Juego A/B/C y los nombres de las zonas del modal de Ataraxia pasan a la variante. Fondos, bordes, gráficos y el export del journal no cambian. CLAUDE.md §8 lo dice.
+- **[C] Tests (TDD).** `src/lib/contrast.ts` (fórmula de WCAG) con 6 tests; `e2e/contraste.spec.ts` falló primero (variantes sin definir) y pasa con ellas.
+- **[P] Siguiente.** PR 3: teclado (33 `div` con `onClick` y 9 `outline: none`).
+
+## Accesibilidad, PR 1 de 3: axe en los E2E (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Decisión.** Ricardo eligió el plan completo en 3 PRs: (1) axe en los E2E y sus arreglos, (2) colores de texto con contraste AA, (3) teclado (divs clicables y foco visible). Aprobó la dependencia de desarrollo `@axe-core/playwright` (CLAUDE.md §12).
+- **[C] Cambios.** `e2e/accesibilidad.spec.ts` (13 tests: login y 12 pantallas, falla con fallos `serious`/`critical` de WCAG 2.1 A/AA). Con TDD: el test falló primero en Manual Operativo (4 campos de calidad sin etiqueta) y Estadísticas (`aria-label` del filtro sin el texto visible); los dos arreglados. TESTING.md («Accesibilidad», con el contraste medido de la paleta) y PIRAMIDE_TESTING al día.
+- **[P] Siguiente.** PR 2: variantes de texto más claras para `--trade-bearish`, `--trade-bullish`, `--accent-sapphire` y `--accent-bronze` (hoy entre 2,3 y 3,6:1 sobre las tarjetas; AA pide 4,5). Después, PR 3: teclado.
+
+## Runbook de incidentes y Dependabot (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gcq0ar` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** La lista de prácticas pendientes queda escrita en el resumen. Sentry y PostHog pasan al final, y el uptime va con ellos: Ricardo eligió esperar al monitor de Sentry (plan gratis: 1 monitor cada 60 s, avisos por correo, un solo usuario) en vez de UptimeRobot o un cron de Actions. Nuevo `docs/RUNBOOK_INCIDENTES.md` (gravedad, volver atrás en Vercel, qué hacer según el síntoma, hotfix y registro del incidente); OPERACIONES §3 apunta a él. Nuevo `.github/dependabot.yml`: npm de `trading-mind-coach/` semanal y GitHub Actions mensual, a `desarrollo`, menores y parches agrupados, 7 días de espera por versión nueva. OPERACIONES §10, FLUJO_DE_RAMAS y CLAUDE.md §3 al día. No toca la app ni la base.
+- **[P] Falta (dueño, administrador del repo).** Activar *Dependabot alerts* y *Dependabot security updates* en Settings → Code security; sin eso solo llegan las actualizaciones de versión. Los PRs de seguridad irán contra `main` (hotfix).
+- **Riesgos.** Los primeros PRs de Dependabot pueden ser varios a la vez (tope de 3 de npm y 2 de acciones): mergear uno a la vez.
+- **[P] Siguiente.** Accesibilidad.
+
+## Convención para PRs de corrección (17 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-3wh1cp` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** CLAUDE.md §10 (pasos 3 y 5): un PR que corrige un bug se titula «Corregir …» y dice «Introducido en #N» en su cuerpo. Solo documentación.
+- **[C] Decisión.** Ricardo revisó `/eval-builder` y `/claude-api build-eval`/`hillclimb` (17/12/2026). Por ahora no se usan: Omega ya no usa IA, y el historial tiene un solo PR de corrección cuando `/eval-builder` pide unos 20. La convención sirve para juntar esos casos.
+- **[P] Siguiente.** Con unos 20 PRs «Introducido en #N», probar `/eval-builder` en local (suscripción sin `ANTHROPIC_API_KEY`, Claude Code v2.1.346 o más nuevo, Git Bash en Windows) y llevar sus reglas a REVIEW.md.
+
+## Staging y migraciones de Supabase (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-echdgz` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** `supabase/migrations/` con la base `20261212000000_esquema_base.sql` (`supabase db dump` de producción) y `20261212000001_auth_storage_realtime.sql` (buckets, políticas de `storage.objects`, Realtime y trigger de `auth.users`, que el dump no saca). Scripts `scripts/supabase/montar-staging.ps1` (montaje único) y `push-staging.sh` (único camino de Claude para `db push`, con el ref de Staging fijo). Job de CI «Migraciones desde cero» (CLI 3.6.0) que compara la base de las migraciones con la foto: columnas, restricciones, políticas con sus condiciones, funciones con `SECURITY DEFINER`/`search_path`/permisos, triggers, buckets, permisos de tablas y Realtime (`supabase/tests/compararEsquema.mjs`, 7 tests). `.claude/settings.json` prohíbe entero lo que escribe en una base remota o cambia el enlace. CLAUDE.md §6, REVIEW.md, OPERACIONES §1/§2/§5/§9, FLUJO_DE_RAMAS y TESTING al día.
+- **[C] Hecho por Ricardo (12/12/2026).** Proyecto `omega-staging` (`hrvgmdsmymrpdizsnwan`) creado; el script aplicó las dos migraciones en Staging, desplegó `economic-calendar` allí, marcó `20261212000000` y `20261212000001` como aplicadas en producción con `migration repair` y enlazó la carpeta a Staging.
+- **[C] Comprobado.** El job «Migraciones desde cero» pasó en el commit 97e7353 (comparación por nombres). La migración `…000001` corre dos veces sin error. Revisión con contexto limpio hecha; sus hallazgos de permisos, orden de pasos y comparación están corregidos en este PR.
+- **[C] Hallazgo del CI.** Con la comparación completa, el job encontró que la base de las migraciones (y por lo tanto Staging) le daba EXECUTE a `anon` en 13 funciones que en producción no lo tienen (entre ellas `apply_funding_account_pnl` y `apply_mission_progress`), por los privilegios por defecto de Supabase que el dump no revierte. Lo corrige `20261212204500_permisos_funciones_como_produccion.sql` (en producción no cambia nada).
+- **[P] Falta.** Aplicar `20261212204500` en Staging y en producción (`db push`; en producción confirma además que el `repair` quedó bien). `.env.local` de cada colaborador (OPERACIONES §9). Auth de Staging y variables de Vercel (Production → producción; Preview y Development → Staging) hechas por Ricardo el 13/12/2026. Que el job pase con la comparación completa. Probar el Preview con una cuenta de prueba de Staging.
+- **Riesgos.** Si `migration repair` no hubiera quedado en producción, el primer `db push` intentaría recrear el esquema: confirmar con `supabase migration list --remote=sesnlesjsosxfxuzcfng` (OPERACIONES §9). Staging se pausa tras una semana sin uso.
+- **[P] Siguiente.** Fase 2 opcional: GitHub Action que empuja migraciones a Staging al mergear en `desarrollo`; armar los tests de RLS desde las migraciones en vez de la foto. Después, Sentry.
+
+## Documentar el despliegue de `economic-calendar` (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-0b5u58` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Cambios.** OPERACIONES §4 trae el comando exacto (`supabase functions deploy economic-calendar --remote=sesnlesjsosxfxuzcfng --yes` desde `trading-mind-coach/`, con `main` al día), quién lo corre y cómo comprobarlo. CLAUDE.md §6 permite que Claude redespliegue Edge Functions.
+- **[C] Desplegado.** Claude desplegó `economic-calendar` el 12/12/2026 con el código de `main` (PR 36, `feedCache.ts`), con la CLI 3.6.0 instalada por Scoop y el login de Ricardo; no hizo falta Docker. Comprobado: OPTIONS responde 200 y un POST sin sesión responde 401 «No autenticado.». `.claude/settings.json` ahora permite `supabase functions deploy` (con confirmación) y sigue prohibiendo `db`, `migration`, `secrets`, `functions delete`, `link`, `projects` y `storage`.
+- **[P] Siguiente.** Abrir el calendario del Dashboard en producción con una cuenta de prueba.
 
 ## Separar api.ts en módulos por tema (12 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-gct8p4` desde `desarrollo`, PR contra `desarrollo`)
 

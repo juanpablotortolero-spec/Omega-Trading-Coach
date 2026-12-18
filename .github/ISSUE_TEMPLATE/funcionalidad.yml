@@ -1,0 +1,26 @@
+name: Funcionalidad
+description: Algo nuevo, o un cambio, que el usuario va a ver en la app.
+labels: ["funcionalidad"]
+body:
+  - type: textarea
+    id: que-quieres
+    attributes:
+      label: Qué quieres
+      description: Lo que el usuario podría hacer o ver cuando esté hecho.
+      placeholder: "Ej.: filtrar el Historial por símbolo (NQ, ES, MNQ, MES)."
+    validations:
+      required: true
+  - type: textarea
+    id: para-que
+    attributes:
+      label: Para qué
+      description: El problema que resuelve. Ayuda a decidir la mejor forma de hacerlo.
+      placeholder: "Ej.: opero NQ y ES y quiero ver en cuál rompo más el plan."
+    validations:
+      required: true
+  - type: textarea
+    id: como-saber-que-esta-listo
+    attributes:
+      label: Cómo saber que está listo (opcional)
+      description: Lo que tendrías que poder comprobar en el Preview.
+      placeholder: "Ej.: elijo NQ y solo veo días con operaciones de NQ; el P&L del mes cambia con el filtro."

@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
+import { useDialog } from '../hooks/useDialog';
 import { rankPenaltyMultiplier, stageBadges } from '../lib/virtus';
 
 type VirtusPointRule = { points: number; label: string };
@@ -28,21 +29,22 @@ const pillars = [
   {
     name: 'Miedo/Indisciplina',
     range: '0% – 35%',
-    color: '#8B3A36',
+    // Variantes de texto de la paleta (contraste AA): el nombre se lee sobre el modal.
+    color: 'var(--trade-bearish-text)',
     description:
       'Caos y Tilt. Dominan el FOMO, la venganza o las decisiones fuera de tu plan. En esta zona, tus penalizaciones de Virtus se multiplican ×1.5 — los errores cometidos en Tilt cuestan más caro.',
   },
   {
     name: 'Atlas',
     range: '36% – 74%',
-    color: '#8A6B4E',
+    color: 'var(--accent-bronze-text)',
     description:
       'Fricción y lucha. Hay dudas y aciertos mezclados con errores — estás sosteniendo el peso, pero sin fluidez. Aquí no hay bonos ni castigos extra: tus puntos Virtus se registran a valor normal.',
   },
   {
     name: 'Ataraxia',
     range: '75% – 100%',
-    color: '#4A6B82',
+    color: 'var(--accent-sapphire-text)',
     description:
       'Mente fría y ejecución mecánica. Sostener esta zona 3 sesiones seguidas activa una Racha de Flujo: todos tus puntos Virtus positivos de esa sesión suman +20%.',
   },
@@ -59,14 +61,8 @@ function ProgressInfoModal({
   virtusTotal?: number;
   areteScore?: number | null;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [open, onClose]);
+  const titleId = useId();
+  const panelRef = useDialog(open, onClose);
 
   // Congela el scroll del fondo mientras el modal está abierto; lo restaura
   // exactamente como estaba en cuanto se cierra.
@@ -93,9 +89,16 @@ function ProgressInfoModal({
 
   return (
     <div className="info-modal-backdrop" onClick={onClose}>
-      <div className="info-modal-panel" onClick={(event) => event.stopPropagation()}>
+      <div className="info-modal-panel"
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="info-modal-header">
-          <h2>Cómo funciona tu progreso</h2>
+          <h2 id={titleId}>Cómo funciona tu progreso</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar">
             ✕
           </button>

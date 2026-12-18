@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
+import { useDialog } from '../hooks/useDialog';
 import type { HeadCoachAuditLike } from '../lib/omegaCoachTemplates';
 import AtaraxiaBar from './AtaraxiaBar';
 import OmegaMark from './OmegaMark';
@@ -18,14 +19,8 @@ function SessionSealedModal({
   negatives: string[];
   audit: HeadCoachAuditLike | null;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [open, onClose]);
+  const titleId = useId();
+  const panelRef = useDialog(open, onClose);
 
   // Congela el scroll del fondo mientras el modal está abierto — mismo
   // patrón que ProgressInfoModal.
@@ -42,9 +37,16 @@ function SessionSealedModal({
 
   return (
     <div className="info-modal-backdrop" onClick={onClose}>
-      <div className="info-modal-panel" onClick={(event) => event.stopPropagation()}>
+      <div className="info-modal-panel"
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="info-modal-header">
-          <h2>Tu sesión ha terminado</h2>
+          <h2 id={titleId}>Tu sesión ha terminado</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar">
             ✕
           </button>

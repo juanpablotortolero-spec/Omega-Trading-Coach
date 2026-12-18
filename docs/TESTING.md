@@ -122,18 +122,57 @@ Con la foto del 12/12/2026 los tests de estos hallazgos pasaron de PENDIENTE a c
 | `04` | Quien recibe una solicitud puede cambiar `from_user` al responderla. | Lo mismo: una amistad aceptada con un tercero que no la pidió. |
 | `02` | La política de `operations` solo mira `user_id`, no de quién es el journal. | Alguien puede colgar una operación suya del journal de otro; quien reciba ese journal compartido la ve. |
 
+## Migraciones desde cero (job «migraciones» del CI)
+
+Levanta el Postgres local de la CLI de Supabase (`supabase db start`, misma imagen que Supabase), que aplica todas las migraciones de `supabase/migrations/` en orden. Después corre [`exportar-esquema.sql`](../trading-mind-coach/supabase/diagnostico/exportar-esquema.sql) sobre esa base y [`compararEsquema.mjs`](../trading-mind-coach/supabase/tests/compararEsquema.mjs) la compara con la foto de producción: columnas, RLS, políticas (public y Storage), funciones, triggers, buckets y Realtime. Si algo falta o sobra, el job falla y lo lista. Tests de la comparación: `node --test supabase/tests/compararEsquema.test.mjs`.
+
 ## Tests E2E con Playwright (paso 9)
 
 Recorren la app en un Chromium real, como un usuario, **sin tocar Supabase**.
 
 - **Cómo.** `playwright.config.ts` construye la app con `VITE_SUPABASE_URL=http://supabase.test` en `dist-e2e/` y la sirve en el puerto 4174. Cada test crea un `SupabaseFalso` (`e2e/supabaseFalso.ts`) que intercepta esas peticiones con `page.route`: login, tablas (filtros `eq`, `is`, `in`, `gt/gte/lt/lte`, orden y límite), RPC, Storage y Realtime responden desde una memoria del test. Lo que la app escribe queda en `db.tablas` y `db.escrituras` para afirmarlo.
-- **Qué cubre** (11/12/2026, 6 tests):
+- **Qué cubre** (11/12/2026, 6 tests; más los 13 de accesibilidad del 17/12/2026, ver «Accesibilidad»):
   - `login.spec.ts`: con Manual Operativo entra al Inicio; sin él va a la Bienvenida; con contraseña equivocada muestra el error; cerrar sesión vuelve al login.
   - `sesion-del-dia.spec.ts`: el journal de hoy está bloqueado sin check-in; check-in en 4 pasos, briefing aceptado, Fase 1 sellada, una operación NQ long con captura y Fase 2 sellada; comprueba lo que se guarda (journal, `save_journal_operations`).
   - `quiz-post-sesion.spec.ts`: con la ejecución ya sellada, las 16 pantallas del quiz, el análisis post-mercado y el sellado; comprueba `sealed_at`, las respuestas, `post_session_responses` y que `replace_virtus_events` incluya `MISSION_QUIZ_COMPLETED`.
 - **Correrlo en local:** `npx playwright install chromium` (una vez) y `npm run test:e2e`. No necesita `.env.local`.
 - **Escribir uno nuevo.** `baseConPlan()` y `entrar(page, db)` de `e2e/ayudas.ts` dejan al usuario dentro de la app; cargar datos con `db.tabla('nombre').push({...})` y responder RPC con `db.rpcs.nombre = (args) => …`. `db.sinRespuesta` lista lo que la app pidió y el falso no supo contestar. Buscar elementos por texto o rol, como los ve el usuario.
 - **Límite.** El falso no aplica RLS ni restricciones: eso lo cubren los tests del paso 8. Si una pantalla nueva usa otro filtro de PostgREST, hay que sumarlo en `cumpleFiltro`.
+
+## Accesibilidad
+
+Plan en 3 PRs (decisión de Ricardo, 17/12/2026): (1) axe en los E2E, (2) colores de texto con contraste AA, (3) teclado.
+
+- **Automático (axe).** `e2e/accesibilidad.spec.ts` pasa [axe](https://github.com/dequelabs/axe-core) (`@axe-core/playwright`) por el login y las 12 pantallas con sesión, con el Supabase falso. Falla si hay un fallo de WCAG 2.1 A/AA con impacto `serious` o `critical`; el mensaje dice la regla y el elemento. Corre con el resto de los E2E (`npm run test:e2e`, también en CI). Para revisar una pantalla nueva, sumar su ruta a `PANTALLAS`.
+- **Qué no ve axe.**
+  - **Contraste:** con los degradados y transparencias de la app axe lo deja como «incompleto», no como fallo. Se revisa calculando la relación entre el color del texto y el fondo (mínimo 4,5:1 para texto normal y 3:1 para texto grande, WCAG AA). Medido el 17/12/2026 sobre `--bg-surface`: `--text-primary` 15,6, `--text-muted` 6,9, `--accent-gold` 7,6, `--accent-terracota` 4,4, `--accent-bronze` 3,6, `--trade-bullish` 3,6, `--accent-sapphire` 3,1 y `--trade-bearish` 2,3. Los cuatro últimos fallan como color de texto. **Arreglado en el PR 2 (17/12/2026):** variantes `-text` (y la de terracota, que daba 4,4) entre 4,7 y 5,3:1; las comprueba `e2e/contraste.spec.ts` leyendo del navegador las variables reales, con `src/lib/contrast.ts` (fórmula de WCAG, con sus tests).
+  - **Teclado:** que se llegue a todo con Tab y que el foco se vea. Los 33 `div` con `onClick` contados el 17/12/2026 eran fondos de modal (cada modal tiene además su botón ✕) y las 9 reglas `outline: none` tienen un foco de reemplazo. **PR 3 (17/12/2026):** `e2e/teclado.spec.ts` recorre 4 pantallas con Tab y falla si un elemento enfocado no muestra foco, y comprueba en un modal que el foco entra, no se escapa con Tab y vuelve al cerrar con Escape. Todo modal nuevo usa `useDialog` (`src/hooks/useDialog.ts`) y lleva `role="dialog"`, `aria-modal="true"`, un nombre (`aria-labelledby` o `aria-label`) y `tabIndex={-1}`. Revisión manual: recorrer la pantalla con Tab, Shift+Tab, Enter y Espacio, sin mouse.
+  - **Pantallas con datos y modales:** el escaneo usa cuentas vacías (empty states). El check-in, el briefing y el quiz se cubren cuando un recorrido E2E los abre.
+- **Hallazgos del primer escaneo (17/12/2026), arreglados en el mismo PR:** 4 campos de «Calidades de Setup» del Manual Operativo sin etiqueta, y el filtro de periodo de Estadísticas, cuyo `aria-label` («Filtrar por periodo») no incluía el texto visible («Mes»).
+
+## Prueba de carga (k6)
+
+`trading-mind-coach/carga/apertura.js` simula traders que abren el Dashboard a la vez, como en la apertura de Nueva York. Cada usuario virtual hace las consultas que la app hace al cargar el Dashboard (29 en la corrida del 17/12/2026; 26 desde que se juntan las repetidas) (`http.batch`, en paralelo como el navegador), espera 5-10 s y repite. Sube en escalones: 10, 25 y 50 usuarios en 6 minutos.
+
+- **Solo contra Staging.** El script falla si la URL es la de producción. Staging es un proyecto del plan gratis: la prueba gasta su cuota, no la de producción.
+- **Metas** (si se pasan, k6 termina con error): menos de 1 % de consultas fallidas y p95 menor a 1,5 s (el 95 % de las consultas responde en menos de 1,5 s).
+- **Cómo correrla** (desde `trading-mind-coach/`, con [k6 instalado](https://grafana.com/docs/k6/latest/set-up/install-k6/)):
+  ```bash
+  k6 run --no-usage-report -e PERFIL=humo -e SUPABASE_URL=https://<ref-staging>.supabase.co \
+    -e SUPABASE_ANON_KEY=<anon de staging> -e EMAIL=<cuenta de prueba> -e PASSWORD=<clave> carga/apertura.js
+  ```
+  `PERFIL=humo` corre 1 usuario 30 s para comprobar que todo anda; sin `PERFIL` corre la subida completa. Las credenciales van por `-e` en la terminal, nunca en el archivo. `--no-usage-report` evita que k6 mande estadísticas de uso a Grafana.
+- **Cómo leer el resultado:** `http_req_duration` p(95) y `http_req_failed` en el resumen; con `--summary-mode=full`, cada consulta por nombre (`GET journal_entries`, `POST rpc/get_my_virtus_total`…). Si falla en un escalón y no en el anterior, ese es el límite actual. Anotar la corrida aquí (fecha, perfil, p95, fallos).
+- **Si la app cambia sus consultas:** la lista salió el 17/12/2026 de un test de Playwright que registraba las peticiones al Supabase falso al abrir `/dashboard`. Si el Dashboard cambia mucho, repetir esa captura y actualizar `consultasDelDashboard`.
+- **Comprobado (17/12/2026):** el script corre con k6 1.8.3 contra un servidor falso local (perfil `humo`, 100 % de respuestas 2xx) y se niega con la URL de producción. **No ejecutado** contra Staging: este entorno no llega a Supabase.
+- **Corridas:**
+
+  | Fecha | Perfil | Usuarios máx. | Consultas | p95 | p90 | Máx. | Fallos | Notas |
+  |---|---|---|---|---|---|---|---|---|
+  | 17/12/2026 | apertura (6 min) | 50 | 28.131 (77/s) | 281 ms | 261 ms | 1,72 s | 0 % | Ricardo desde Chile, cuenta de prueba **sin datos** (respuestas vacías). El mínimo de 166 ms es casi todo la ida y vuelta por red. |
+
+  Lectura: con 50 traders abriendo el Dashboard cada 5-10 s, Staging (plan gratis) respondió sin errores y sin degradarse. Como la cuenta no tenía datos, esto mide la capacidad de Supabase para atender pedidos, no el costo de consultas pesadas: un trader con meses de operaciones devuelve hasta 1.000 filas en las consultas de `operations` y `journal_entries`. Siguiente corrida útil: con una cuenta de prueba cargada con datos parecidos a los reales, o con más usuarios (100) para buscar el límite.
+- **Consultas repetidas (17/12/2026).** La primera captura contaba también pedidos de la página anterior. Contadas bien (`e2e/consultas-dashboard.spec.ts`, que empieza a contar desde una página en blanco), al abrir el Dashboard la app hacía 29 consultas: `trading_plan` 3 veces y `omega_briefings` 2 (las 2 de `weekly_missions` son consultas distintas). Con `shareInFlight` (`src/lib/shareInFlight.ts`), los pedidos simultáneos iguales se juntan en uno: 27 consultas, `trading_plan` 2 (la puerta de AppAutenticada va antes y por separado) y `omega_briefings` 1. El test falla si vuelven a repetirse.
 
 ## Pendiente [P]
 
