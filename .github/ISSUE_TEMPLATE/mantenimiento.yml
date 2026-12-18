@@ -1,0 +1,24 @@
+name: Mantenimiento
+description: Trabajo técnico sin cambio visible para el usuario (monitoreo, backups, dependencias, deuda técnica, rendimiento).
+labels: ["mantenimiento"]
+body:
+  - type: textarea
+    id: que-hay-que-hacer
+    attributes:
+      label: Qué hay que hacer
+      placeholder: "Ej.: agregar Sentry al frontend para recibir los errores de producción."
+    validations:
+      required: true
+  - type: textarea
+    id: por-que
+    attributes:
+      label: Por qué
+      description: El riesgo o el costo de no hacerlo.
+      placeholder: "Ej.: hoy un error en producción solo se ve si un usuario avisa."
+    validations:
+      required: true
+  - type: textarea
+    id: cuando
+    attributes:
+      label: Cuándo (opcional)
+      description: Si depende de otra cosa o tiene un momento (por ejemplo, «antes de abrir Omega al público»), y dónde está la decisión (ADR, ESTADO_ACTUAL).
