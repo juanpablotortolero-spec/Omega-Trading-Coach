@@ -45,6 +45,7 @@ La app **no** está en la raíz: está en `trading-mind-coach/`. Todos los coman
 ├── .mcp.json                   ← servidor `supabase-omega` (solo lectura, sección 5)
 ├── .github/workflows/ci.yml    ← CI: typecheck, lint, tests y build en cada PR
 ├── .github/dependabot.yml      ← PRs automáticos de dependencias a `desarrollo` (OPERACIONES §10)
+├── .github/ISSUE_TEMPLATE/     ← plantillas de issue: bug, funcionalidad y mantenimiento (sección 10)
 ├── docs/                       ← ESTADO_ACTUAL, FLUJO_DE_RAMAS, TESTING, OPERACIONES, RUNBOOK_INCIDENTES, CONEXIONES_MCP y adr/ (decisiones)
 ├── *.jpg                       ← imágenes de referencia del diseño (no se usan en la app)
 └── trading-mind-coach/         ← la aplicación
@@ -228,6 +229,7 @@ Al empezar una sesión, revisa quién está trabajando con `git config user.emai
 
 - Habla en **español simple, sin jerga**. Si tienes que usar una palabra técnica, explícala en una frase.
 - **Encárgate tú de todo Git**: actualizar `desarrollo`, crear la rama, commits, push, abrir el PR y hacer el merge cuando él lo pida. Nunca le pidas que ejecute comandos, que resuelva conflictos ni que lea código.
+- **Issues** (sección 10): cuando te pida algo o te cuente un bug, busca si ya hay un issue; si no, créalo tú con la plantilla que corresponde y con sus palabras, asígnaselo y pásale el link. No le pidas que llene plantillas. Antes de tomar un issue, mira que no esté asignado a Ricardo.
 - Antes de programar, cuéntale en 2 o 3 frases qué vas a hacer y cómo se va a ver, y espera su "ok".
 - Al terminar, dale: el link del PR, el link del Preview de Vercel (aparece en el PR unos minutos después) y una lista corta de **qué probar y cómo**, paso a paso.
 - **Merge**: cuando él diga que el Preview se ve bien y pida mergear, hazlo tú: a `desarrollo` con squash (`gh pr merge <número> --squash --delete-branch`), siempre que `npm run build` haya pasado y la rama esté al día con `desarrollo`. Para publicar en producción (`desarrollo` → `main`), explícale que eso publica también el trabajo de Ricardo y sugiérele avisarle antes (sección 10).
@@ -264,9 +266,19 @@ Los dos están haciendo cambios **en paralelo**, así que `desarrollo` cambia se
 4. **Si tienes cambios sin guardar** cuando aparecen cambios nuevos, primero haz commit en tu rama y después trae `desarrollo`. Nunca descartes trabajo local para poder actualizar.
 5. **Si el otro cambió algo de la base de datos** (una migración nueva en `supabase/migrations/`), avisa a quien te habla: puede que la app necesite ese SQL aplicado para funcionar.
 
+### Issues: la lista de pendientes
+
+Los pendientes viven en los [issues de GitHub](https://github.com/juanpablotortolero-spec/Omega-Trading-Coach/issues) desde el 18/12/2026 (decisión de Ricardo). Por qué: es una sola lista que ven los dos y sus sesiones de Claude, el dueño puede reportar un bug desde la web o el celular sin pasar por Ricardo, y cada bug queda unido al PR que lo corrige (lo que necesita `/eval-builder`, paso 3 del ciclo).
+
+- **Un issue por tarea**, con una de las tres plantillas, que pone su etiqueta: `bug` (algo no funciona), `funcionalidad` (algo nuevo o distinto que el usuario ve) o `mantenimiento` (trabajo técnico sin cambio visible: monitoreo, backups, dependencias, deuda técnica, rendimiento). Lo que se arregla en unos 5 minutos no necesita issue.
+- **Cada uno se asigna su issue** antes de empezar, para que el otro sepa que ya está tomado. No trabajes un issue asignado al otro.
+- **El PR lo nombra con «Closes #N»** en el cuerpo y en el mensaje de al menos un commit. Por qué los dos: la rama por defecto del repo es `main`, así que GitHub no cierra el issue al mergear en `desarrollo`; con el squash el mensaje de los commits pasa al commit de `desarrollo`, y el issue se cierra solo cuando ese commit llega a `main`. Así, **issue cerrado = ya está en producción**.
+- **Bug → PR «Corregir …»** con «Closes #N» e «Introducido en #N» (paso 3 del ciclo).
+- **`docs/ESTADO_ACTUAL.md` sigue siendo el estado** (qué se hizo, qué se comprobó, qué decisiones hay); los issues son la lista de lo que falta. No copies uno en el otro: el bloque del PR menciona el issue y listo.
+
 ### Ciclo de cada tarea
 
-1. **Leer el estado**: el resumen y el último bloque de [`docs/ESTADO_ACTUAL.md`](docs/ESTADO_ACTUAL.md).
+1. **Leer el estado**: el resumen y el último bloque de [`docs/ESTADO_ACTUAL.md`](docs/ESTADO_ACTUAL.md). **Elegir el issue** y asignártelo (o crearlo con su plantilla), salvo que sea un arreglo de 5 minutos.
 2. **Sincronizar** (siempre, ver arriba) y **crear una rama nueva desde `desarrollo`**, en minúsculas y con guiones:
    - `feature/<descripcion>` para funcionalidades nuevas (ej. `feature/filtro-por-simbolo`)
    - `fix/<descripcion>` para corregir errores (ej. `fix/capturas-journal`)
@@ -283,6 +295,7 @@ Los dos están haciendo cambios **en paralelo**, así que `desarrollo` cambia se
    - **Comandos ejecutados** y su resultado real
    - **No ejecutado** y por qué (nunca simular un resultado)
    - **Riesgos** y **Revisión** (hallazgos de la revisión de la sección 13)
+   - **Closes #N** con el issue que resuelve (ver «Issues: la lista de pendientes»)
    - **Introducido en #N**, solo si el PR corrige un bug (ver paso 3)
 6. **Revisar y pasar a "listo"**: revisión de código según [`REVIEW.md`](REVIEW.md); con hallazgos corregidos o anotados, el PR pasa de borrador a listo.
 7. **Probar el Preview** del PR: lo prueba quien lo abrió. Si afecta algo que el otro está trabajando, avísale.

@@ -1,0 +1,36 @@
+name: Bug
+description: Algo de la app no funciona como debería.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: que-paso
+    attributes:
+      label: Qué pasó
+      description: Lo que viste. Si hay un mensaje de error, cópialo tal cual.
+      placeholder: "Ej.: al guardar una operación short en NQ, el P&L sale positivo aunque perdí."
+    validations:
+      required: true
+  - type: textarea
+    id: que-esperabas
+    attributes:
+      label: Qué esperabas
+      placeholder: "Ej.: que el P&L saliera negativo (-250 USD)."
+    validations:
+      required: true
+  - type: textarea
+    id: como-reproducirlo
+    attributes:
+      label: Cómo reproducirlo
+      description: Los pasos para que otra persona vea lo mismo. Una captura ayuda mucho (puedes pegarla aquí).
+      placeholder: |
+        1. Ir a Journal → Nuevo.
+        2. Agregar una operación short en NQ, entrada 18000, salida 18012, 1 contrato.
+        3. Guardar.
+    validations:
+      required: true
+  - type: input
+    id: donde
+    attributes:
+      label: Dónde (opcional)
+      description: Producción, el Preview de un PR o tu computadora; y el navegador o el celular si importa.
+      placeholder: "Ej.: producción, Chrome en Windows"
