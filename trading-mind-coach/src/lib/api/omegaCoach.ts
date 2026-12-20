@@ -61,6 +61,8 @@ export async function acknowledgeBriefing(userId: string, date: string): Promise
     .eq('briefing_date', date);
 
   if (error) throw error;
+  // Un pedido del estado hecho después de esto no debe recibir una lectura de antes (ver shareInFlight).
+  getTodayBriefingAckStatus.forget();
 }
 
 /** Fechas (YYYY-MM-DD) con briefing guardado dentro del rango — para pintar el punto dorado del calendario histórico. */

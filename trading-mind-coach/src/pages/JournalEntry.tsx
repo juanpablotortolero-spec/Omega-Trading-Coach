@@ -67,6 +67,7 @@ import {
   type EconomicEvent,
 } from '../lib/economicCalendar';
 import { isPersistableOperation } from '../lib/operationRules';
+import { runFinalSeal } from '../lib/finalSeal';
 import {
   computeDisciplineScore,
   computeDisciplineTimeline,
@@ -704,67 +705,74 @@ function JournalEntry() {
       // this date — the feed only covers the current week, so recording
       // "no news" for a day we never checked would be a fabricated negative.
       const hasFreshNewsData = isWithinFetchedWeek(entry.entry_date) && !econLoading && !econError;
+      const sessionCustomFields = {
+        ...entry.custom_fields,
+        ...(hasFreshNewsData
+          ? {
+              had_macro_news: todaysEconEvents.length > 0,
+              macro_news: todaysEconEvents.map((event) => ({
+                title: event.title,
+                country: event.country,
+                impact: event.impact,
+                time: event.date,
+              })),
+            }
+          : {}),
+      };
       const entryToSave: JournalEntryFull = {
         ...entry,
-        custom_fields: {
-          ...entry.custom_fields,
-          ...(hasFreshNewsData
-            ? {
-                had_macro_news: todaysEconEvents.length > 0,
-                macro_news: todaysEconEvents.map((event) => ({
-                  title: event.title,
-                  country: event.country,
-                  impact: event.impact,
-                  time: event.date,
-                })),
-              }
-            : {}),
-          sealed_at: new Date().toISOString(),
-        },
+        custom_fields: { ...sessionCustomFields, sealed_at: new Date().toISOString() },
       };
-
-      const entryId = await upsertJournalEntryFull(user.id, entryToSave);
-      await saveJournalOperations(entryId, operations);
       // Mismas operaciones que guarda saveJournalOperations: la base valida los
       // puntos contra lo guardado y rechazaría una operación a medio llenar.
       const savedOperations = operations.filter(isPersistableOperation);
-      const events = computeVirtusEventsV2(entry, savedOperations, {
-        areteScoreToday: disciplineResult.score,
-        areteFlowStreakActive,
-        virtusTotalBeforeToday: virtusTotal,
+
+      // sealed_at se guarda al final (ver runFinalSeal): si algo falla antes,
+      // el día sigue abierto y se puede volver a sellar.
+      const entryId = await runFinalSeal({
+        saveEntry: (sealed) =>
+          upsertJournalEntryFull(user.id, sealed ? entryToSave : { ...entry, custom_fields: sessionCustomFields }),
+        persistSession: async (entryId) => {
+          await saveJournalOperations(entryId, operations);
+          const events = computeVirtusEventsV2(entry, savedOperations, {
+            areteScoreToday: disciplineResult.score,
+            areteFlowStreakActive,
+            virtusTotalBeforeToday: virtusTotal,
+          });
+          await replaceVirtusEvents(entryId, events);
+          await logCoreMissionCompletions(user.id, entryToSave.entry_date, {
+            hasEntry: true,
+            emotionalStateSet: entryToSave.emotional_state !== null,
+            operationsCount: savedOperations.length,
+            directrizSet: Boolean(entryToSave.directriz && entryToSave.directriz.trim().length > 0),
+            quizCompleted: postMarketQuizQuestions.every(
+              (question) => entryToSave.custom_fields.quiz[question.key]?.answer !== null,
+            ),
+          });
+          await logOperatorAndPsychMissionCompletions(user.id, {
+            entryDate: entryToSave.entry_date,
+            entry: entryToSave,
+            ataraxiaScore: disciplineResult.score,
+          });
+          await replaceSetupMissionCompletions(user.id, entryToSave.entry_date, savedOperations, plan.setups);
+          // Espejo estructurado del Quiz Post-Sesión (ver savePostSessionResponse) —
+          // custom_fields.quiz/psychology_emotions/quiz_extra_notes/post_session_extra
+          // ya sigue siendo la fuente real de Ataraxia/Virtus, sin cambios.
+          await savePostSessionResponse(
+            user.id,
+            entryId,
+            entryToSave.custom_fields.quiz,
+            entryToSave.custom_fields.psychology_emotions,
+            entryToSave.custom_fields.quiz_extra_notes,
+            entryToSave.custom_fields.post_session_extra,
+            disciplineResult.score,
+          );
+          // Misiones deterministas — reemplaza al assign_ai_mission/update_mission_progress
+          // que antes decidía la IA: se completan o se asignan solas según qué
+          // reglas de computeDisciplineScore se rompieron hoy.
+          await reconcileDeterministicMissions(user.id, entryId, disciplineResult.negativeIds);
+        },
       });
-      await replaceVirtusEvents(entryId, events);
-      await logCoreMissionCompletions(user.id, entryToSave.entry_date, {
-        hasEntry: true,
-        emotionalStateSet: entryToSave.emotional_state !== null,
-        operationsCount: savedOperations.length,
-        directrizSet: Boolean(entryToSave.directriz && entryToSave.directriz.trim().length > 0),
-        quizCompleted: postMarketQuizQuestions.every(
-          (question) => entryToSave.custom_fields.quiz[question.key]?.answer !== null,
-        ),
-      });
-      await logOperatorAndPsychMissionCompletions(user.id, {
-        entryDate: entryToSave.entry_date,
-        entry: entryToSave,
-        ataraxiaScore: disciplineResult.score,
-      });
-      await replaceSetupMissionCompletions(user.id, entryToSave.entry_date, savedOperations, plan.setups);
-      // Espejo estructurado del Quiz Post-Sesión (ver savePostSessionResponse) —
-      // custom_fields.quiz/psychology_emotions/quiz_extra_notes/post_session_extra
-      // ya sigue siendo la fuente real de Ataraxia/Virtus, sin cambios.
-      await savePostSessionResponse(
-        user.id,
-        entryId,
-        entryToSave.custom_fields.quiz,
-        entryToSave.custom_fields.psychology_emotions,
-        entryToSave.custom_fields.quiz_extra_notes,
-        entryToSave.custom_fields.post_session_extra,
-        disciplineResult.score,
-      );
-      // Misiones deterministas — reemplaza al assign_ai_mission/update_mission_progress
-      // que antes decidía la IA: se completan o se asignan solas según qué
-      // reglas de computeDisciplineScore se rompieron hoy.
-      await reconcileDeterministicMissions(user.id, entryId, disciplineResult.negativeIds);
 
       setEntry((current) => ({ ...current, id: entryId, custom_fields: entryToSave.custom_fields }));
       setSavedAt(Date.now());
@@ -837,6 +845,12 @@ function JournalEntry() {
   const phase1Sealed = Boolean(entry.custom_fields.phase1_sealed_at);
   const phase2Sealed = Boolean(entry.custom_fields.phase2_sealed_at);
   const fullySealed = Boolean(entry.custom_fields.sealed_at);
+  // Mientras se sella una fase, su formulario también queda bloqueado: el sello
+  // guarda la copia del momento del clic, y lo que se escribiera durante la
+  // espera se perdía o se colaba después en una fase ya sellada (TLA-ts, #75).
+  const phase1Locked = phase1Sealed || sealingPhase1;
+  const phase2Locked = phase2Sealed || sealingPhase2;
+  const phase3Locked = fullySealed || submitting;
 
   const phase1Valid = Boolean(entry.emotional_state) && Boolean(entry.directriz && entry.directriz.trim());
   const hasIncompleteOperation =
@@ -901,7 +915,7 @@ function JournalEntry() {
       <form onSubmit={handleSubmit} className="journal-form">
         <p className="phase-label">Fase 1 · Pre-sesión</p>
 
-        <fieldset className="phase-fieldset" disabled={phase1Sealed}>
+        <fieldset className="phase-fieldset" disabled={phase1Locked}>
         <section className="panel plan-section je-section">
           <div className="auth-field">
             <span className="eyebrow">Fecha</span>
@@ -1299,7 +1313,7 @@ function JournalEntry() {
           <PhaseLocked title="Ejecución bloqueada" message="Se desbloquea cuando sellas el Análisis de la Fase 1." />
         ) : (
         <>
-        <fieldset className="phase-fieldset" disabled={phase2Sealed}>
+        <fieldset className="phase-fieldset" disabled={phase2Locked}>
         <section className="panel plan-section je-section">
           <div className="pill-field">
             <span className="eyebrow">¿Tomaste un trade hoy?</span>
@@ -1668,7 +1682,7 @@ function JournalEntry() {
           <PhaseLocked title="Post-mercado bloqueado" message="Se desbloquea cuando sellas la Ejecución de la Fase 2." />
         ) : (
         <>
-        <fieldset className="phase-fieldset" disabled={fullySealed}>
+        <fieldset className="phase-fieldset" disabled={phase3Locked}>
         <section className="panel plan-section je-section">
           <h3>Análisis técnico post-mercado</h3>
           <p className="hint-text">¿Qué hizo el mercado después de tu sesión? ¿Se cumplió tu lectura?</p>
@@ -1713,7 +1727,7 @@ function JournalEntry() {
               reflection={entry.custom_fields.post_session_extra}
               onReflectionChange={setReflectionAnswer}
               ataraxiaScore={disciplineResult.score}
-              readOnly={fullySealed}
+              readOnly={phase3Locked}
               onClose={() => setQuizModalOpen(false)}
             />
           )}
