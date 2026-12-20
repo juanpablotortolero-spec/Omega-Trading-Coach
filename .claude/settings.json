@@ -41,7 +41,9 @@
       "Edit(/.claude/hooks/**)",
       "Write(/.claude/hooks/**)",
       "Edit(/trading-mind-coach/scripts/check.sh)",
-      "Write(/trading-mind-coach/scripts/check.sh)"
+      "Write(/trading-mind-coach/scripts/check.sh)",
+      "Edit(/trading-mind-coach/e2e/**)",
+      "Write(/trading-mind-coach/e2e/**)"
     ],
     "deny": [
       "Read(**/.env)",
