@@ -705,13 +705,17 @@ function JournalEntry() {
     setError(null);
 
     try {
-      // Otra pestaña o dispositivo pudo sellar el día mientras esta seguía
-      // abierta: el guardado de abajo lo pisaría. Se muestra lo que está en la
-      // base. (seal_journal_final también lo rechaza, esto evita el upsert.)
+      // El día ya puede estar sellado: desde otra pestaña o dispositivo, o
+      // por un intento anterior cuya respuesta se perdió (la base confirmó el
+      // sello pero la red cortó antes de que llegara). Se muestra lo que está
+      // en la base en vez de volver a guardar. (La base también rechaza
+      // des-sellar un día: trigger guard_journal_seal_marks.)
       const storedEntry = await getJournalEntryByDate(user.id, entry.entry_date);
       if (storedEntry?.custom_fields.sealed_at) {
         setEntry(storedEntry);
-        setError('Este día ya se selló en otra pestaña o dispositivo.');
+        clearJournalDraft(entry.entry_date);
+        bump();
+        setError('Este día ya está sellado (en otra pestaña, otro dispositivo o un intento anterior).');
         return;
       }
 

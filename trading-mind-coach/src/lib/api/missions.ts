@@ -130,10 +130,11 @@ export function operatorPsychMissionKeysFor(input: { entry: JournalEntryFull; at
 }
 
 /**
- * Medallas de setup: a diferencia de las de arriba, un setup puede ejecutarse
- * VARIAS veces el mismo día, así que seal_journal_final REEMPLAZA las del día
- * (borra + inserta) en vez de ignorar duplicados. Así editar el día corrige el
- * conteo en vez de duplicarlo o perderlo.
+ * Medallas de setup: cuentan una vez por setup y por día (índice único de
+ * core_mission_completions), aunque el setup se ejecute varias veces;
+ * seal_journal_final descarta las repetidas. Las del día se REEMPLAZAN (borra
+ * + inserta) en vez de ignorar duplicados, así editar el día corrige el
+ * conteo en vez de dejar un setup que ya no está.
  * "Válido" = se ejecutó de verdad (`quality` no nulo ni "No ejecuté") y no
  * rompió el plan; nunca mira el P&L.
  */

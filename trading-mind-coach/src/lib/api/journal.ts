@@ -560,6 +560,9 @@ export type FinalSealPayload = {
  * Devuelve la fecha de sellado.
  */
 export async function sealJournalFinal(journalEntryId: string, payload: FinalSealPayload): Promise<string> {
+  // Los tipos generados piden Json en los parámetros jsonb; estas listas son
+  // JSON válido, pero TypeScript no puede comprobar que un tipo con nombre
+  // (sin firma de índice) encaja en Json, de ahí el `as unknown as Json`.
   const { data, error } = await supabase.rpc('seal_journal_final', {
     p_journal_entry_id: journalEntryId,
     p_virtus_events: payload.virtusEvents as unknown as Json,

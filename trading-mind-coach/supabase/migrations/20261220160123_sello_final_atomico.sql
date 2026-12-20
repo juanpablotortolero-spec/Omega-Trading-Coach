@@ -21,8 +21,17 @@
 -- Las operaciones no se tocan: el sello final exige la Fase 2 sellada, y las
 -- operaciones (con su P&L) ya se guardaron en save_journal_operations.
 --
--- Compatible con el código de main: es una función nueva, nadie la llama
--- todavía. Se puede correr más de una vez (create or replace).
+-- Además, un trigger impide quitar o cambiar las marcas de sellado
+-- (phase1_sealed_at, phase2_sealed_at, sealed_at) de un journal. El contenido
+-- de la Fase 3 se guarda antes de llamar a la función (un upsert de
+-- journal_entries con custom_fields entero): sin el trigger, el guardado de
+-- una segunda pestaña que llega justo después de que otra selló el día
+-- borraba sealed_at y dejaba el día abierto otra vez.
+--
+-- Compatible con el código de main: la función es nueva y nadie la llama
+-- todavía; el código de main siempre conserva las marcas al guardar (las
+-- lleva en custom_fields), y nunca des-sella un día. Se puede correr más de
+-- una vez (create or replace, drop trigger if exists).
 
 create or replace function public.seal_journal_final(
   p_journal_entry_id uuid,
@@ -49,7 +58,11 @@ begin
   end if;
 
   -- `for update` serializa dos sellos del mismo día (dos pestañas): el
-  -- segundo espera al primero y después ve sealed_at.
+  -- segundo espera al primero y después ve sealed_at. El guardado del
+  -- contenido que la otra pestaña hace antes de llamar aquí tampoco puede
+  -- quitar sealed_at (trigger guard_journal_seal_marks, abajo). Queda una
+  -- ventana de milisegundos si las dos pestañas guardan el contenido antes de
+  -- que ninguna selle: gana el contenido del último guardado.
   select * into v_entry
   from public.journal_entries
   where id = p_journal_entry_id and user_id = v_uid
@@ -149,3 +162,46 @@ $$;
 
 revoke execute on function public.seal_journal_final(uuid, jsonb, text[], text[], jsonb, uuid[], jsonb) from public, anon;
 grant execute on function public.seal_journal_final(uuid, jsonb, text[], text[], jsonb, uuid[], jsonb) to authenticated, service_role;
+
+-- Las marcas de sellado no se quitan ni se cambian una vez puestas. Solo para
+-- llamadas de la app (authenticated/anon), igual que los guard_* existentes:
+-- el dueño de la base puede corregir un dato a mano si hace falta.
+create or replace function public.guard_journal_seal_marks() returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_mark text;
+  v_old text;
+  v_new text;
+  v_same boolean;
+begin
+  if current_user not in ('authenticated', 'anon') then
+    return new;
+  end if;
+  foreach v_mark in array array['phase1_sealed_at', 'phase2_sealed_at', 'sealed_at'] loop
+    v_old := old.custom_fields ->> v_mark;
+    v_new := new.custom_fields ->> v_mark;
+    if v_old is not null then
+      -- Se compara el instante y no el texto: la misma fecha puede volver del
+      -- navegador con otro formato (toISOString usa «Z», Postgres «+00:00»).
+      begin
+        v_same := v_new is not null and (v_new = v_old or v_new::timestamptz = v_old::timestamptz);
+      exception when others then
+        v_same := false;
+      end;
+      if not v_same then
+        raise exception 'Esta fase del journal ya está sellada y no se puede cambiar.' using errcode = '55000';
+      end if;
+    end if;
+  end loop;
+  return new;
+end;
+$$;
+
+revoke execute on function public.guard_journal_seal_marks() from public, anon;
+
+drop trigger if exists guard_journal_seal_marks on public.journal_entries;
+create trigger guard_journal_seal_marks
+  before update on public.journal_entries
+  for each row execute function public.guard_journal_seal_marks();
