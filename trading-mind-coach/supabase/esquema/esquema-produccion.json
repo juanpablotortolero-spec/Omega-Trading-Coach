@@ -2243,6 +2243,19 @@
             ]
         }
     ],
+    "eventos": [
+        {
+            "activo": "O",
+            "cuando": "ddl_command_end",
+            "evento": "ensure_rls",
+            "funcion": "rls_auto_enable",
+            "etiquetas": [
+                "CREATE TABLE",
+                "CREATE TABLE AS",
+                "SELECT INTO"
+            ]
+        }
+    ],
     "indices": [
         {
             "tabla": "agora_files",
@@ -2848,6 +2861,16 @@
             "permisos": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
             "argumentos": "p_journal_entry_id uuid, p_events jsonb",
             "definicion": "CREATE OR REPLACE FUNCTION public.replace_virtus_events(p_journal_entry_id uuid, p_events jsonb)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_uid uuid := auth.uid();\r\n  v_entry public.journal_entries%rowtype;\r\n  v_quiz jsonb;\r\n  v_ops_count integer;\r\n  v_ops_broke boolean;\r\n  v_ops_in_window boolean;\r\n  v_ops_outside boolean;\r\n  v_constructive integer;\r\n  v_emotions integer;\r\n  v_expected text[] := '{}';\r\n  v_event jsonb;\r\n  v_label text;\r\n  v_points integer;\r\n  v_labels text[] := '{}';\r\nbegin\r\n  if v_uid is null then\r\n    raise exception 'No autenticado.' using errcode = '42501';\r\n  end if;\r\n\r\n  -- `for update` serializa dos sellados del mismo día: sin esto, dos llamadas\r\n  -- en paralelo borran a la vez y después insertan las dos (puntos dobles).\r\n  select * into v_entry\r\n  from public.journal_entries\r\n  where id = p_journal_entry_id and user_id = v_uid\r\n  for update;\r\n  if not found then\r\n    raise exception 'El journal no existe o no es tuyo.' using errcode = '42501';\r\n  end if;\r\n\r\n  if p_events is null or jsonb_typeof(p_events) <> 'array' or jsonb_array_length(p_events) > 20 then\r\n    raise exception 'Lista de eventos Virtus no válida.' using errcode = '22023';\r\n  end if;\r\n\r\n  v_quiz := coalesce(v_entry.custom_fields -> 'quiz', '{}'::jsonb);\r\n\r\n  select\r\n    count(*),\r\n    coalesce(bool_or(o.broke_plan), false),\r\n    coalesce(bool_or(nullif(o.session, '') is not null and o.session <> 'outside_window'), false),\r\n    coalesce(bool_or(o.session = 'outside_window'), false)\r\n  into v_ops_count, v_ops_broke, v_ops_in_window, v_ops_outside\r\n  from public.operations o\r\n  where o.journal_entry_id = p_journal_entry_id and o.user_id = v_uid;\r\n\r\n  select constructive, total into v_constructive, v_emotions\r\n  from public.virtus_emotion_counts(v_entry.custom_fields -> 'psychology_emotions');\r\n\r\n  -- Etiquetas que corresponden, en el mismo orden que computeVirtusEventsV2.\r\n  if v_ops_count > 0 then\r\n    v_expected := v_expected || case when v_ops_broke then 'BROKE_PLAN' else 'PLAN_ADHERENCE' end;\r\n  end if;\r\n  v_expected := v_expected || case v_quiz -> 'risk_respected' ->> 'answer'\r\n    when 'Sí' then 'RISK_MANAGED' when 'No' then 'RISK_NOT_RESPECTED' end;\r\n  if v_emotions > 0 then\r\n    v_expected := v_expected || case when v_constructive >= v_emotions - v_constructive\r\n      then 'CONSTRUCTIVE_EMOTIONAL_STATE' else 'DESTRUCTIVE_EMOTIONAL_STATE' end;\r\n  end if;\r\n  if v_ops_in_window then v_expected := v_expected || 'OPTIMAL_TIME_DELIVERY'::text; end if;\r\n  if v_ops_outside then v_expected := v_expected || 'OUTSIDE_TIME_WINDOW'::text; end if;\r\n  v_expected := v_expected || case v_quiz -> 'bias_correct' ->> 'answer'\r\n    when 'Sí' then 'CORRECT_BIAS' when 'No' then 'WRONG_BIAS' end;\r\n  v_expected := v_expected || case v_quiz -> 'setup_params' ->> 'answer'\r\n    when 'Sí' then 'VALID_SETUP_EXECUTED' when 'No' then 'INVALID_SETUP_EXECUTED' end;\r\n  v_expected := v_expected || case v_quiz -> 'narrative_respected' ->> 'answer'\r\n    when 'Sí' then 'NARRATIVE_RESPECTED' when 'No' then 'NARRATIVE_NOT_RESPECTED' end;\r\n  if nullif(v_entry.emotional_state, '') is not null then\r\n    v_expected := v_expected || 'MISSION_EMOTIONAL_STATE'::text;\r\n  end if;\r\n  if v_ops_count > 0 then v_expected := v_expected || 'MISSION_JOURNAL_COMPLETED'::text; end if;\r\n  if coalesce(v_entry.directriz, '') ~ '\\S' then\r\n    v_expected := v_expected || 'MISSION_DIRECTRIZ_DEFINED'::text;\r\n  end if;\r\n  if public.virtus_quiz_completed(v_quiz) then\r\n    v_expected := v_expected || 'MISSION_QUIZ_COMPLETED'::text;\r\n  end if;\r\n  v_expected := array_remove(v_expected, null);\r\n\r\n  for v_event in select value from jsonb_array_elements(p_events) loop\r\n    v_label := v_event ->> 'label';\r\n    if jsonb_typeof(v_event -> 'points') is distinct from 'number' then\r\n      raise exception 'Puntos Virtus no válidos para %.', coalesce(v_label, '(sin etiqueta)') using errcode = '22023';\r\n    end if;\r\n    v_points := (v_event ->> 'points')::numeric::integer;\r\n\r\n    if not public.virtus_points_allowed(v_label, v_points) then\r\n      raise exception 'Puntos Virtus no válidos para %.', coalesce(v_label, '(sin etiqueta)') using errcode = '22023';\r\n    end if;\r\n    if v_label = any (v_labels) then\r\n      raise exception 'Evento Virtus repetido: %.', v_label using errcode = '22023';\r\n    end if;\r\n    if not (v_label = any (v_expected)) then\r\n      raise exception 'El evento Virtus % no coincide con el journal guardado.', v_label using errcode = '22023';\r\n    end if;\r\n    v_labels := v_labels || v_label;\r\n  end loop;\r\n\r\n  if cardinality(v_labels) <> cardinality(v_expected) then\r\n    raise exception 'Faltan eventos Virtus del journal guardado.' using errcode = '22023';\r\n  end if;\r\n\r\n  -- Los MISSION_COMPLETED se conservan: se cobran una sola vez (complete_ai_mission).\r\n  delete from public.virtus_events\r\n  where user_id = v_uid\r\n    and journal_entry_id = p_journal_entry_id\r\n    and label <> 'MISSION_COMPLETED';\r\n\r\n  insert into public.virtus_events (user_id, journal_entry_id, label, points)\r\n  select v_uid, p_journal_entry_id, e ->> 'label', (e ->> 'points')::numeric::integer\r\n  from jsonb_array_elements(p_events) as e;\r\nend;\r\n$function$\n",
+            "security_definer": true
+        },
+        {
+            "config": [
+                "search_path=pg_catalog"
+            ],
+            "funcion": "rls_auto_enable",
+            "permisos": "{postgres=X/postgres,service_role=X/postgres}",
+            "argumentos": "",
+            "definicion": "CREATE OR REPLACE FUNCTION public.rls_auto_enable()\n RETURNS event_trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare\n  cmd record;\nbegin\n  for cmd in\n    select *\n    from pg_event_trigger_ddl_commands()\n    where command_tag in ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')\n      and object_type in ('table', 'partitioned table')\n  loop\n    -- Solo public: es el esquema que expone la API de datos. Las tablas\n    -- temporales (pg_temp_N) y las de auth/storage quedan como están.\n    if cmd.schema_name = 'public' then\n      execute format('alter table if exists %s enable row level security', cmd.object_identity);\n      raise log 'rls_auto_enable: RLS activado en %', cmd.object_identity;\n    end if;\n  end loop;\nend;\n$function$\n",
             "security_definer": true
         },
         {

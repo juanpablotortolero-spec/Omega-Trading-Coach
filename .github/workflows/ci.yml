@@ -166,7 +166,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test supabase/tests/compararEsquema.test.mjs
+      - run: node --test supabase/tests/compararEsquema.test.mjs supabase/tests/migracionesRls.test.mjs
+      # Toda tabla nueva de public activa RLS en su migración, sin depender del
+      # trigger de evento ensure_rls (20261220190000_rls_automatico.sql).
+      - run: node supabase/tests/migracionesRls.mjs
       # Versión fija (la misma que usa Ricardo): una CLI nueva puede cambiar
       # `db start` o la imagen de Postgres sin que cambie nada en el repo.
       - uses: supabase/setup-cli@v1
