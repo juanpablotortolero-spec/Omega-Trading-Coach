@@ -17,6 +17,14 @@
   1. Prueba de carga medida (50 usuarios, p95 281 ms, 0 % fallos; falta repetirla con datos realistas); los SLO, después de Sentry (los mide Sentry). Feature flags: pospuestos hasta abrir Omega al público (decisión de Ricardo, 17/12/2026), cuando haya usuarios a quienes probarles algo; la opción preferida entonces es una tabla `feature_flags` en Supabase.
   2. Sentry y PostHog, con el monitoreo de disponibilidad (uptime) de Sentry. Al final de la lista por decisión de Ricardo (17/12/2026): eligió no montar UptimeRobot ni un cron de GitHub Actions y esperar a Sentry.
 
+## Reglas que se cumplen solas: deny, hook Stop y ESLint (20 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-irt074` desde `desarrollo`, PR contra `desarrollo`, issue #70)
+
+- **[C] Decisión.** Ricardo eligió adoptar, del artículo de Anthropic «Rethinking Claude Code best practices» (16/12/2026), que lo que no se puede deshacer o es obligatorio lo haga cumplir una regla `deny`, un hook o el CI, no un texto en CLAUDE.md.
+- **[C] Cambios.** `.claude/settings.json`: `deny` para `git checkout -- …`/`git checkout .`, `git restore`, `git stash drop/clear` (borran trabajo sin commit) y para el push directo a `main` y `desarrollo` (CLAUDE.md §11); `ask` para editar el hook y `check.sh`. `trading-mind-coach/scripts/check.sh` (typecheck, lint y tests, los mismos pasos del CI). Hook `Stop` en `.claude/hooks/on-stop.sh`: corre `check.sh` cuando Claude cree que terminó y, si falla, sale con código 2 para que Claude siga arreglando; se salta si el código no cambió desde la última pasada y se rinde tras 3 fallos con el mismo código. ESLint: `no-restricted-imports` y `no-restricted-syntax` prohíben SDKs y URLs de IA (CLAUDE.md §1).
+- **[C] Comprobado.** El hook pasa (13 s), se salta sin cambios (0,1 s), con un test roto sale con 2 dos veces y a la tercera deja terminar. Un archivo con `import Anthropic from '@anthropic-ai/sdk'` pasaba ESLint antes y da 2 errores con la regla.
+- **[P] Límites.** Las reglas `deny` solo miran el texto del comando (un script o un alias las salta). El hook no corre build ni E2E (quedan en el CI). En Windows el hook necesita `bash` (Git Bash). Protección de ramas y CODEOWNERS en GitHub: los configura el dueño del repo (no se pudo comprobar desde aquí, la API da 403).
+- **[P] Siguiente.** Segundo PR: adelgazar CLAUDE.md (quitar lo que Claude puede leer en el código y pasar el flujo de ramas a una skill).
+
 ## Trabajar con issues de GitHub (18 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-c8tcpa` desde `desarrollo`, PR contra `desarrollo`)
 
 - **[C] Decisión.** Ricardo eligió llevar los pendientes en issues de GitHub, con tres etiquetas: `bug`, `funcionalidad` y `mantenimiento` (trabajo técnico sin cambio visible).

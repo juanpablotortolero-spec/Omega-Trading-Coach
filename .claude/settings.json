@@ -37,7 +37,11 @@
       "Bash(supabase db diff:*)",
       "Bash(supabase db start:*)",
       "Bash(bash scripts/supabase/push-staging.sh)",
-      "Edit(/trading-mind-coach/supabase/migrations/**)"
+      "Edit(/trading-mind-coach/supabase/migrations/**)",
+      "Edit(/.claude/hooks/**)",
+      "Write(/.claude/hooks/**)",
+      "Edit(/trading-mind-coach/scripts/check.sh)",
+      "Write(/trading-mind-coach/scripts/check.sh)"
     ],
     "deny": [
       "Read(**/.env)",
@@ -86,7 +90,31 @@
       "Bash(npm exec supabase:*)",
       "Bash(yarn dlx supabase:*)",
       "Edit(**/supabase/.temp/**)",
-      "Write(**/supabase/.temp/**)"
+      "Write(**/supabase/.temp/**)",
+      "Bash(git checkout -- *)",
+      "Bash(git checkout .)",
+      "Bash(git restore:*)",
+      "Bash(git stash drop:*)",
+      "Bash(git stash clear:*)",
+      "Bash(git push origin main*)",
+      "Bash(git push origin desarrollo*)",
+      "Bash(git push * origin main*)",
+      "Bash(git push * origin desarrollo*)",
+      "Bash(git push *:main*)",
+      "Bash(git push *:desarrollo*)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/on-stop.sh\"",
+            "timeout": 300
+          }
+        ]
+      }
     ]
   }
 }
