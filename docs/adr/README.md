@@ -26,4 +26,4 @@ Cuando la decisión es difícil de deshacer o la gente la va a cuestionar despu�
 | [0007](0007-tdd.md) | TDD para toda lógica nueva o corregida | Aceptado | 12/12/2026 |
 | [0008](0008-sin-backups-propios-por-ahora.md) | Sin copias de seguridad propias por ahora | Aceptado | 12/12/2026 |
 | [0009](0009-monitoreo-con-sentry-al-final.md) | Monitoreo (errores y uptime) con Sentry, al final de la lista | Aceptado | 17/12/2026 |
-| [0010](0010-rls-automatico-en-todos-los-entornos.md) | RLS automático (`ensure_rls`) en producción, Staging y el CI | Propuesto | 20/12/2026 |
+| [0010](0010-rls-automatico-en-todos-los-entornos.md) | RLS automático (`ensure_rls`) en producción, Staging y el CI | Aceptado | 20/12/2026 |

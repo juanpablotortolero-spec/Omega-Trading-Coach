@@ -1,6 +1,6 @@
 # 0010. RLS automático (`ensure_rls`) en producción, Staging y el CI
 
-- **Estado:** Propuesto (Ricardo elige en el hilo antes de mergear)
+- **Estado:** Aceptado
 - **Fecha:** 20/12/2026
 - **Decidió:** Ricardo
 - **Dónde se aplica:** `trading-mind-coach/supabase/migrations/20261220190000_rls_automatico.sql`, `supabase/tests/migracionesRls.mjs`, job «Migraciones desde cero» del CI
