@@ -6,7 +6,8 @@
  * recargaba, el día quedaba sellado sin sus puntos y la pantalla ya no dejaba
  * reintentar (contraejemplo de TLA-ts, #75). Por eso la marca va al final:
  * si algo falla antes, el día sigue abierto y el botón «Sellar» vuelve a servir.
- * Reintentar es seguro porque cada paso de `persistSession` reemplaza lo suyo.
+ * Ojo al reintentar: Virtus y las misiones de setup se reemplazan, pero los
+ * registros de misiones base y las misiones deterministas no se borran (#75).
  */
 export type FinalSealSteps = {
   /** Guarda la entrada; con `sealed` incluye la marca `sealed_at`. Devuelve el id de la entrada. */

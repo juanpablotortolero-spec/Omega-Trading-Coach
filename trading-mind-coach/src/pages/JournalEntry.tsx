@@ -537,6 +537,9 @@ function JournalEntry() {
   };
 
   const handlePaste = (event: ClipboardEvent<HTMLDivElement>) => {
+    // El fieldset deshabilitado no frena el pegado en un div con foco: sin esto,
+    // una captura pegada con la Fase 1 sellada (o sellándose) se guardaba igual.
+    if (entry.custom_fields.phase1_sealed_at || sealingPhase1) return;
     const files = Array.from(event.clipboardData.items)
       .filter((item) => item.type.startsWith('image/'))
       .map((item) => item.getAsFile())
@@ -588,6 +591,8 @@ function JournalEntry() {
   };
 
   const handleOperationPaste = (opId: string, event: ClipboardEvent<HTMLDivElement>) => {
+    // Igual que handlePaste, para la Fase 2.
+    if (entry.custom_fields.phase2_sealed_at || sealingPhase2) return;
     const files = Array.from(event.clipboardData.items)
       .filter((item) => item.type.startsWith('image/'))
       .map((item) => item.getAsFile())
@@ -701,6 +706,16 @@ function JournalEntry() {
     setError(null);
 
     try {
+      // Otra pestaña o dispositivo pudo sellar el día mientras esta seguía
+      // abierta: el primer guardado de runFinalSeal (sin sealed_at) lo
+      // des-sellaría. Se muestra lo que está en la base en vez de pisarlo.
+      const storedEntry = await getJournalEntryByDate(user.id, entry.entry_date);
+      if (storedEntry?.custom_fields.sealed_at) {
+        setEntry(storedEntry);
+        setError('Este día ya se selló en otra pestaña o dispositivo.');
+        return;
+      }
+
       // Only overwrite the news record when we actually have fresh data for
       // this date — the feed only covers the current week, so recording
       // "no news" for a day we never checked would be a fabricated negative.
@@ -1294,7 +1309,7 @@ function JournalEntry() {
             <button
               type="button"
               className="primary-btn btn-sm"
-              disabled={!phase1Valid || sealingPhase1}
+              disabled={!phase1Valid || sealingPhase1 || uploadingShots}
               onClick={handleSealPhase1}
             >
               {sealingPhase1 ? 'Sellando…' : 'Sellar Análisis'}
@@ -1658,7 +1673,7 @@ function JournalEntry() {
             <button
               type="button"
               className="primary-btn btn-sm"
-              disabled={!phase2Valid || sealingPhase2}
+              disabled={!phase2Valid || sealingPhase2 || uploadingOpId !== null}
               onClick={handleSealPhase2}
             >
               {sealingPhase2 ? 'Sellando…' : 'Sellar Ejecución'}

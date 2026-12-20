@@ -96,4 +96,6 @@ export async function saveBriefing(userId: string, date: string, content: string
     .from('omega_briefings')
     .upsert({ user_id: userId, briefing_date: date, content }, { onConflict: 'user_id,briefing_date' });
   if (error) throw error;
+  // Cambia `exists` del estado del briefing: que nadie reciba una lectura de antes (ver shareInFlight).
+  getTodayBriefingAckStatus.forget();
 }
