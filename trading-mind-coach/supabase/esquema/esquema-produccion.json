@@ -2868,9 +2868,9 @@
                 "search_path=pg_catalog"
             ],
             "funcion": "rls_auto_enable",
-            "permisos": "{postgres=X/postgres,service_role=X/postgres}",
+            "permisos": "{postgres=X/postgres}",
             "argumentos": "",
-            "definicion": "CREATE OR REPLACE FUNCTION public.rls_auto_enable()\n RETURNS event_trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare\n  cmd record;\nbegin\n  for cmd in\n    select *\n    from pg_event_trigger_ddl_commands()\n    where command_tag in ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')\n      and object_type in ('table', 'partitioned table')\n  loop\n    -- Solo public: es el esquema que expone la API de datos. Las tablas\n    -- temporales (pg_temp_N) y las de auth/storage quedan como están.\n    if cmd.schema_name = 'public' then\n      execute format('alter table if exists %s enable row level security', cmd.object_identity);\n      raise log 'rls_auto_enable: RLS activado en %', cmd.object_identity;\n    end if;\n  end loop;\nend;\n$function$\n",
+            "definicion": "CREATE OR REPLACE FUNCTION public.rls_auto_enable()\n RETURNS event_trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\r\ndeclare\r\n  cmd record;\r\nbegin\r\n  for cmd in\r\n    select *\r\n    from pg_event_trigger_ddl_commands()\r\n    where command_tag in ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')\r\n      and object_type in ('table', 'partitioned table')\r\n  loop\r\n    -- Solo public: es el esquema que expone la API de datos. Las tablas\r\n    -- temporales (pg_temp_N) y las de auth/storage quedan como están.\r\n    if cmd.schema_name = 'public' then\r\n      execute format('alter table if exists %s enable row level security', cmd.object_identity);\r\n      raise log 'rls_auto_enable: RLS activado en %', cmd.object_identity;\r\n    end if;\r\n  end loop;\r\nend;\r\n$function$\n",
             "security_definer": true
         },
         {
@@ -4172,7 +4172,7 @@
             "extension": "vector"
         }
     ],
-    "exportado_en": "2026-12-20T16:42:47.368735+00:00",
+    "exportado_en": "2026-12-20T21:08:47.130346+00:00",
     "permisos_tablas": [
         {
             "rol": "anon",
