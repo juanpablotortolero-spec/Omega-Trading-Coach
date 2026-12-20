@@ -12,7 +12,7 @@ import { shareInFlight } from '../shareInFlight';
 
 export type MissionCompletionEvent = { points: number; detail: string | null };
 
-/** Misiones deterministas completadas en el rango (ver reconcileDeterministicMissions) — de ahí sale "misiones completadas + XP ganada" del recap semanal/mensual. */
+/** Misiones deterministas completadas en el rango (ver planDeterministicMissions) — de ahí sale "misiones completadas + XP ganada" del recap semanal/mensual. */
 export async function getMissionCompletionEventsInRange(
   userId: string,
   start: string,
@@ -61,6 +61,8 @@ export async function acknowledgeBriefing(userId: string, date: string): Promise
     .eq('briefing_date', date);
 
   if (error) throw error;
+  // Un pedido del estado hecho después de esto no debe recibir una lectura de antes (ver shareInFlight).
+  getTodayBriefingAckStatus.forget();
 }
 
 /** Fechas (YYYY-MM-DD) con briefing guardado dentro del rango — para pintar el punto dorado del calendario histórico. */
@@ -94,4 +96,6 @@ export async function saveBriefing(userId: string, date: string, content: string
     .from('omega_briefings')
     .upsert({ user_id: userId, briefing_date: date, content }, { onConflict: 'user_id,briefing_date' });
   if (error) throw error;
+  // Cambia `exists` del estado del briefing: que nadie reciba una lectura de antes (ver shareInFlight).
+  getTodayBriefingAckStatus.forget();
 }

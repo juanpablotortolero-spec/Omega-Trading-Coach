@@ -1362,6 +1362,18 @@ export type Database = {
         }
         Returns: string
       }
+      seal_journal_final: {
+        Args: {
+          p_core_mission_keys: string[]
+          p_journal_entry_id: string
+          p_missions_to_assign: Json
+          p_missions_to_complete: string[]
+          p_post_session: Json
+          p_setup_mission_keys: string[]
+          p_virtus_events: Json
+        }
+        Returns: string
+      }
       search_agoras: {
         Args: { query: string }
         Returns: {

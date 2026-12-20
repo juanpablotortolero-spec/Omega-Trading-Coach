@@ -28,17 +28,17 @@ import {
   getVirtusTotal,
   getWeeklyKillSwitchStatus,
   newOperation,
-  logCoreMissionCompletions,
-  logOperatorAndPsychMissionCompletions,
+  coreMissionKeysFor,
+  operatorPsychMissionKeysFor,
   postMarketQuizQuestions,
   postSessionReflectionQuestions,
-  reconcileDeterministicMissions,
+  planDeterministicMissions,
   refreshScreenshotUrls,
   removeScreenshot,
-  replaceSetupMissionCompletions,
-  replaceVirtusEvents,
+  buildPostSessionResponse,
   saveJournalOperations,
-  savePostSessionResponse,
+  sealJournalFinal,
+  setupMissionKeysFor,
   shareJournalEntry,
   shareJournalEntryToAgora,
   uploadScreenshot,
@@ -536,6 +536,9 @@ function JournalEntry() {
   };
 
   const handlePaste = (event: ClipboardEvent<HTMLDivElement>) => {
+    // El fieldset deshabilitado no frena el pegado en un div con foco: sin esto,
+    // una captura pegada con la Fase 1 sellada (o sellándose) se guardaba igual.
+    if (entry.custom_fields.phase1_sealed_at || sealingPhase1) return;
     const files = Array.from(event.clipboardData.items)
       .filter((item) => item.type.startsWith('image/'))
       .map((item) => item.getAsFile())
@@ -587,6 +590,8 @@ function JournalEntry() {
   };
 
   const handleOperationPaste = (opId: string, event: ClipboardEvent<HTMLDivElement>) => {
+    // Igual que handlePaste, para la Fase 2.
+    if (entry.custom_fields.phase2_sealed_at || sealingPhase2) return;
     const files = Array.from(event.clipboardData.items)
       .filter((item) => item.type.startsWith('image/'))
       .map((item) => item.getAsFile())
@@ -700,6 +705,20 @@ function JournalEntry() {
     setError(null);
 
     try {
+      // El día ya puede estar sellado: desde otra pestaña o dispositivo, o
+      // por un intento anterior cuya respuesta se perdió (la base confirmó el
+      // sello pero la red cortó antes de que llegara). Se muestra lo que está
+      // en la base en vez de volver a guardar. (La base también rechaza
+      // des-sellar un día: trigger guard_journal_seal_marks.)
+      const storedEntry = await getJournalEntryByDate(user.id, entry.entry_date);
+      if (storedEntry?.custom_fields.sealed_at) {
+        setEntry(storedEntry);
+        clearJournalDraft(entry.entry_date);
+        bump();
+        setError('Este día ya está sellado (en otra pestaña, otro dispositivo o un intento anterior).');
+        return;
+      }
+
       // Only overwrite the news record when we actually have fresh data for
       // this date — the feed only covers the current week, so recording
       // "no news" for a day we never checked would be a fabricated negative.
@@ -719,60 +738,68 @@ function JournalEntry() {
                 })),
               }
             : {}),
-          sealed_at: new Date().toISOString(),
         },
       };
-
-      const entryId = await upsertJournalEntryFull(user.id, entryToSave);
-      await saveJournalOperations(entryId, operations);
-      // Mismas operaciones que guarda saveJournalOperations: la base valida los
-      // puntos contra lo guardado y rechazaría una operación a medio llenar.
+      // Las operaciones ya están guardadas desde el sello de la Fase 2 (y su
+      // formulario está bloqueado): son las mismas con las que la base valida
+      // los puntos Virtus.
       const savedOperations = operations.filter(isPersistableOperation);
-      const events = computeVirtusEventsV2(entry, savedOperations, {
-        areteScoreToday: disciplineResult.score,
+      const ataraxiaScore = disciplineResult.score;
+
+      // 1. El contenido del día (Fase 3, quiz), todavía sin sealed_at. Es lo
+      //    mismo que guarda un borrador: si el paso 2 falla, el día sigue
+      //    abierto y se puede volver a sellar.
+      const entryId = await upsertJournalEntryFull(user.id, entryToSave);
+      const missions = await planDeterministicMissions(user.id, disciplineResult.negativeIds);
+      const events = computeVirtusEventsV2(entryToSave, savedOperations, {
+        areteScoreToday: ataraxiaScore,
         areteFlowStreakActive,
         virtusTotalBeforeToday: virtusTotal,
       });
-      await replaceVirtusEvents(entryId, events);
-      await logCoreMissionCompletions(user.id, entryToSave.entry_date, {
-        hasEntry: true,
-        emotionalStateSet: entryToSave.emotional_state !== null,
-        operationsCount: savedOperations.length,
-        directrizSet: Boolean(entryToSave.directriz && entryToSave.directriz.trim().length > 0),
-        quizCompleted: postMarketQuizQuestions.every(
-          (question) => entryToSave.custom_fields.quiz[question.key]?.answer !== null,
-        ),
-      });
-      await logOperatorAndPsychMissionCompletions(user.id, {
-        entryDate: entryToSave.entry_date,
-        entry: entryToSave,
-        ataraxiaScore: disciplineResult.score,
-      });
-      await replaceSetupMissionCompletions(user.id, entryToSave.entry_date, savedOperations, plan.setups);
-      // Espejo estructurado del Quiz Post-Sesión (ver savePostSessionResponse) —
-      // custom_fields.quiz/psychology_emotions/quiz_extra_notes/post_session_extra
-      // ya sigue siendo la fuente real de Ataraxia/Virtus, sin cambios.
-      await savePostSessionResponse(
-        user.id,
-        entryId,
-        entryToSave.custom_fields.quiz,
-        entryToSave.custom_fields.psychology_emotions,
-        entryToSave.custom_fields.quiz_extra_notes,
-        entryToSave.custom_fields.post_session_extra,
-        disciplineResult.score,
-      );
-      // Misiones deterministas — reemplaza al assign_ai_mission/update_mission_progress
-      // que antes decidía la IA: se completan o se asignan solas según qué
-      // reglas de computeDisciplineScore se rompieron hoy.
-      await reconcileDeterministicMissions(user.id, entryId, disciplineResult.negativeIds);
 
-      setEntry((current) => ({ ...current, id: entryId, custom_fields: entryToSave.custom_fields }));
+      // 2. Todo lo demás en una sola transacción (seal_journal_final): Virtus,
+      //    misiones, post-sesión y sealed_at. O se guarda todo o nada (#75).
+      const sealedAt = await sealJournalFinal(entryId, {
+        virtusEvents: events.map((event) => ({ label: event.label, points: event.points })),
+        coreMissionKeys: [
+          ...coreMissionKeysFor({
+            hasEntry: true,
+            emotionalStateSet: entryToSave.emotional_state !== null,
+            operationsCount: savedOperations.length,
+            directrizSet: Boolean(entryToSave.directriz && entryToSave.directriz.trim().length > 0),
+            quizCompleted: postMarketQuizQuestions.every(
+              (question) => entryToSave.custom_fields.quiz[question.key]?.answer !== null,
+            ),
+          }),
+          ...operatorPsychMissionKeysFor({ entry: entryToSave, ataraxiaScore }),
+        ],
+        setupMissionKeys: setupMissionKeysFor(savedOperations, plan.setups),
+        // Espejo estructurado del Quiz Post-Sesión: custom_fields sigue siendo
+        // la fuente real de Ataraxia/Virtus.
+        postSession: buildPostSessionResponse(
+          entryToSave.custom_fields.quiz,
+          entryToSave.custom_fields.psychology_emotions,
+          entryToSave.custom_fields.quiz_extra_notes,
+          entryToSave.custom_fields.post_session_extra,
+          ataraxiaScore,
+        ),
+        // Misiones deterministas: se cobran o se asignan solas según qué reglas
+        // de computeDisciplineScore se rompieron hoy.
+        missionsToComplete: missions.toComplete,
+        missionsToAssign: missions.toAssign,
+      });
+
+      setEntry((current) => ({
+        ...current,
+        id: entryId,
+        custom_fields: { ...entryToSave.custom_fields, sealed_at: sealedAt },
+      }));
       setSavedAt(Date.now());
       setShowSealedSummary(true);
       bump();
 
       // El borrador local solo se descarta acá — justo después de que todo
-      // lo de arriba (upsert, operaciones, Virtus, misiones) ya se guardó
+      // lo de arriba (contenido y seal_journal_final) ya se guardó
       // con éxito en Supabase. Si algo de eso hubiera fallado, habríamos
       // caído al catch de abajo sin llegar a esta línea, y el borrador sigue
       // intacto para reintentar.
@@ -837,6 +864,12 @@ function JournalEntry() {
   const phase1Sealed = Boolean(entry.custom_fields.phase1_sealed_at);
   const phase2Sealed = Boolean(entry.custom_fields.phase2_sealed_at);
   const fullySealed = Boolean(entry.custom_fields.sealed_at);
+  // Mientras se sella una fase, su formulario también queda bloqueado: el sello
+  // guarda la copia del momento del clic, y lo que se escribiera durante la
+  // espera se perdía o se colaba después en una fase ya sellada (TLA-ts, #75).
+  const phase1Locked = phase1Sealed || sealingPhase1;
+  const phase2Locked = phase2Sealed || sealingPhase2;
+  const phase3Locked = fullySealed || submitting;
 
   const phase1Valid = Boolean(entry.emotional_state) && Boolean(entry.directriz && entry.directriz.trim());
   const hasIncompleteOperation =
@@ -901,7 +934,7 @@ function JournalEntry() {
       <form onSubmit={handleSubmit} className="journal-form">
         <p className="phase-label">Fase 1 · Pre-sesión</p>
 
-        <fieldset className="phase-fieldset" disabled={phase1Sealed}>
+        <fieldset className="phase-fieldset" disabled={phase1Locked}>
         <section className="panel plan-section je-section">
           <div className="auth-field">
             <span className="eyebrow">Fecha</span>
@@ -1280,7 +1313,7 @@ function JournalEntry() {
             <button
               type="button"
               className="primary-btn btn-sm"
-              disabled={!phase1Valid || sealingPhase1}
+              disabled={!phase1Valid || sealingPhase1 || uploadingShots}
               onClick={handleSealPhase1}
             >
               {sealingPhase1 ? 'Sellando…' : 'Sellar Análisis'}
@@ -1299,7 +1332,7 @@ function JournalEntry() {
           <PhaseLocked title="Ejecución bloqueada" message="Se desbloquea cuando sellas el Análisis de la Fase 1." />
         ) : (
         <>
-        <fieldset className="phase-fieldset" disabled={phase2Sealed}>
+        <fieldset className="phase-fieldset" disabled={phase2Locked}>
         <section className="panel plan-section je-section">
           <div className="pill-field">
             <span className="eyebrow">¿Tomaste un trade hoy?</span>
@@ -1644,7 +1677,7 @@ function JournalEntry() {
             <button
               type="button"
               className="primary-btn btn-sm"
-              disabled={!phase2Valid || sealingPhase2}
+              disabled={!phase2Valid || sealingPhase2 || uploadingOpId !== null}
               onClick={handleSealPhase2}
             >
               {sealingPhase2 ? 'Sellando…' : 'Sellar Ejecución'}
@@ -1668,7 +1701,7 @@ function JournalEntry() {
           <PhaseLocked title="Post-mercado bloqueado" message="Se desbloquea cuando sellas la Ejecución de la Fase 2." />
         ) : (
         <>
-        <fieldset className="phase-fieldset" disabled={fullySealed}>
+        <fieldset className="phase-fieldset" disabled={phase3Locked}>
         <section className="panel plan-section je-section">
           <h3>Análisis técnico post-mercado</h3>
           <p className="hint-text">¿Qué hizo el mercado después de tu sesión? ¿Se cumplió tu lectura?</p>
@@ -1713,7 +1746,7 @@ function JournalEntry() {
               reflection={entry.custom_fields.post_session_extra}
               onReflectionChange={setReflectionAnswer}
               ataraxiaScore={disciplineResult.score}
-              readOnly={fullySealed}
+              readOnly={phase3Locked}
               onClose={() => setQuizModalOpen(false)}
             />
           )}
@@ -1772,7 +1805,11 @@ function JournalEntry() {
             className={`primary-btn drawer-submit ${phase3Valid && !fullySealed ? 'seal-ready' : ''}`}
             disabled={!phase3Valid || fullySealed || submitting}
           >
-            {submitting ? 'Sellando…' : fullySealed ? 'Registro sellado' : 'Sellar Registro'}
+            {submitting
+              ? 'Sellando…'
+              : fullySealed
+                ? 'Registro sellado'
+                : 'Sellar Registro'}
           </button>
           <button type="button" className="ghost-btn btn-sm" onClick={handleDownload} disabled={downloading}>
             {downloading ? 'Descargando…' : 'Descargar journal'}

@@ -50,6 +50,18 @@ function diaConEjecucionSellada() {
     broke_plan: false,
     screenshots: [`${ANA.id}/${hoy}/ops/x/trade.png`],
   });
+  // El sello final es una sola RPC (seal_journal_final): en la base real
+  // escribe Virtus, misiones, la post-sesión y sealed_at en una transacción.
+  // Aquí solo marca el día como sellado, como haría la base.
+  db.rpcs.seal_journal_final = (args, base) => {
+    const { p_journal_entry_id } = args as { p_journal_entry_id: string };
+    const journal = base.tabla('journal_entries').find((fila) => fila.id === p_journal_entry_id) as {
+      custom_fields: Record<string, unknown>;
+    };
+    const selladoEn = new Date().toISOString();
+    journal.custom_fields = { ...journal.custom_fields, sealed_at: selladoEn };
+    return selladoEn;
+  };
   return db;
 }
 
@@ -91,8 +103,14 @@ test('completar el quiz, escribir el análisis y sellar el día', async ({ page 
     expect(journal.post_market_analysis).toBe('El precio llegó al DOL y revirtió en la tarde.');
     const respuestas = journal.custom_fields.quiz as Record<string, { answer: unknown }>;
     expect(PREGUNTAS_QUIZ.every((clave) => respuestas[clave].answer !== null)).toBe(true);
-    expect(escriturasDe(db, 'post_session_responses')).toHaveLength(1);
-    const virtus = escriturasDe(db, 'replace_virtus_events').at(-1)?.cuerpo as { p_events: { label: string }[] };
-    expect(virtus.p_events.map((evento) => evento.label)).toContain('MISSION_QUIZ_COMPLETED');
+    // Una sola llamada de sellado, que lleva la post-sesión y los puntos Virtus.
+    const sellos = escriturasDe(db, 'seal_journal_final');
+    expect(sellos).toHaveLength(1);
+    const sello = sellos[0].cuerpo as {
+      p_post_session: Record<string, unknown>;
+      p_virtus_events: { label: string }[];
+    };
+    expect(sello.p_post_session).toMatchObject({ bias_correct: true });
+    expect(sello.p_virtus_events.map((evento) => evento.label)).toContain('MISSION_QUIZ_COMPLETED');
   });
 });
