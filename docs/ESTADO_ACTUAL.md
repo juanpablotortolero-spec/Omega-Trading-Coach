@@ -17,6 +17,13 @@
   1. Prueba de carga medida (50 usuarios, p95 281 ms, 0 % fallos; falta repetirla con datos realistas); los SLO, después de Sentry (los mide Sentry). Feature flags: pospuestos hasta abrir Omega al público (decisión de Ricardo, 17/12/2026), cuando haya usuarios a quienes probarles algo; la opción preferida entonces es una tabla `feature_flags` en Supabase.
   2. Sentry y PostHog, con el monitoreo de disponibilidad (uptime) de Sentry. Al final de la lista por decisión de Ricardo (17/12/2026): eligió no montar UptimeRobot ni un cron de GitHub Actions y esperar a Sentry.
 
+## CLAUDE.md más corto y skill `pr` (20 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/adelgazar-claude-md` apilada sobre el PR 71, issue #70)
+
+- **[C] Decisión.** Ricardo eligió seguir el artículo de Anthropic «Rethinking Claude Code best practices»: CLAUDE.md lleva solo lo que no se ve en el código (decisiones, reglas del equipo y su motivo); los procedimientos van en skills.
+- **[C] Cambios.** CLAUDE.md pasa de 43,5 KB a 27,2 KB sin cambiar la numeración de secciones (otros documentos citan «CLAUDE.md §N»). Se quitó lo que se lee del repo: tabla del stack, árbol de carpetas, tabla de rutas, lista de comandos, lista de tablas, RPC y Edge Functions. El procedimiento de abrir PR, mergear y publicar en `main` pasa a `.claude/skills/pr/SKILL.md`; §10 queda con las reglas (ramas, sincronizar, issues, quién hace qué, archivos calientes).
+- **[C] Corrección.** §13 decía que los hilos de Proyectos no cargan `.claude/skills/` ni `.claude/agents/`: ya no es así (en este hilo aparecen `verify`, `revisor` y, al crearla, `pr`). §13 paso 4 usa el agente `revisor` en los dos casos.
+- **[P] No ejecutado.** Comprobaciones de la app: el PR solo cambia documentación. `/doctor prompt-audit` (sugerido por el artículo) no está disponible en los hilos; Ricardo puede correrlo en local.
+
 ## Reglas que se cumplen solas: deny, hook Stop y ESLint (20 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-irt074` desde `desarrollo`, PR contra `desarrollo`, issue #70)
 
 - **[C] Decisión.** Ricardo eligió adoptar, del artículo de Anthropic «Rethinking Claude Code best practices» (16/12/2026), que lo que no se puede deshacer o es obligatorio lo haga cumplir una regla `deny`, un hook o el CI, no un texto en CLAUDE.md.
