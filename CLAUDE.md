@@ -236,6 +236,8 @@ Rige para código **nuevo o tocado**. Modelos a imitar: `src/lib/tradeMetrics.ts
 - **Sin números ni textos mágicos:** constantes con nombre (como `RISK_LOCK_DANGER_PCT`). Si un valor está duplicado entre el navegador y una Edge Function, coméntalo en los dos lados.
 - **Errores explícitos:** validar los datos al entrar; mensajes al usuario en español y sin detalles internos; no tragar errores de Supabase con un `catch` vacío sin un comentario que diga por qué es seguro.
 - **TDD: primero el test que falla** (decisión de Ricardo, 12/12/2026): rojo, después el código mínimo para que pase, y al final se ordena con los tests en verde. Así el test prueba lo que la regla debe hacer, no lo que el código ya hace. Capas: [`docs/PIRAMIDE_TESTING.md`](docs/PIRAMIDE_TESTING.md#cómo-se-trabaja-desde-ahora-tdd).
+- **Ejemplos concretos y propiedades** (decisión de Ricardo, 20/12/2026): el test nace de casos «con esto → debe pasar esto» con números, incluido el borde; si la tarea no los trae, pídelos o propónlos antes de programar, porque si el código y el test salen de la misma lectura equivocada, el test pasa igual. Si una regla tiene algo que se cumple siempre (límites, monotonía, idempotencia, fechas), suma una propiedad con fast-check ([TESTING](docs/TESTING.md#tests-de-propiedades-fast-check)).
+- **Un E2E es el contrato:** si falla, no lo cambies para que pase. Primero decide con quien te habla si está mal el test o la app. Por eso editar `trading-mind-coach/e2e/` pide permiso y `.github/CODEOWNERS` pide la aprobación del otro.
 - **Sin duplicación ni abstracción prematura:** reutilizar lo que existe; un patrón se usa por un problema concreto, no por su nombre.
 
 ### Patrones que sí usamos
