@@ -162,7 +162,9 @@ function Conexiones() {
                 placeholder="Ej. 123456"
               />
             </label>
-            <label className="auth-field">
+            {/* div y no label: un label alrededor de varios botones le daba al
+                primero el nombre «Tipo de cuenta …» en el lector de pantalla. */}
+            <div className="auth-field" role="group" aria-label="Tipo de cuenta">
               <span className="eyebrow">Tipo de cuenta</span>
               <div className="pill-row">
                 {accountTypeOptions.map((option) => (
@@ -176,8 +178,10 @@ function Conexiones() {
                   </button>
                 ))}
               </div>
-            </label>
-            <label className="auth-field">
+            </div>
+            {/* div y no label: un label alrededor de varios botones le daba al
+                primero el nombre «Tipo de límite …» en el lector de pantalla. */}
+            <div className="auth-field" role="group" aria-label="Tipo de límite">
               <span className="eyebrow">Tipo de límite</span>
               <div className="pill-row">
                 {drawdownTypeOptions.map((option) => (
@@ -191,7 +195,7 @@ function Conexiones() {
                   </button>
                 ))}
               </div>
-            </label>
+            </div>
             <label className="auth-field">
               <span className="eyebrow">Balance inicial</span>
               <input
