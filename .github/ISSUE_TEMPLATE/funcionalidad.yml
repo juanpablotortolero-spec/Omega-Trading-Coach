@@ -19,6 +19,20 @@ body:
     validations:
       required: true
   - type: textarea
+    id: ejemplos
+    attributes:
+      label: Ejemplos (con esto → debe pasar esto)
+      description: >-
+        Dos o tres casos con números o datos concretos, incluido el del borde. Así Claude escribe el test
+        primero y no tiene que adivinar dónde está el límite (¿«más de 100» incluye el 100?).
+      placeholder: |-
+        Ej.:
+        - Cuenta de 50.000 con MLL 48.000 y saldo 49.000 → la tarjeta marca 50 % de drawdown.
+        - Saldo 48.400 → 80 %, se marca «en riesgo».
+        - Saldo 48.000 o menos → 100 %.
+    validations:
+      required: true
+  - type: textarea
     id: como-saber-que-esta-listo
     attributes:
       label: Cómo saber que está listo (opcional)

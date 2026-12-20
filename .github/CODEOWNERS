@@ -1,0 +1,15 @@
+# Quién tiene que aprobar un PR que cambia estos archivos.
+#
+# Por qué: los E2E son el contrato de lo que el usuario tiene que poder hacer
+# («no cambies el test, haz que pase»). Si un agente cambia un E2E para que
+# pase, el test deja de proteger. En Claude Code la regla `ask` de
+# .claude/settings.json pide permiso antes de editarlos, pero no cubre un
+# cambio hecho con un comando (sed, un script); este archivo cubre todo lo que
+# llega por PR.
+#
+# Solo obliga si la protección de `desarrollo` y `main` tiene activado
+# «Require review from Code Owners» (lo configura el dueño en GitHub). GitHub
+# no deja aprobar el PR propio, así que van los dos: el PR de uno lo aprueba el
+# otro.
+/trading-mind-coach/e2e/ @ricarditodev @juanpablotortolero-spec
+/trading-mind-coach/playwright.config.ts @ricarditodev @juanpablotortolero-spec
