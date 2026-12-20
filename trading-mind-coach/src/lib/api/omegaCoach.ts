@@ -12,7 +12,7 @@ import { shareInFlight } from '../shareInFlight';
 
 export type MissionCompletionEvent = { points: number; detail: string | null };
 
-/** Misiones deterministas completadas en el rango (ver reconcileDeterministicMissions) — de ahí sale "misiones completadas + XP ganada" del recap semanal/mensual. */
+/** Misiones deterministas completadas en el rango (ver planDeterministicMissions) — de ahí sale "misiones completadas + XP ganada" del recap semanal/mensual. */
 export async function getMissionCompletionEventsInRange(
   userId: string,
   start: string,

@@ -28,17 +28,17 @@ import {
   getVirtusTotal,
   getWeeklyKillSwitchStatus,
   newOperation,
-  logCoreMissionCompletions,
-  logOperatorAndPsychMissionCompletions,
+  coreMissionKeysFor,
+  operatorPsychMissionKeysFor,
   postMarketQuizQuestions,
   postSessionReflectionQuestions,
-  reconcileDeterministicMissions,
+  planDeterministicMissions,
   refreshScreenshotUrls,
   removeScreenshot,
-  replaceSetupMissionCompletions,
-  replaceVirtusEvents,
+  buildPostSessionResponse,
   saveJournalOperations,
-  savePostSessionResponse,
+  sealJournalFinal,
+  setupMissionKeysFor,
   shareJournalEntry,
   shareJournalEntryToAgora,
   uploadScreenshot,
@@ -67,7 +67,6 @@ import {
   type EconomicEvent,
 } from '../lib/economicCalendar';
 import { isPersistableOperation } from '../lib/operationRules';
-import { isFinalSealPending, isPhase3Locked, resolveSealInputs, runFinalSeal } from '../lib/finalSeal';
 import {
   computeDisciplineScore,
   computeDisciplineTimeline,
@@ -342,8 +341,7 @@ function JournalEntry() {
         // nunca con el del borrador, para no desincronizar a qué fila apunta
         // cada guardado posterior.
         let entryToUse = resolvedEntry;
-        // Con un sello pendiente tampoco: lo que vale es lo que el primer intento guardó.
-        if (!resolvedEntry.custom_fields.sealed_at && !isFinalSealPending(resolvedEntry.custom_fields)) {
+        if (!resolvedEntry.custom_fields.sealed_at) {
           const draft = loadJournalDraft(targetDate);
           if (draft) {
             entryToUse = {
@@ -708,84 +706,59 @@ function JournalEntry() {
 
     try {
       // Otra pestaña o dispositivo pudo sellar el día mientras esta seguía
-      // abierta: el primer guardado de runFinalSeal (sin sealed_at) lo
-      // des-sellaría. Se muestra lo que está en la base en vez de pisarlo.
+      // abierta: el guardado de abajo lo pisaría. Se muestra lo que está en la
+      // base. (seal_journal_final también lo rechaza, esto evita el upsert.)
       const storedEntry = await getJournalEntryByDate(user.id, entry.entry_date);
       if (storedEntry?.custom_fields.sealed_at) {
         setEntry(storedEntry);
         setError('Este día ya se selló en otra pestaña o dispositivo.');
         return;
       }
-      // Otra pestaña empezó el sello y quedó pendiente: se toma lo que guardó
-      // ella, para que el reintento use eso y no lo de esta pestaña.
-      if (storedEntry && isFinalSealPending(storedEntry.custom_fields) && !isFinalSealPending(entry.custom_fields)) {
-        setEntry(storedEntry);
-        setError('El sello de este día quedó a medias en otra pestaña. Revisa y pulsa «Reintentar sello».');
-        return;
-      }
 
       // Only overwrite the news record when we actually have fresh data for
       // this date — the feed only covers the current week, so recording
       // "no news" for a day we never checked would be a fabricated negative.
-      // Reintento de un sello pendiente: se usa exactamente lo que guardó el
-      // primer intento (la Fase 3 está bloqueada desde entonces).
-      const sealPending = isFinalSealPending(entry.custom_fields);
-      const sealInputs = resolveSealInputs(sealPending ? entry.custom_fields.seal_snapshot : null, {
-        virtusTotalBefore: virtusTotal,
-        ataraxiaScore: disciplineResult.score,
-        negativeIds: disciplineResult.negativeIds,
-        flowStreakActive: areteFlowStreakActive,
-      });
-      const hasFreshNewsData =
-        !sealPending && isWithinFetchedWeek(entry.entry_date) && !econLoading && !econError;
-      const sessionCustomFields = {
-        ...entry.custom_fields,
-        seal_started_at: entry.custom_fields.seal_started_at ?? new Date().toISOString(),
-        seal_snapshot: sealInputs,
-        ...(hasFreshNewsData
-          ? {
-              had_macro_news: todaysEconEvents.length > 0,
-              macro_news: todaysEconEvents.map((event) => ({
-                title: event.title,
-                country: event.country,
-                impact: event.impact,
-                time: event.date,
-              })),
-            }
-          : {}),
-      };
+      const hasFreshNewsData = isWithinFetchedWeek(entry.entry_date) && !econLoading && !econError;
       const entryToSave: JournalEntryFull = {
         ...entry,
-        custom_fields: { ...sessionCustomFields, sealed_at: new Date().toISOString() },
-      };
-      // Mismas operaciones que guarda saveJournalOperations: la base valida los
-      // puntos contra lo guardado y rechazaría una operación a medio llenar.
-      const savedOperations = operations.filter(isPersistableOperation);
-
-      // sealed_at se guarda al final (ver runFinalSeal): si algo falla antes,
-      // el día sigue abierto y se puede volver a sellar.
-      const entryId = await runFinalSeal({
-        saveEntry: async (sealed) => {
-          if (sealed) return upsertJournalEntryFull(user.id, entryToSave);
-          const savedId = await upsertJournalEntryFull(user.id, { ...entry, custom_fields: sessionCustomFields });
-          // La marca pendiente ya está en la base: la pantalla la refleja aunque
-          // falle un paso después, así la Fase 3 queda bloqueada para el reintento.
-          setEntry((current) => ({
-            ...current,
-            id: savedId,
-            custom_fields: { ...current.custom_fields, ...sessionCustomFields },
-          }));
-          return savedId;
+        custom_fields: {
+          ...entry.custom_fields,
+          ...(hasFreshNewsData
+            ? {
+                had_macro_news: todaysEconEvents.length > 0,
+                macro_news: todaysEconEvents.map((event) => ({
+                  title: event.title,
+                  country: event.country,
+                  impact: event.impact,
+                  time: event.date,
+                })),
+              }
+            : {}),
         },
-        persistSession: async (entryId) => {
-          await saveJournalOperations(entryId, operations);
-          const events = computeVirtusEventsV2(entry, savedOperations, {
-            areteScoreToday: sealInputs.ataraxiaScore,
-            areteFlowStreakActive: sealInputs.flowStreakActive,
-            virtusTotalBeforeToday: sealInputs.virtusTotalBefore,
-          });
-          await replaceVirtusEvents(entryId, events);
-          await logCoreMissionCompletions(user.id, entryToSave.entry_date, {
+      };
+      // Las operaciones ya están guardadas desde el sello de la Fase 2 (y su
+      // formulario está bloqueado): son las mismas con las que la base valida
+      // los puntos Virtus.
+      const savedOperations = operations.filter(isPersistableOperation);
+      const ataraxiaScore = disciplineResult.score;
+
+      // 1. El contenido del día (Fase 3, quiz), todavía sin sealed_at. Es lo
+      //    mismo que guarda un borrador: si el paso 2 falla, el día sigue
+      //    abierto y se puede volver a sellar.
+      const entryId = await upsertJournalEntryFull(user.id, entryToSave);
+      const missions = await planDeterministicMissions(user.id, disciplineResult.negativeIds);
+      const events = computeVirtusEventsV2(entryToSave, savedOperations, {
+        areteScoreToday: ataraxiaScore,
+        areteFlowStreakActive,
+        virtusTotalBeforeToday: virtusTotal,
+      });
+
+      // 2. Todo lo demás en una sola transacción (seal_journal_final): Virtus,
+      //    misiones, post-sesión y sealed_at. O se guarda todo o nada (#75).
+      const sealedAt = await sealJournalFinal(entryId, {
+        virtusEvents: events.map((event) => ({ label: event.label, points: event.points })),
+        coreMissionKeys: [
+          ...coreMissionKeysFor({
             hasEntry: true,
             emotionalStateSet: entryToSave.emotional_state !== null,
             operationsCount: savedOperations.length,
@@ -793,39 +766,36 @@ function JournalEntry() {
             quizCompleted: postMarketQuizQuestions.every(
               (question) => entryToSave.custom_fields.quiz[question.key]?.answer !== null,
             ),
-          });
-          await logOperatorAndPsychMissionCompletions(user.id, {
-            entryDate: entryToSave.entry_date,
-            entry: entryToSave,
-            ataraxiaScore: sealInputs.ataraxiaScore,
-          });
-          await replaceSetupMissionCompletions(user.id, entryToSave.entry_date, savedOperations, plan.setups);
-          // Espejo estructurado del Quiz Post-Sesión (ver savePostSessionResponse) —
-          // custom_fields.quiz/psychology_emotions/quiz_extra_notes/post_session_extra
-          // ya sigue siendo la fuente real de Ataraxia/Virtus, sin cambios.
-          await savePostSessionResponse(
-            user.id,
-            entryId,
-            entryToSave.custom_fields.quiz,
-            entryToSave.custom_fields.psychology_emotions,
-            entryToSave.custom_fields.quiz_extra_notes,
-            entryToSave.custom_fields.post_session_extra,
-            sealInputs.ataraxiaScore,
-          );
-          // Misiones deterministas — reemplaza al assign_ai_mission/update_mission_progress
-          // que antes decidía la IA: se completan o se asignan solas según qué
-          // reglas de computeDisciplineScore se rompieron hoy.
-          await reconcileDeterministicMissions(user.id, entryId, sealInputs.negativeIds);
-        },
+          }),
+          ...operatorPsychMissionKeysFor({ entry: entryToSave, ataraxiaScore }),
+        ],
+        setupMissionKeys: setupMissionKeysFor(savedOperations, plan.setups),
+        // Espejo estructurado del Quiz Post-Sesión: custom_fields sigue siendo
+        // la fuente real de Ataraxia/Virtus.
+        postSession: buildPostSessionResponse(
+          entryToSave.custom_fields.quiz,
+          entryToSave.custom_fields.psychology_emotions,
+          entryToSave.custom_fields.quiz_extra_notes,
+          entryToSave.custom_fields.post_session_extra,
+          ataraxiaScore,
+        ),
+        // Misiones deterministas: se cobran o se asignan solas según qué reglas
+        // de computeDisciplineScore se rompieron hoy.
+        missionsToComplete: missions.toComplete,
+        missionsToAssign: missions.toAssign,
       });
 
-      setEntry((current) => ({ ...current, id: entryId, custom_fields: entryToSave.custom_fields }));
+      setEntry((current) => ({
+        ...current,
+        id: entryId,
+        custom_fields: { ...entryToSave.custom_fields, sealed_at: sealedAt },
+      }));
       setSavedAt(Date.now());
       setShowSealedSummary(true);
       bump();
 
       // El borrador local solo se descarta acá — justo después de que todo
-      // lo de arriba (upsert, operaciones, Virtus, misiones) ya se guardó
+      // lo de arriba (contenido y seal_journal_final) ya se guardó
       // con éxito en Supabase. Si algo de eso hubiera fallado, habríamos
       // caído al catch de abajo sin llegar a esta línea, y el borrador sigue
       // intacto para reintentar.
@@ -895,8 +865,7 @@ function JournalEntry() {
   // espera se perdía o se colaba después en una fase ya sellada (TLA-ts, #75).
   const phase1Locked = phase1Sealed || sealingPhase1;
   const phase2Locked = phase2Sealed || sealingPhase2;
-  const sealPending = isFinalSealPending(entry.custom_fields);
-  const phase3Locked = isPhase3Locked(entry.custom_fields, submitting);
+  const phase3Locked = fullySealed || submitting;
 
   const phase1Valid = Boolean(entry.emotional_state) && Boolean(entry.directriz && entry.directriz.trim());
   const hasIncompleteOperation =
@@ -1836,9 +1805,7 @@ function JournalEntry() {
               ? 'Sellando…'
               : fullySealed
                 ? 'Registro sellado'
-                : sealPending
-                  ? 'Reintentar sello'
-                  : 'Sellar Registro'}
+                : 'Sellar Registro'}
           </button>
           <button type="button" className="ghost-btn btn-sm" onClick={handleDownload} disabled={downloading}>
             {downloading ? 'Descargando…' : 'Descargar journal'}

@@ -3,7 +3,6 @@
 // Se reexporta desde ../api.ts, así que el resto de la app sigue importando de ahí.
 
 import type { Json } from '../database.types';
-import type { SealSnapshot } from '../finalSeal';
 import { supabase } from '../supabaseClient';
 import { refreshScreenshotUrls } from './screenshots';
 
@@ -305,8 +304,6 @@ function readCustomFields(raw: Json | null): JournalCustomFields {
     macro_news: (source.macro_news as MacroNewsRecord[] | null | undefined) ?? null,
     phase1_sealed_at: (source.phase1_sealed_at as string | null | undefined) ?? null,
     phase2_sealed_at: (source.phase2_sealed_at as string | null | undefined) ?? null,
-    seal_started_at: (source.seal_started_at as string | null | undefined) ?? null,
-    seal_snapshot: (source.seal_snapshot as SealSnapshot | null | undefined) ?? null,
     sealed_at: (source.sealed_at as string | null | undefined) ?? null,
   };
 }
@@ -350,10 +347,6 @@ export type JournalEntryFull = {
     /** Sellado por fases — ver computeVirtusEventsV2 y JournalEntry.tsx. Una vez sellada, esa fase queda inmutable. */
     phase1_sealed_at: string | null;
     phase2_sealed_at: string | null;
-    /** Primer intento del sello final: desde aquí la Fase 3 no se edita y el reintento usa lo mismo (ver finalSeal.ts). */
-    seal_started_at: string | null;
-    /** Lo que decide los puntos, congelado en el primer intento (ver finalSeal.ts). */
-    seal_snapshot: SealSnapshot | null;
     /** Sello final — toda la entrada queda inmutable. */
     sealed_at: string | null;
   };
@@ -386,8 +379,6 @@ export function emptyJournalEntry(date: string): JournalEntryFull {
       macro_news: null,
       phase1_sealed_at: null,
       phase2_sealed_at: null,
-      seal_started_at: null,
-      seal_snapshot: null,
       sealed_at: null,
     },
     screenshots: [],
@@ -551,4 +542,33 @@ export async function getJournalEntryById(entryId: string): Promise<(JournalEntr
     discipline_break_reason: data.discipline_break_reason as DisciplineBreakReason | null,
     discipline_break_note: data.discipline_break_note,
   };
+}
+
+export type FinalSealPayload = {
+  virtusEvents: { label: string; points: number }[];
+  coreMissionKeys: string[];
+  setupMissionKeys: string[];
+  postSession: Record<string, unknown>;
+  missionsToComplete: string[];
+  missionsToAssign: { title: string; reward_xp: number }[];
+};
+
+/**
+ * Sello final (Fase 3) en una sola transacción: Virtus, misiones, post-sesión
+ * y sealed_at los escribe seal_journal_final. Si cualquier paso falla, la base
+ * deshace todo y el día sigue abierto para reintentar (TLA-ts, #75).
+ * Devuelve la fecha de sellado.
+ */
+export async function sealJournalFinal(journalEntryId: string, payload: FinalSealPayload): Promise<string> {
+  const { data, error } = await supabase.rpc('seal_journal_final', {
+    p_journal_entry_id: journalEntryId,
+    p_virtus_events: payload.virtusEvents as unknown as Json,
+    p_core_mission_keys: payload.coreMissionKeys,
+    p_setup_mission_keys: payload.setupMissionKeys,
+    p_post_session: payload.postSession as Json,
+    p_missions_to_complete: payload.missionsToComplete,
+    p_missions_to_assign: payload.missionsToAssign as unknown as Json,
+  });
+  if (error) throw error;
+  return data;
 }

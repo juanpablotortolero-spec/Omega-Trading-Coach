@@ -65,22 +65,6 @@ export async function getTodaySessionVirtusDelta(userId: string, entryDate: stri
 
 export type VirtusEventInput = { label: string; points: number };
 
-/**
- * Reemplaza los eventos Virtus del sellado de un día (volver a sellar
- * recalcula en vez de acumular). Va por la RPC `replace_virtus_events`
- * porque el navegador ya no puede escribir en `virtus_events`: la base valida
- * cada etiqueta y su valor contra el catálogo y contra el journal guardado
- * (supabase/sql/2026-12-08-validar-puntos-virtus.sql). Los MISSION_COMPLETED
- * del día se conservan.
- */
-export async function replaceVirtusEvents(journalEntryId: string, events: VirtusEventInput[]): Promise<void> {
-  const { error } = await supabase.rpc('replace_virtus_events', {
-    p_journal_entry_id: journalEntryId,
-    p_events: events.map((event) => ({ label: event.label, points: event.points })),
-  });
-  if (error) throw error;
-}
-
 // ---------------------------------------------------------------------------
 // Virtus engine v2 — derived from real journal/operations fields
 // Point values per .claude/CLAUDE_INSTRUCTIONS.md — Sistema de Gamificación,

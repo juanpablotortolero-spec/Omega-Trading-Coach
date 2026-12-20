@@ -59,25 +59,12 @@ export const coreDailyMissionDefinitions: CoreDailyMissionDef[] = [
 ];
 
 /**
- * Registra en core_mission_completions cada misión diaria cumplida ese día —
- * se llama al sellar (junto a replaceVirtusEvents). `ignoreDuplicates` evita
- * duplicar el conteo si el mismo día se vuelve a sellar tras una edición.
+ * Claves de las misiones diarias cumplidas ese día. Se guardan al sellar, dentro
+ * de seal_journal_final (una sola transacción con Virtus y el resto del sello).
+ * El trigger guard_core_mission_completions vuelve a comprobar cada una.
  */
-export async function logCoreMissionCompletions(
-  userId: string,
-  entryDate: string,
-  status: TodayStatus,
-): Promise<void> {
-  const completedKeys = coreDailyMissionDefinitions
-    .filter((mission) => mission.isDone(status))
-    .map((mission) => mission.key);
-  if (completedKeys.length === 0) return;
-
-  const rows = completedKeys.map((key) => ({ user_id: userId, mission_key: key, entry_date: entryDate }));
-  const { error } = await supabase
-    .from('core_mission_completions')
-    .upsert(rows, { onConflict: 'user_id,mission_key,entry_date', ignoreDuplicates: true });
-  if (error) throw error;
+export function coreMissionKeysFor(status: TodayStatus): string[] {
+  return coreDailyMissionDefinitions.filter((mission) => mission.isDone(status)).map((mission) => mission.key);
 }
 
 export type MissionCompletionCounts = Record<string, number>;
@@ -123,13 +110,10 @@ export const SETUP_MISSION_KEY_PREFIX = 'setup:';
 
 /**
  * Análisis correcto / manejo de riesgo / respeto al análisis / sin emociones
- * negativas / disciplina — las 5 son "una vez por día" como las 4 misiones
- * diarias originales, así que reutilizan el mismo upsert+ignoreDuplicates.
+ * negativas / disciplina: las 5 son "una vez por día" como las 4 misiones
+ * diarias, así que van en la misma lista que coreMissionKeysFor.
  */
-export async function logOperatorAndPsychMissionCompletions(
-  userId: string,
-  input: { entryDate: string; entry: JournalEntryFull; ataraxiaScore: number | null },
-): Promise<void> {
+export function operatorPsychMissionKeysFor(input: { entry: JournalEntryFull; ataraxiaScore: number | null }): string[] {
   const quiz = input.entry.custom_fields.quiz;
   const keys: string[] = [];
 
@@ -142,50 +126,23 @@ export async function logOperatorAndPsychMissionCompletions(
   if (input.ataraxiaScore !== null && input.ataraxiaScore >= 85) {
     keys.push(OPERATOR_PSYCH_MISSION_KEYS.DISCIPLINE_85);
   }
-
-  if (keys.length === 0) return;
-
-  const rows = keys.map((key) => ({ user_id: userId, mission_key: key, entry_date: input.entryDate }));
-  const { error } = await supabase
-    .from('core_mission_completions')
-    .upsert(rows, { onConflict: 'user_id,mission_key,entry_date', ignoreDuplicates: true });
-  if (error) throw error;
+  return keys;
 }
 
 /**
- * Medallas de setup — a diferencia de las de arriba, un setup puede
- * ejecutarse VARIAS veces el mismo día, así que en vez de upsert-e-ignorar
- * se REEMPLAZA por completo el conteo del día (borra + inserta), igual que
- * `saveJournalOperations`/`replaceVirtusEvents`. Esto evita depender del id de
- * cada operación (que cambia en cada re-sello, ver `saveJournalOperations`) y
- * hace que editar el día corrija el conteo en vez de duplicarlo o perderlo.
+ * Medallas de setup: a diferencia de las de arriba, un setup puede ejecutarse
+ * VARIAS veces el mismo día, así que seal_journal_final REEMPLAZA las del día
+ * (borra + inserta) en vez de ignorar duplicados. Así editar el día corrige el
+ * conteo en vez de duplicarlo o perderlo.
  * "Válido" = se ejecutó de verdad (`quality` no nulo ni "No ejecuté") y no
- * rompió el plan — nunca mira el P&L.
+ * rompió el plan; nunca mira el P&L.
  */
-export async function replaceSetupMissionCompletions(
-  userId: string,
-  entryDate: string,
-  operations: OperationItem[],
-  setups: SetupItem[],
-): Promise<void> {
-  const { error: deleteError } = await supabase
-    .from('core_mission_completions')
-    .delete()
-    .eq('user_id', userId)
-    .eq('entry_date', entryDate)
-    .like('mission_key', `${SETUP_MISSION_KEY_PREFIX}%`);
-  if (deleteError) throw deleteError;
-
-  const rows = operations
+export function setupMissionKeysFor(operations: OperationItem[], setups: SetupItem[]): string[] {
+  return operations
     .filter((op) => op.quality !== null && op.quality !== 'No ejecuté' && !op.brokePlan && op.model)
     .map((op) => setups.find((setup) => setup.name === op.model))
     .filter((setup): setup is SetupItem => Boolean(setup))
-    .map((setup) => ({ user_id: userId, mission_key: `${SETUP_MISSION_KEY_PREFIX}${setup.id}`, entry_date: entryDate }));
-
-  if (rows.length === 0) return;
-
-  const { error: insertError } = await supabase.from('core_mission_completions').insert(rows);
-  if (insertError) throw insertError;
+    .map((setup) => `${SETUP_MISSION_KEY_PREFIX}${setup.id}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -329,7 +286,7 @@ export async function getCompletedWeeklyMissionKeys(userId: string, weekStart: s
 }
 
 // ---------------------------------------------------------------------------
-// Misiones deterministas — asignadas y completadas por reconcileDeterministicMissions
+// Misiones deterministas — asignadas y completadas al sellar (planDeterministicMissions + seal_journal_final)
 // (ver más abajo), llamada al sellar el journal. El trader no marca sus
 // propias misiones como completadas; se verifican solas contra qué reglas de
 // computeDisciplineScore se rompieron o se cumplieron ese día.
@@ -412,20 +369,23 @@ export async function getRecentMissionReflections(
   }));
 }
 
+export type DeterministicMissionPlan = {
+  /** Misiones activas cuya regla se cumplió hoy: seal_journal_final las cobra con complete_ai_mission. */
+  toComplete: string[];
+  /** Reglas rotas hoy sin misión activa: seal_journal_final las asigna. */
+  toAssign: { title: string; reward_xp: number }[];
+};
+
 /**
- * Reconcilia las misiones deterministas contra las reglas rotas/cumplidas de
- * HOY (ver computeDisciplineScore) — reemplaza al par de tools de IA
- * assign_ai_mission/update_mission_progress: (1) cualquier misión activa
- * cuyo título coincide con la regla de una CheckId que hoy SÍ se cumplió se
- * marca completada y acredita su XP como un evento MISSION_COMPLETED en
- * virtus_events; (2) cualquier regla rota hoy sin misión activa ya asignada
- * para ella recibe una nueva. Se llama una sola vez, al sellar el journal.
+ * Decide qué misiones deterministas cobrar y cuáles asignar según las reglas
+ * rotas/cumplidas de HOY (ver computeDisciplineScore). Solo lee: las
+ * escrituras van en seal_journal_final, en la misma transacción que el resto
+ * del sello. Reemplaza al par de tools de IA assign_ai_mission/update_mission_progress.
  */
-export async function reconcileDeterministicMissions(
+export async function planDeterministicMissions(
   userId: string,
-  journalEntryId: string,
   negativeIds: CheckId[],
-): Promise<void> {
+): Promise<DeterministicMissionPlan> {
   const missions = await getAiMissions(userId);
   const active = missions.filter((mission) => !mission.completed && !mission.expired_at);
 
@@ -437,30 +397,12 @@ export async function reconcileDeterministicMissions(
     return matchedId !== undefined && !negativeIds.includes(matchedId);
   });
 
-  // La RPC marca la misión y acredita su XP en un solo paso, una sola vez y
-  // con la XP limitada en la base: el navegador ya no puede hacerlo directo.
-  for (const mission of toComplete) {
-    const { error } = await supabase.rpc('complete_ai_mission', {
-      p_mission_id: mission.id,
-      p_journal_entry_id: journalEntryId,
-    });
-    if (error) throw error;
-  }
-
   const activeTitles = new Set(active.map((mission) => mission.title));
-  const toAssign = negativeIds.filter((id) => !activeTitles.has(CHECK_COPY[id].missionTask));
+  const toAssign = negativeIds
+    .filter((id) => !activeTitles.has(CHECK_COPY[id].missionTask))
+    .map((id) => ({ title: CHECK_COPY[id].missionTask, reward_xp: CHECK_COPY[id].missionXp }));
 
-  if (toAssign.length > 0) {
-    const rows = toAssign.map((id) => ({
-      user_id: userId,
-      title: CHECK_COPY[id].missionTask,
-      description: CHECK_COPY[id].missionTask,
-      reward_xp: CHECK_COPY[id].missionXp,
-      frequency: 'unica' as const,
-    }));
-    const { error } = await supabase.from('ai_missions').insert(rows);
-    if (error) throw error;
-  }
+  return { toComplete: toComplete.map((mission) => mission.id), toAssign };
 }
 
 /** Barrido de expiración de misiones sin completar hace más de 24hs — reemplaza al sweep que antes corría en la Edge Function. */
