@@ -26,6 +26,7 @@ import {
   getTodayBriefingAckStatus,
   getTradingPlan,
   getVirtusTotal,
+  getTodaySessionVirtusDelta,
   getWeeklyKillSwitchStatus,
   newOperation,
   logCoreMissionCompletions,
@@ -67,7 +68,7 @@ import {
   type EconomicEvent,
 } from '../lib/economicCalendar';
 import { isPersistableOperation } from '../lib/operationRules';
-import { runFinalSeal } from '../lib/finalSeal';
+import { isFinalSealPending, isPhase3Locked, runFinalSeal, virtusTotalBeforeSession } from '../lib/finalSeal';
 import {
   computeDisciplineScore,
   computeDisciplineTimeline,
@@ -297,7 +298,12 @@ function JournalEntry() {
         setTemplate(templateData);
         setAgoras(agoraList);
         setAgoraOrder(agoraOrderList);
-        setVirtusTotal(vTotal);
+        // Con un sello pendiente, el intento anterior ya guardó puntos de este
+        // día: el rango «de antes de hoy» no debe contarlos (ver finalSeal.ts).
+        const sealPending = isFinalSealPending(resolvedEntry.custom_fields);
+        const savedForThisEntry = sealPending ? await getTodaySessionVirtusDelta(user.id, targetDate) : 0;
+        if (cancelled) return;
+        setVirtusTotal(virtusTotalBeforeSession({ totalNow: vTotal, savedForThisEntry, sealPending }));
         setFundingAccounts(fundingAccountsList.filter((account) => account.status === 'active'));
 
         // Sinergia Ataraxia × Virtus — solo sesiones ANTERIORES a hoy cuentan
@@ -342,7 +348,8 @@ function JournalEntry() {
         // nunca con el del borrador, para no desincronizar a qué fila apunta
         // cada guardado posterior.
         let entryToUse = resolvedEntry;
-        if (!resolvedEntry.custom_fields.sealed_at) {
+        // Con un sello pendiente tampoco: lo que vale es lo que el primer intento guardó.
+        if (!resolvedEntry.custom_fields.sealed_at && !isFinalSealPending(resolvedEntry.custom_fields)) {
           const draft = loadJournalDraft(targetDate);
           if (draft) {
             entryToUse = {
@@ -715,13 +722,25 @@ function JournalEntry() {
         setError('Este día ya se selló en otra pestaña o dispositivo.');
         return;
       }
+      // Otra pestaña empezó el sello y quedó pendiente: se toma lo que guardó
+      // ella, para que el reintento use eso y no lo de esta pestaña.
+      if (storedEntry && isFinalSealPending(storedEntry.custom_fields) && !isFinalSealPending(entry.custom_fields)) {
+        setEntry(storedEntry);
+        setError('El sello de este día quedó a medias en otra pestaña. Revisa y pulsa «Reintentar sello».');
+        return;
+      }
 
       // Only overwrite the news record when we actually have fresh data for
       // this date — the feed only covers the current week, so recording
       // "no news" for a day we never checked would be a fabricated negative.
-      const hasFreshNewsData = isWithinFetchedWeek(entry.entry_date) && !econLoading && !econError;
+      // Reintento de un sello pendiente: se usa exactamente lo que guardó el
+      // primer intento (la Fase 3 está bloqueada desde entonces).
+      const sealPending = isFinalSealPending(entry.custom_fields);
+      const hasFreshNewsData =
+        !sealPending && isWithinFetchedWeek(entry.entry_date) && !econLoading && !econError;
       const sessionCustomFields = {
         ...entry.custom_fields,
+        seal_started_at: entry.custom_fields.seal_started_at ?? new Date().toISOString(),
         ...(hasFreshNewsData
           ? {
               had_macro_news: todaysEconEvents.length > 0,
@@ -745,8 +764,18 @@ function JournalEntry() {
       // sealed_at se guarda al final (ver runFinalSeal): si algo falla antes,
       // el día sigue abierto y se puede volver a sellar.
       const entryId = await runFinalSeal({
-        saveEntry: (sealed) =>
-          upsertJournalEntryFull(user.id, sealed ? entryToSave : { ...entry, custom_fields: sessionCustomFields }),
+        saveEntry: async (sealed) => {
+          if (sealed) return upsertJournalEntryFull(user.id, entryToSave);
+          const savedId = await upsertJournalEntryFull(user.id, { ...entry, custom_fields: sessionCustomFields });
+          // La marca pendiente ya está en la base: la pantalla la refleja aunque
+          // falle un paso después, así la Fase 3 queda bloqueada para el reintento.
+          setEntry((current) => ({
+            ...current,
+            id: savedId,
+            custom_fields: { ...current.custom_fields, ...sessionCustomFields },
+          }));
+          return savedId;
+        },
         persistSession: async (entryId) => {
           await saveJournalOperations(entryId, operations);
           const events = computeVirtusEventsV2(entry, savedOperations, {
@@ -865,7 +894,8 @@ function JournalEntry() {
   // espera se perdía o se colaba después en una fase ya sellada (TLA-ts, #75).
   const phase1Locked = phase1Sealed || sealingPhase1;
   const phase2Locked = phase2Sealed || sealingPhase2;
-  const phase3Locked = fullySealed || submitting;
+  const sealPending = isFinalSealPending(entry.custom_fields);
+  const phase3Locked = isPhase3Locked(entry.custom_fields, submitting);
 
   const phase1Valid = Boolean(entry.emotional_state) && Boolean(entry.directriz && entry.directriz.trim());
   const hasIncompleteOperation =
@@ -1801,7 +1831,13 @@ function JournalEntry() {
             className={`primary-btn drawer-submit ${phase3Valid && !fullySealed ? 'seal-ready' : ''}`}
             disabled={!phase3Valid || fullySealed || submitting}
           >
-            {submitting ? 'Sellando…' : fullySealed ? 'Registro sellado' : 'Sellar Registro'}
+            {submitting
+              ? 'Sellando…'
+              : fullySealed
+                ? 'Registro sellado'
+                : sealPending
+                  ? 'Reintentar sello'
+                  : 'Sellar Registro'}
           </button>
           <button type="button" className="ghost-btn btn-sm" onClick={handleDownload} disabled={downloading}>
             {downloading ? 'Descargando…' : 'Descargar journal'}

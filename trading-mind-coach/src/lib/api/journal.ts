@@ -304,6 +304,7 @@ function readCustomFields(raw: Json | null): JournalCustomFields {
     macro_news: (source.macro_news as MacroNewsRecord[] | null | undefined) ?? null,
     phase1_sealed_at: (source.phase1_sealed_at as string | null | undefined) ?? null,
     phase2_sealed_at: (source.phase2_sealed_at as string | null | undefined) ?? null,
+    seal_started_at: (source.seal_started_at as string | null | undefined) ?? null,
     sealed_at: (source.sealed_at as string | null | undefined) ?? null,
   };
 }
@@ -347,6 +348,8 @@ export type JournalEntryFull = {
     /** Sellado por fases — ver computeVirtusEventsV2 y JournalEntry.tsx. Una vez sellada, esa fase queda inmutable. */
     phase1_sealed_at: string | null;
     phase2_sealed_at: string | null;
+    /** Primer intento del sello final: desde aquí la Fase 3 no se edita y el reintento usa lo mismo (ver finalSeal.ts). */
+    seal_started_at: string | null;
     /** Sello final — toda la entrada queda inmutable. */
     sealed_at: string | null;
   };
@@ -379,6 +382,7 @@ export function emptyJournalEntry(date: string): JournalEntryFull {
       macro_news: null,
       phase1_sealed_at: null,
       phase2_sealed_at: null,
+      seal_started_at: null,
       sealed_at: null,
     },
     screenshots: [],

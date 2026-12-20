@@ -22,3 +22,36 @@ export async function runFinalSeal(steps: FinalSealSteps): Promise<string> {
   await steps.saveEntry(true);
   return entryId;
 }
+
+/**
+ * Marca de sello pendiente (decisión de Ricardo, 20/12/2026, #75).
+ *
+ * Por qué: con `sealed_at` al final, un intento que falla deja guardados parte
+ * de los puntos y misiones. Si el usuario cambiara el quiz antes de reintentar,
+ * quedarían registros del intento viejo, y tras recargar el total Virtus «de
+ * antes de hoy» incluiría los puntos de hoy (puede cambiar el multiplicador de
+ * rango). El primer guardado escribe `seal_started_at` en la base: desde ahí la
+ * Fase 3 queda bloqueada y el reintento usa exactamente lo mismo.
+ */
+type SealMarks = { seal_started_at: string | null; sealed_at: string | null };
+
+export function isFinalSealPending(marks: SealMarks): boolean {
+  return Boolean(marks.seal_started_at) && !marks.sealed_at;
+}
+
+export function isPhase3Locked(marks: SealMarks, submitting: boolean): boolean {
+  return Boolean(marks.sealed_at) || submitting || isFinalSealPending(marks);
+}
+
+/**
+ * Total Virtus antes de esta sesión, que define el rango y su multiplicador de
+ * penalización. Solo con un sello pendiente se descuentan los puntos que el
+ * intento anterior ya guardó en este día; si no, es el total actual, como siempre.
+ */
+export function virtusTotalBeforeSession(input: {
+  totalNow: number;
+  savedForThisEntry: number;
+  sealPending: boolean;
+}): number {
+  return input.sealPending ? input.totalNow - input.savedForThisEntry : input.totalNow;
+}

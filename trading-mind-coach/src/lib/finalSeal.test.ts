@@ -41,3 +41,32 @@ test('si falla el primer guardado, no sigue con nada más', async () => {
   await assert.rejects(runFinalSeal(pasos), /sin red/);
   assert.deepEqual(llamadas, ['guardar sin sellar']);
 });
+
+// Decisión de Ricardo (20/12/2026, #75): el primer intento deja una marca de
+// sello pendiente; mientras exista, la Fase 3 no se edita y el reintento usa lo mismo.
+import { isFinalSealPending, isPhase3Locked, virtusTotalBeforeSession } from './finalSeal.ts';
+
+test('el sello queda pendiente cuando hay seal_started_at y todavía no sealed_at', () => {
+  assert.equal(isFinalSealPending({ seal_started_at: '2026-12-20T15:00:00Z', sealed_at: null }), true);
+  assert.equal(isFinalSealPending({ seal_started_at: null, sealed_at: null }), false);
+  assert.equal(isFinalSealPending({ seal_started_at: '2026-12-20T15:00:00Z', sealed_at: '2026-12-20T15:00:05Z' }), false);
+});
+
+test('la Fase 3 se bloquea sellada, sellándose o con un sello pendiente', () => {
+  const abierta = { seal_started_at: null, sealed_at: null };
+  assert.equal(isPhase3Locked(abierta, false), false);
+  assert.equal(isPhase3Locked(abierta, true), true);
+  assert.equal(isPhase3Locked({ seal_started_at: '2026-12-20T15:00:00Z', sealed_at: null }, false), true);
+  assert.equal(isPhase3Locked({ seal_started_at: null, sealed_at: '2026-12-20T15:00:05Z' }, false), true);
+});
+
+test('con un sello pendiente, el total de antes de la sesión descuenta los puntos ya guardados de este día', () => {
+  // Total 7.600 (rango PRAXIS) con 300 puntos de hoy ya guardados: antes de hoy eran 7.300 (ETHOS).
+  assert.equal(virtusTotalBeforeSession({ totalNow: 7600, savedForThisEntry: 300, sealPending: true }), 7300);
+  // Penalizaciones también cuentan: −50 guardados suben el total de antes.
+  assert.equal(virtusTotalBeforeSession({ totalNow: 2450, savedForThisEntry: -50, sealPending: true }), 2500);
+});
+
+test('sin sello pendiente, el total de antes de la sesión es el total actual (como hasta ahora)', () => {
+  assert.equal(virtusTotalBeforeSession({ totalNow: 7600, savedForThisEntry: 300, sealPending: false }), 7600);
+});
