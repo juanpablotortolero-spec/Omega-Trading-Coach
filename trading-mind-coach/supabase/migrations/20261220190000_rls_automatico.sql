@@ -50,8 +50,10 @@ $$;
 
 -- Nadie la llama directo: solo la dispara el trigger de evento (que no mira
 -- el permiso EXECUTE). Se quita el que dan por defecto los privilegios del
--- proyecto.
-revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+-- proyecto, también a service_role: en Staging la función ya existía sin ese
+-- permiso (create or replace conserva los permisos), y así los tres entornos
+-- quedan iguales.
+revoke execute on function public.rls_auto_enable() from public, anon, authenticated, service_role;
 
 drop event trigger if exists ensure_rls;
 create event trigger ensure_rls
