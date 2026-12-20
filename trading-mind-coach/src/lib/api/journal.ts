@@ -3,6 +3,7 @@
 // Se reexporta desde ../api.ts, así que el resto de la app sigue importando de ahí.
 
 import type { Json } from '../database.types';
+import type { SealSnapshot } from '../finalSeal';
 import { supabase } from '../supabaseClient';
 import { refreshScreenshotUrls } from './screenshots';
 
@@ -305,6 +306,7 @@ function readCustomFields(raw: Json | null): JournalCustomFields {
     phase1_sealed_at: (source.phase1_sealed_at as string | null | undefined) ?? null,
     phase2_sealed_at: (source.phase2_sealed_at as string | null | undefined) ?? null,
     seal_started_at: (source.seal_started_at as string | null | undefined) ?? null,
+    seal_snapshot: (source.seal_snapshot as SealSnapshot | null | undefined) ?? null,
     sealed_at: (source.sealed_at as string | null | undefined) ?? null,
   };
 }
@@ -350,6 +352,8 @@ export type JournalEntryFull = {
     phase2_sealed_at: string | null;
     /** Primer intento del sello final: desde aquí la Fase 3 no se edita y el reintento usa lo mismo (ver finalSeal.ts). */
     seal_started_at: string | null;
+    /** Lo que decide los puntos, congelado en el primer intento (ver finalSeal.ts). */
+    seal_snapshot: SealSnapshot | null;
     /** Sello final — toda la entrada queda inmutable. */
     sealed_at: string | null;
   };
@@ -383,6 +387,7 @@ export function emptyJournalEntry(date: string): JournalEntryFull {
       phase1_sealed_at: null,
       phase2_sealed_at: null,
       seal_started_at: null,
+      seal_snapshot: null,
       sealed_at: null,
     },
     screenshots: [],

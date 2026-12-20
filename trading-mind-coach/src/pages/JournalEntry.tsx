@@ -26,7 +26,6 @@ import {
   getTodayBriefingAckStatus,
   getTradingPlan,
   getVirtusTotal,
-  getTodaySessionVirtusDelta,
   getWeeklyKillSwitchStatus,
   newOperation,
   logCoreMissionCompletions,
@@ -68,7 +67,7 @@ import {
   type EconomicEvent,
 } from '../lib/economicCalendar';
 import { isPersistableOperation } from '../lib/operationRules';
-import { isFinalSealPending, isPhase3Locked, runFinalSeal, virtusTotalBeforeSession } from '../lib/finalSeal';
+import { isFinalSealPending, isPhase3Locked, resolveSealInputs, runFinalSeal } from '../lib/finalSeal';
 import {
   computeDisciplineScore,
   computeDisciplineTimeline,
@@ -298,12 +297,7 @@ function JournalEntry() {
         setTemplate(templateData);
         setAgoras(agoraList);
         setAgoraOrder(agoraOrderList);
-        // Con un sello pendiente, el intento anterior ya guardó puntos de este
-        // día: el rango «de antes de hoy» no debe contarlos (ver finalSeal.ts).
-        const sealPending = isFinalSealPending(resolvedEntry.custom_fields);
-        const savedForThisEntry = sealPending ? await getTodaySessionVirtusDelta(user.id, targetDate) : 0;
-        if (cancelled) return;
-        setVirtusTotal(virtusTotalBeforeSession({ totalNow: vTotal, savedForThisEntry, sealPending }));
+        setVirtusTotal(vTotal);
         setFundingAccounts(fundingAccountsList.filter((account) => account.status === 'active'));
 
         // Sinergia Ataraxia × Virtus — solo sesiones ANTERIORES a hoy cuentan
@@ -736,11 +730,18 @@ function JournalEntry() {
       // Reintento de un sello pendiente: se usa exactamente lo que guardó el
       // primer intento (la Fase 3 está bloqueada desde entonces).
       const sealPending = isFinalSealPending(entry.custom_fields);
+      const sealInputs = resolveSealInputs(sealPending ? entry.custom_fields.seal_snapshot : null, {
+        virtusTotalBefore: virtusTotal,
+        ataraxiaScore: disciplineResult.score,
+        negativeIds: disciplineResult.negativeIds,
+        flowStreakActive: areteFlowStreakActive,
+      });
       const hasFreshNewsData =
         !sealPending && isWithinFetchedWeek(entry.entry_date) && !econLoading && !econError;
       const sessionCustomFields = {
         ...entry.custom_fields,
         seal_started_at: entry.custom_fields.seal_started_at ?? new Date().toISOString(),
+        seal_snapshot: sealInputs,
         ...(hasFreshNewsData
           ? {
               had_macro_news: todaysEconEvents.length > 0,
@@ -779,9 +780,9 @@ function JournalEntry() {
         persistSession: async (entryId) => {
           await saveJournalOperations(entryId, operations);
           const events = computeVirtusEventsV2(entry, savedOperations, {
-            areteScoreToday: disciplineResult.score,
-            areteFlowStreakActive,
-            virtusTotalBeforeToday: virtusTotal,
+            areteScoreToday: sealInputs.ataraxiaScore,
+            areteFlowStreakActive: sealInputs.flowStreakActive,
+            virtusTotalBeforeToday: sealInputs.virtusTotalBefore,
           });
           await replaceVirtusEvents(entryId, events);
           await logCoreMissionCompletions(user.id, entryToSave.entry_date, {
@@ -796,7 +797,7 @@ function JournalEntry() {
           await logOperatorAndPsychMissionCompletions(user.id, {
             entryDate: entryToSave.entry_date,
             entry: entryToSave,
-            ataraxiaScore: disciplineResult.score,
+            ataraxiaScore: sealInputs.ataraxiaScore,
           });
           await replaceSetupMissionCompletions(user.id, entryToSave.entry_date, savedOperations, plan.setups);
           // Espejo estructurado del Quiz Post-Sesión (ver savePostSessionResponse) —
@@ -809,12 +810,12 @@ function JournalEntry() {
             entryToSave.custom_fields.psychology_emotions,
             entryToSave.custom_fields.quiz_extra_notes,
             entryToSave.custom_fields.post_session_extra,
-            disciplineResult.score,
+            sealInputs.ataraxiaScore,
           );
           // Misiones deterministas — reemplaza al assign_ai_mission/update_mission_progress
           // que antes decidía la IA: se completan o se asignan solas según qué
           // reglas de computeDisciplineScore se rompieron hoy.
-          await reconcileDeterministicMissions(user.id, entryId, disciplineResult.negativeIds);
+          await reconcileDeterministicMissions(user.id, entryId, sealInputs.negativeIds);
         },
       });
 

@@ -1,3 +1,5 @@
+import type { CheckId } from './disciplineScore';
+
 /**
  * Orden del sello final del journal (Fase 3).
  *
@@ -44,14 +46,20 @@ export function isPhase3Locked(marks: SealMarks, submitting: boolean): boolean {
 }
 
 /**
- * Total Virtus antes de esta sesión, que define el rango y su multiplicador de
- * penalización. Solo con un sello pendiente se descuentan los puntos que el
- * intento anterior ya guardó en este día; si no, es el total actual, como siempre.
+ * Foto de lo que decide los puntos del sello, tomada en el primer intento y
+ * guardada con la marca (`custom_fields.seal_snapshot`). Por qué: entre un
+ * intento fallido y el reintento pueden cambiar cosas fuera de la Fase 3 (una
+ * medalla ganada por el intento fallido sube el total y el rango; un Trading
+ * Plan editado cambia la nota y las reglas rotas). El reintento usa la foto.
  */
-export function virtusTotalBeforeSession(input: {
-  totalNow: number;
-  savedForThisEntry: number;
-  sealPending: boolean;
-}): number {
-  return input.sealPending ? input.totalNow - input.savedForThisEntry : input.totalNow;
+export type SealSnapshot = {
+  /** Total Virtus antes de esta sesión: define el rango y el multiplicador de penalización. */
+  virtusTotalBefore: number;
+  ataraxiaScore: number | null;
+  negativeIds: CheckId[];
+  flowStreakActive: boolean;
+};
+
+export function resolveSealInputs(saved: SealSnapshot | null, live: SealSnapshot): SealSnapshot {
+  return saved ?? live;
 }

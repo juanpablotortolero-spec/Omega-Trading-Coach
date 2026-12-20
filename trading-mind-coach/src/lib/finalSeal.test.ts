@@ -44,12 +44,15 @@ test('si falla el primer guardado, no sigue con nada más', async () => {
 
 // Decisión de Ricardo (20/12/2026, #75): el primer intento deja una marca de
 // sello pendiente; mientras exista, la Fase 3 no se edita y el reintento usa lo mismo.
-import { isFinalSealPending, isPhase3Locked, virtusTotalBeforeSession } from './finalSeal.ts';
+import { isFinalSealPending, isPhase3Locked, resolveSealInputs, type SealSnapshot } from './finalSeal.ts';
 
 test('el sello queda pendiente cuando hay seal_started_at y todavía no sealed_at', () => {
   assert.equal(isFinalSealPending({ seal_started_at: '2026-12-20T15:00:00Z', sealed_at: null }), true);
   assert.equal(isFinalSealPending({ seal_started_at: null, sealed_at: null }), false);
-  assert.equal(isFinalSealPending({ seal_started_at: '2026-12-20T15:00:00Z', sealed_at: '2026-12-20T15:00:05Z' }), false);
+  assert.equal(
+    isFinalSealPending({ seal_started_at: '2026-12-20T15:00:00Z', sealed_at: '2026-12-20T15:00:05Z' }),
+    false,
+  );
 });
 
 test('la Fase 3 se bloquea sellada, sellándose o con un sello pendiente', () => {
@@ -60,13 +63,32 @@ test('la Fase 3 se bloquea sellada, sellándose o con un sello pendiente', () =>
   assert.equal(isPhase3Locked({ seal_started_at: null, sealed_at: '2026-12-20T15:00:05Z' }, false), true);
 });
 
-test('con un sello pendiente, el total de antes de la sesión descuenta los puntos ya guardados de este día', () => {
-  // Total 7.600 (rango PRAXIS) con 300 puntos de hoy ya guardados: antes de hoy eran 7.300 (ETHOS).
-  assert.equal(virtusTotalBeforeSession({ totalNow: 7600, savedForThisEntry: 300, sealPending: true }), 7300);
-  // Penalizaciones también cuentan: −50 guardados suben el total de antes.
-  assert.equal(virtusTotalBeforeSession({ totalNow: 2450, savedForThisEntry: -50, sealPending: true }), 2500);
+// Revisión (#75): tras recargar, medallas ganadas por el intento fallido o un
+// Trading Plan editado cambiaban el rango y la nota. El reintento usa la foto
+// del primer intento, guardada con la marca.
+test('sin sello pendiente, se usan los valores en vivo y se arma la foto que se guardará', () => {
+  const enVivo: SealSnapshot = {
+    virtusTotalBefore: 7490,
+    ataraxiaScore: 88,
+    negativeIds: ['bias_correct'],
+    flowStreakActive: false,
+  };
+  assert.deepEqual(resolveSealInputs(null, enVivo), enVivo);
 });
 
-test('sin sello pendiente, el total de antes de la sesión es el total actual (como hasta ahora)', () => {
-  assert.equal(virtusTotalBeforeSession({ totalNow: 7600, savedForThisEntry: 300, sealPending: false }), 7600);
+test('con una foto guardada, el reintento la usa aunque los valores en vivo hayan cambiado', () => {
+  const foto: SealSnapshot = {
+    virtusTotalBefore: 7490,
+    ataraxiaScore: 88,
+    negativeIds: ['bias_correct'],
+    flowStreakActive: false,
+  };
+  // Tras recargar: +20 de una medalla (pasa a PRAXIS) y el plan cambió la nota.
+  const enVivo: SealSnapshot = {
+    virtusTotalBefore: 7510,
+    ataraxiaScore: 70,
+    negativeIds: ['bias_correct', 'setup_defined'],
+    flowStreakActive: true,
+  };
+  assert.deepEqual(resolveSealInputs(foto, enVivo), foto);
 });
