@@ -5,8 +5,8 @@
 -- columna (`esquema`) que trae, en JSON, todo lo que define la base:
 -- tablas y columnas, restricciones, RLS, políticas (public y storage),
 -- funciones RPC con su código, triggers, índices, vistas, enums,
--- permisos de anon/authenticated, buckets, tablas en Realtime y
--- extensiones.
+-- permisos de anon/authenticated, buckets, tablas en Realtime,
+-- triggers de evento propios y extensiones.
 --
 -- Por qué: el repo solo tenía el SQL de unas pocas tablas; el resto
 -- existe únicamente en producción y no se podía revisar en un PR
@@ -181,6 +181,23 @@ select jsonb_pretty(jsonb_build_object(
     select jsonb_agg(pt.schemaname || '.' || pt.tablename order by pt.tablename)
     from pg_publication_tables pt
     where pt.pubname = 'supabase_realtime'
+  ),
+
+  -- Triggers de evento cuya función está en public (ensure_rls). Los de
+  -- Supabase (pgrst_*, graphql, pg_net…) usan funciones de otros esquemas y
+  -- quedan fuera.
+  'eventos', (
+    select jsonb_agg(jsonb_build_object(
+      'evento', e.evtname,
+      'cuando', e.evtevent,
+      'funcion', p.proname,
+      'etiquetas', e.evttags,
+      'activo', e.evtenabled
+    ) order by e.evtname)
+    from pg_event_trigger e
+    join pg_proc p on p.oid = e.evtfoid
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
   ),
 
   'extensiones', (

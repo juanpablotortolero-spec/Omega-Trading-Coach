@@ -66,6 +66,7 @@ test('resumirFoto convierte la foto en listas de claves comparables', () => {
     buckets: ['journal-screenshots publico=false limite=10485760 tipos=image/png'],
     permisos_tablas: ['anon operations SELECT'],
     realtime: ['public.post_session_responses'],
+    eventos: [],
   });
 });
 
@@ -114,5 +115,23 @@ test('una categoría ausente en la base cuenta como vacía', () => {
   delete base.realtime;
   assert.deepEqual(diferenciasEsquema(resumirFoto(foto), base), [
     'realtime: falta en la base public.post_session_responses',
+  ]);
+});
+
+test('detecta que falta el trigger de evento que activa RLS solo (ensure_rls)', () => {
+  const conEvento = {
+    ...foto,
+    eventos: [
+      {
+        evento: 'ensure_rls',
+        cuando: 'ddl_command_end',
+        funcion: 'rls_auto_enable',
+        etiquetas: ['SELECT INTO', 'CREATE TABLE'],
+        activo: 'O',
+      },
+    ],
+  };
+  assert.deepEqual(diferenciasEsquema(resumirFoto(conEvento), resumirFoto(foto)), [
+    'eventos: falta en la base ensure_rls ddl_command_end [CREATE TABLE,SELECT INTO] -> rls_auto_enable activo=O',
   ]);
 });
