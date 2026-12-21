@@ -2243,6 +2243,19 @@
             ]
         }
     ],
+    "eventos": [
+        {
+            "activo": "O",
+            "cuando": "ddl_command_end",
+            "evento": "ensure_rls",
+            "funcion": "rls_auto_enable",
+            "etiquetas": [
+                "CREATE TABLE",
+                "CREATE TABLE AS",
+                "SELECT INTO"
+            ]
+        }
+    ],
     "indices": [
         {
             "tabla": "agora_files",
@@ -2600,7 +2613,7 @@
             "definicion": "CREATE UNIQUE INDEX weekly_missions_user_id_week_start_mission_key_key ON public.weekly_missions USING btree (user_id, week_start, mission_key)"
         }
     ],
-    "postgres": "17.11",
+    "postgres": "17.12",
     "realtime": [
         "public.post_session_responses"
     ],
@@ -2624,6 +2637,11 @@
             "tabla": "public.friend_requests",
             "trigger": "guard_friend_requests",
             "definicion": "CREATE TRIGGER guard_friend_requests BEFORE UPDATE ON public.friend_requests FOR EACH ROW EXECUTE FUNCTION guard_friend_requests()"
+        },
+        {
+            "tabla": "public.journal_entries",
+            "trigger": "guard_journal_seal_marks",
+            "definicion": "CREATE TRIGGER guard_journal_seal_marks BEFORE UPDATE ON public.journal_entries FOR EACH ROW EXECUTE FUNCTION guard_journal_seal_marks()"
         },
         {
             "tabla": "public.medal_unlocks",
@@ -2759,6 +2777,16 @@
             "config": [
                 "search_path=public"
             ],
+            "funcion": "guard_journal_seal_marks",
+            "permisos": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "",
+            "definicion": "CREATE OR REPLACE FUNCTION public.guard_journal_seal_marks()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_mark text;\r\n  v_old text;\r\n  v_new text;\r\n  v_same boolean;\r\nbegin\r\n  if current_user not in ('authenticated', 'anon') then\r\n    return new;\r\n  end if;\r\n  foreach v_mark in array array['phase1_sealed_at', 'phase2_sealed_at', 'sealed_at'] loop\r\n    v_old := old.custom_fields ->> v_mark;\r\n    v_new := new.custom_fields ->> v_mark;\r\n    if v_old is not null then\r\n      -- Se compara el instante y no el texto: la misma fecha puede volver del\r\n      -- navegador con otro formato (toISOString usa «Z», Postgres «+00:00»).\r\n      begin\r\n        v_same := v_new is not null and (v_new = v_old or v_new::timestamptz = v_old::timestamptz);\r\n      exception when others then\r\n        v_same := false;\r\n      end;\r\n      if not v_same then\r\n        raise exception 'Esta fase del journal ya está sellada y no se puede cambiar.' using errcode = '55000';\r\n      end if;\r\n    end if;\r\n  end loop;\r\n  return new;\r\nend;\r\n$function$\n",
+            "security_definer": false
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
             "funcion": "guard_medal_unlocks",
             "permisos": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
             "argumentos": "",
@@ -2837,12 +2865,32 @@
         },
         {
             "config": [
+                "search_path=pg_catalog"
+            ],
+            "funcion": "rls_auto_enable",
+            "permisos": "{postgres=X/postgres}",
+            "argumentos": "",
+            "definicion": "CREATE OR REPLACE FUNCTION public.rls_auto_enable()\n RETURNS event_trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\r\ndeclare\r\n  cmd record;\r\nbegin\r\n  for cmd in\r\n    select *\r\n    from pg_event_trigger_ddl_commands()\r\n    where command_tag in ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')\r\n      and object_type in ('table', 'partitioned table')\r\n  loop\r\n    -- Solo public: es el esquema que expone la API de datos. Las tablas\r\n    -- temporales (pg_temp_N) y las de auth/storage quedan como están.\r\n    if cmd.schema_name = 'public' then\r\n      execute format('alter table if exists %s enable row level security', cmd.object_identity);\r\n      raise log 'rls_auto_enable: RLS activado en %', cmd.object_identity;\r\n    end if;\r\n  end loop;\r\nend;\r\n$function$\n",
+            "security_definer": true
+        },
+        {
+            "config": [
                 "search_path=public"
             ],
             "funcion": "save_journal_operations",
             "permisos": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
             "argumentos": "p_journal_entry_id uuid, p_operations jsonb, p_funding_account_ids uuid[], p_seal_phase2 boolean",
             "definicion": "CREATE OR REPLACE FUNCTION public.save_journal_operations(p_journal_entry_id uuid, p_operations jsonb, p_funding_account_ids uuid[] DEFAULT NULL::uuid[], p_seal_phase2 boolean DEFAULT false)\n RETURNS timestamp with time zone\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_uid uuid := auth.uid();\r\n  v_entry_date date;\r\n  v_custom jsonb;\r\n  v_sealed_at timestamptz;\r\n  v_op jsonb;\r\n  v_ord bigint;\r\n  v_op_id uuid;\r\n  v_account_ids uuid[];\r\n  v_diff record;\r\nbegin\r\n  if v_uid is null then\r\n    raise exception 'No autenticado';\r\n  end if;\r\n\r\n  -- Bloquea el journal: dos sellados en paralelo del mismo día se ejecutan\r\n  -- uno detrás del otro y no pueden duplicar el P&L.\r\n  select entry_date, coalesce(custom_fields, '{}'::jsonb)\r\n    into v_entry_date, v_custom\r\n  from public.journal_entries\r\n  where id = p_journal_entry_id and user_id = v_uid\r\n  for update;\r\n\r\n  if not found then\r\n    raise exception 'Journal no encontrado';\r\n  end if;\r\n\r\n  if p_operations is null or jsonb_typeof(p_operations) <> 'array' then\r\n    raise exception 'Las operaciones deben ser una lista';\r\n  end if;\r\n  if jsonb_array_length(p_operations) > 50 then\r\n    raise exception 'Demasiadas operaciones en un día (máximo 50)';\r\n  end if;\r\n\r\n  -- Solo cuentas de fondeo del usuario. Un id que no es suyo (o de una cuenta\r\n  -- que ya borró y sigue en el borrador del navegador) se descarta en silencio\r\n  -- en vez de trabar el sellado: no hay nada que vincular. (La política de\r\n  -- operation_funding_accounts solo mira la operación, no la cuenta.)\r\n  select coalesce(array_agg(f.id), '{}')\r\n    into v_account_ids\r\n  from public.funding_accounts f\r\n  where f.user_id = v_uid\r\n    and f.id in (\r\n      select (jsonb_array_elements_text(coalesce(op -> 'funding_account_ids', '[]'::jsonb)))::uuid\r\n      from jsonb_array_elements(p_operations) as op\r\n      union all\r\n      select unnest(coalesce(p_funding_account_ids, '{}'::uuid[]))\r\n    );\r\n\r\n  -- Reemplazar las operaciones. Los vínculos con cuentas se van por CASCADE.\r\n  delete from public.operations\r\n  where journal_entry_id = p_journal_entry_id and user_id = v_uid;\r\n\r\n  for v_op, v_ord in\r\n    select value, ordinality from jsonb_array_elements(p_operations) with ordinality\r\n  loop\r\n    -- Misma regla que isPersistableOperation: sin símbolo o sin dirección la\r\n    -- fila no se guarda (la app tampoco la cuenta).\r\n    continue when coalesce(btrim(v_op ->> 'symbol'), '') = ''\r\n      or coalesce(v_op ->> 'direction', '') = '';\r\n\r\n    insert into public.operations (\r\n      journal_entry_id, user_id, entry_date, symbol, direction, model, quality,\r\n      session, entry_price, stop_loss, take_profit, risk_reward, pnl, outcome,\r\n      lesson, broke_plan, screenshots, lot_size, entry_time, exit_time,\r\n      broker_source, is_auto_synced, account_label, created_at\r\n    ) values (\r\n      p_journal_entry_id, v_uid, v_entry_date,\r\n      upper(btrim(v_op ->> 'symbol')),\r\n      v_op ->> 'direction',\r\n      nullif(v_op ->> 'model', ''),\r\n      v_op ->> 'quality',\r\n      v_op ->> 'session',\r\n      (v_op ->> 'entry_price')::numeric,\r\n      (v_op ->> 'stop_loss')::numeric,\r\n      (v_op ->> 'take_profit')::numeric,\r\n      nullif(v_op ->> 'risk_reward', ''),\r\n      (v_op ->> 'pnl')::numeric,\r\n      v_op ->> 'outcome',\r\n      nullif(v_op ->> 'lesson', ''),\r\n      coalesce((v_op ->> 'broke_plan')::boolean, false),\r\n      -- Un null de JSON no es NULL de SQL: sin este case quedaría `null` en una\r\n      -- columna que las pantallas recorren como lista.\r\n      case when jsonb_typeof(v_op -> 'screenshots') = 'array' then v_op -> 'screenshots' else '[]'::jsonb end,\r\n      (v_op ->> 'lot_size')::numeric,\r\n      (v_op ->> 'entry_time')::timestamptz,\r\n      (v_op ->> 'exit_time')::timestamptz,\r\n      v_op ->> 'broker_source',\r\n      coalesce((v_op ->> 'is_auto_synced')::boolean, false),\r\n      v_op ->> 'account_label',\r\n      -- Todas las filas de una transacción comparten now(); el microsegundo\r\n      -- extra conserva el orden en que el usuario las cargó (getOperations\r\n      -- ordena por created_at).\r\n      now() + make_interval(secs => v_ord / 1000000.0)\r\n    )\r\n    returning id into v_op_id;\r\n\r\n    insert into public.operation_funding_accounts (operation_id, funding_account_id)\r\n    select distinct v_op_id, (x)::uuid\r\n    from jsonb_array_elements_text(coalesce(v_op -> 'funding_account_ids', '[]'::jsonb)) as x\r\n    where (x)::uuid = any (v_account_ids);\r\n  end loop;\r\n\r\n  -- Cuentas asociadas al journal (null = no tocarlas).\r\n  if p_funding_account_ids is not null then\r\n    delete from public.journal_funding_accounts\r\n    where journal_entry_id = p_journal_entry_id and user_id = v_uid;\r\n\r\n    insert into public.journal_funding_accounts (user_id, journal_entry_id, funding_account_id)\r\n    select distinct v_uid, p_journal_entry_id, a\r\n    from unnest(p_funding_account_ids) as a\r\n    where a = any (v_account_ids);\r\n  end if;\r\n\r\n  if not p_seal_phase2 then\r\n    return null;\r\n  end if;\r\n\r\n  -- P&L por diferencia: lo que dicen las operaciones guardadas menos lo que\r\n  -- ya se aplicó por este journal a cada cuenta.\r\n  for v_diff in\r\n    with objetivo as (\r\n      select ofa.funding_account_id as account_id, sum(o.pnl) as amount\r\n      from public.operations o\r\n      join public.operation_funding_accounts ofa on ofa.operation_id = o.id\r\n      where o.journal_entry_id = p_journal_entry_id\r\n        and o.user_id = v_uid\r\n        and o.pnl is not null\r\n      group by ofa.funding_account_id\r\n    ),\r\n    aplicado as (\r\n      select e.funding_account_id as account_id, sum(e.delta) as amount\r\n      from public.funding_account_balance_events e\r\n      where e.journal_entry_id = p_journal_entry_id\r\n        and e.user_id = v_uid\r\n        and e.reason = 'journal_pnl_sync'\r\n      group by e.funding_account_id\r\n    )\r\n    select coalesce(o.account_id, a.account_id) as account_id,\r\n           coalesce(o.amount, 0) - coalesce(a.amount, 0) as delta\r\n    from objetivo o\r\n    full join aplicado a on a.account_id = o.account_id\r\n    order by 1\r\n  loop\r\n    if v_diff.delta <> 0 then\r\n      perform public.apply_funding_account_pnl(\r\n        v_diff.account_id, v_diff.delta, v_uid, 'journal_pnl_sync', p_journal_entry_id\r\n      );\r\n    end if;\r\n  end loop;\r\n\r\n  -- Marca de Fase 2 sellada, en la misma transacción: nunca queda un día\r\n  -- \"sellado\" sin sus operaciones. Si ya estaba sellada se conserva la fecha.\r\n  v_sealed_at := coalesce((v_custom ->> 'phase2_sealed_at')::timestamptz, now());\r\n  update public.journal_entries\r\n  set custom_fields = v_custom || jsonb_build_object('phase2_sealed_at', v_sealed_at)\r\n  where id = p_journal_entry_id;\r\n\r\n  return v_sealed_at;\r\nend;\r\n$function$\n",
+            "security_definer": false
+        },
+        {
+            "config": [
+                "search_path=public"
+            ],
+            "funcion": "seal_journal_final",
+            "permisos": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "argumentos": "p_journal_entry_id uuid, p_virtus_events jsonb, p_core_mission_keys text[], p_setup_mission_keys text[], p_post_session jsonb, p_missions_to_complete uuid[], p_missions_to_assign jsonb",
+            "definicion": "CREATE OR REPLACE FUNCTION public.seal_journal_final(p_journal_entry_id uuid, p_virtus_events jsonb, p_core_mission_keys text[], p_setup_mission_keys text[], p_post_session jsonb, p_missions_to_complete uuid[], p_missions_to_assign jsonb)\n RETURNS timestamp with time zone\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  v_uid uuid := auth.uid();\r\n  v_entry public.journal_entries%rowtype;\r\n  v_post public.post_session_responses%rowtype;\r\n  v_mission uuid;\r\n  v_sealed_at timestamptz := now();\r\nbegin\r\n  if v_uid is null then\r\n    raise exception 'No autenticado.' using errcode = '42501';\r\n  end if;\r\n\r\n  -- `for update` serializa dos sellos del mismo día (dos pestañas): el\r\n  -- segundo espera al primero y después ve sealed_at. El guardado del\r\n  -- contenido que la otra pestaña hace antes de llamar aquí tampoco puede\r\n  -- quitar sealed_at (trigger guard_journal_seal_marks, abajo). Queda una\r\n  -- ventana de milisegundos si las dos pestañas guardan el contenido antes de\r\n  -- que ninguna selle: gana el contenido del último guardado.\r\n  select * into v_entry\r\n  from public.journal_entries\r\n  where id = p_journal_entry_id and user_id = v_uid\r\n  for update;\r\n  if not found then\r\n    raise exception 'El journal no existe o no es tuyo.' using errcode = '42501';\r\n  end if;\r\n  if v_entry.custom_fields ->> 'sealed_at' is not null then\r\n    raise exception 'Este día ya está sellado.' using errcode = '55000';\r\n  end if;\r\n  if v_entry.custom_fields ->> 'phase2_sealed_at' is null then\r\n    raise exception 'Sella la Fase 2 antes del sello final.' using errcode = '55000';\r\n  end if;\r\n\r\n  if p_missions_to_assign is not null and jsonb_typeof(p_missions_to_assign) <> 'array' then\r\n    raise exception 'Lista de misiones no válida.' using errcode = '22023';\r\n  end if;\r\n  if exists (select 1 from unnest(coalesce(p_setup_mission_keys, '{}')) k where k not like 'setup:%')\r\n     or exists (select 1 from unnest(coalesce(p_core_mission_keys, '{}')) k where k like 'setup:%') then\r\n    raise exception 'Clave de misión no válida.' using errcode = '22023';\r\n  end if;\r\n\r\n  -- 1. Eventos Virtus del día (valida etiquetas y puntos contra el journal).\r\n  perform public.replace_virtus_events(p_journal_entry_id, coalesce(p_virtus_events, '[]'::jsonb));\r\n\r\n  -- 2. Misiones core y de operador/psicología (antes logCoreMissionCompletions\r\n  --    y logOperatorAndPsychMissionCompletions, upsert con ignoreDuplicates).\r\n  insert into public.core_mission_completions (user_id, mission_key, entry_date)\r\n  select v_uid, k, v_entry.entry_date\r\n  from unnest(coalesce(p_core_mission_keys, '{}')) as k\r\n  on conflict (user_id, mission_key, entry_date) do nothing;\r\n\r\n  -- 3. Misiones de setup: se reemplazan las del día (antes\r\n  --    replaceSetupMissionCompletions).\r\n  delete from public.core_mission_completions\r\n  where user_id = v_uid and entry_date = v_entry.entry_date and mission_key like 'setup:%';\r\n  insert into public.core_mission_completions (user_id, mission_key, entry_date)\r\n  select distinct v_uid, k, v_entry.entry_date\r\n  from unnest(coalesce(p_setup_mission_keys, '{}')) as k;\r\n\r\n  -- 4. Respuesta post-sesión (antes savePostSessionResponse). user_id y\r\n  --    journal_entry_id salen de la sesión y del journal, no del payload.\r\n  v_post := jsonb_populate_record(null::public.post_session_responses, coalesce(p_post_session, '{}'::jsonb));\r\n  insert into public.post_session_responses (\r\n    user_id, journal_entry_id, bias_correct, notes_bias, dol_swept, notes_dol,\r\n    price_reading, notes_price, narrative_followed, notes_narrative,\r\n    setup_compliant, notes_setup, risk_respected, notes_risk,\r\n    psychology_rating, notes_psychology, predominant_emotions, additional_comments,\r\n    ataraxia_score, decision_making, process_consistency, hardest_moment,\r\n    mental_energy, next_morning_plan, next_move\r\n  ) values (\r\n    v_uid, p_journal_entry_id, v_post.bias_correct, v_post.notes_bias, v_post.dol_swept, v_post.notes_dol,\r\n    v_post.price_reading, v_post.notes_price, v_post.narrative_followed, v_post.notes_narrative,\r\n    v_post.setup_compliant, v_post.notes_setup, v_post.risk_respected, v_post.notes_risk,\r\n    v_post.psychology_rating, v_post.notes_psychology, v_post.predominant_emotions, v_post.additional_comments,\r\n    v_post.ataraxia_score, v_post.decision_making, v_post.process_consistency, v_post.hardest_moment,\r\n    v_post.mental_energy, v_post.next_morning_plan, v_post.next_move\r\n  )\r\n  on conflict (user_id, journal_entry_id) do update set\r\n    bias_correct = excluded.bias_correct, notes_bias = excluded.notes_bias,\r\n    dol_swept = excluded.dol_swept, notes_dol = excluded.notes_dol,\r\n    price_reading = excluded.price_reading, notes_price = excluded.notes_price,\r\n    narrative_followed = excluded.narrative_followed, notes_narrative = excluded.notes_narrative,\r\n    setup_compliant = excluded.setup_compliant, notes_setup = excluded.notes_setup,\r\n    risk_respected = excluded.risk_respected, notes_risk = excluded.notes_risk,\r\n    psychology_rating = excluded.psychology_rating, notes_psychology = excluded.notes_psychology,\r\n    predominant_emotions = excluded.predominant_emotions, additional_comments = excluded.additional_comments,\r\n    ataraxia_score = excluded.ataraxia_score, decision_making = excluded.decision_making,\r\n    process_consistency = excluded.process_consistency, hardest_moment = excluded.hardest_moment,\r\n    mental_energy = excluded.mental_energy, next_morning_plan = excluded.next_morning_plan,\r\n    next_move = excluded.next_move;\r\n\r\n  -- 5. Misiones deterministas (antes reconcileDeterministicMissions): cobrar\r\n  --    las cumplidas y asignar las de las reglas rotas que no tengan una activa.\r\n  foreach v_mission in array coalesce(p_missions_to_complete, '{}') loop\r\n    perform public.complete_ai_mission(v_mission, p_journal_entry_id);\r\n  end loop;\r\n\r\n  insert into public.ai_missions (user_id, title, description, reward_xp, frequency)\r\n  select v_uid, m ->> 'title', m ->> 'title', (m ->> 'reward_xp')::integer, 'unica'\r\n  from jsonb_array_elements(coalesce(p_missions_to_assign, '[]'::jsonb)) as m\r\n  where not exists (\r\n    select 1 from public.ai_missions a\r\n    where a.user_id = v_uid and a.title = m ->> 'title' and not a.completed and a.expired_at is null\r\n  );\r\n\r\n  -- 6. Al final, el sello: si algo de arriba falló, nunca se llega aquí.\r\n  --    Mismo formato que toISOString() del navegador.\r\n  update public.journal_entries\r\n  set custom_fields = coalesce(custom_fields, '{}'::jsonb)\r\n    || jsonb_build_object('sealed_at', to_char(v_sealed_at at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'))\r\n  where id = p_journal_entry_id;\r\n\r\n  return v_sealed_at;\r\nend;\r\n$function$\n",
             "security_definer": false
         },
         {
@@ -4112,7 +4160,7 @@
             "extension": "plpgsql"
         },
         {
-            "version": "0.3.1",
+            "version": "0.3.2",
             "extension": "supabase_vault"
         },
         {
@@ -4124,7 +4172,7 @@
             "extension": "vector"
         }
     ],
-    "exportado_en": "2026-12-12T16:43:56.039047+00:00",
+    "exportado_en": "2026-12-20T21:08:47.130346+00:00",
     "permisos_tablas": [
         {
             "rol": "anon",

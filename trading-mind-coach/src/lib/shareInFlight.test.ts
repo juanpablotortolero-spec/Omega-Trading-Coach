@@ -67,3 +67,44 @@ test('la clave puede armarse con varios argumentos', async () => {
   ]);
   assert.deepEqual(llamadas, ['ana|2026-12-17', 'ana|2026-12-18']);
 });
+
+// Promesa que el test cumple a mano, para controlar cuándo responde «Supabase».
+function diferida<T>() {
+  let cumplir!: (valor: T) => void;
+  const promesa = new Promise<T>((resolve) => {
+    cumplir = resolve;
+  });
+  return { promesa, cumplir };
+}
+
+// Contraejemplo de TLA-ts (#75): A pide, se guarda un cambio, B pide antes de
+// que A reciba respuesta. Sin forget(), B recibía la lectura de A, anterior al cambio.
+test('después de forget(), un pedido nuevo consulta otra vez aunque haya una consulta vieja en vuelo', async () => {
+  const respuestas = [diferida<string>(), diferida<string>()];
+  let n = 0;
+  const compartida = shareInFlight(() => respuestas[n++].promesa);
+  const a = compartida();
+  compartida.forget();
+  const b = compartida();
+  respuestas[0].cumplir('antes del cambio');
+  respuestas[1].cumplir('después del cambio');
+  assert.equal(await a, 'antes del cambio');
+  assert.equal(await b, 'después del cambio');
+  assert.equal(n, 2);
+});
+
+test('la consulta vieja, al terminar, no borra la consulta nueva que la reemplazó', async () => {
+  const respuestas = [diferida<string>(), diferida<string>()];
+  let n = 0;
+  const compartida = shareInFlight(() => respuestas[n++].promesa);
+  const a = compartida();
+  compartida.forget();
+  const b = compartida();
+  respuestas[0].cumplir('vieja');
+  await a;
+  // b sigue en vuelo: un tercer pedido tiene que compartirla, no lanzar otra consulta.
+  const c = compartida();
+  respuestas[1].cumplir('nueva');
+  assert.equal(await c, await b);
+  assert.equal(n, 2);
+});

@@ -140,6 +140,8 @@ export async function upsertTradingPlan(userId: string, plan: TradingPlan): Prom
     .upsert({ user_id: userId, ...plan }, { onConflict: 'user_id' });
 
   if (error) throw error;
+  // Un pedido del plan hecho después de esto no debe recibir una lectura de antes (ver shareInFlight).
+  getTradingPlan.forget();
 }
 
 export type GoalNote = { id: string; goalId: string; goalText: string; note: string; createdAt: string };

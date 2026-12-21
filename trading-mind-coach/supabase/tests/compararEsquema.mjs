@@ -65,6 +65,13 @@ export function resumirFoto(esquema) {
     ),
     permisos_tablas: ordenar((esquema.permisos_tablas ?? []).map((g) => `${g.rol} ${g.tabla} ${g.privilegios}`)),
     realtime: ordenar(esquema.realtime ?? []),
+    // Triggers de evento propios (hoy solo ensure_rls, que activa RLS en las
+    // tablas nuevas): si faltan en un entorno, ese entorno se porta distinto.
+    eventos: ordenar(
+      (esquema.eventos ?? []).map(
+        (e) => `${e.evento} ${e.cuando} [${ordenar(e.etiquetas ?? []).join(',')}] -> ${e.funcion} activo=${e.activo}`,
+      ),
+    ),
   };
 }
 

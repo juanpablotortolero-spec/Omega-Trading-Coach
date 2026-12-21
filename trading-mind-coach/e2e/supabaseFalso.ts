@@ -223,13 +223,16 @@ export class SupabaseFalso {
           ...fila,
         }));
         const conflicto = url.searchParams.get('on_conflict')?.split(',');
-        for (const fila of nuevas) {
+        // Como PostgREST, devuelve la fila guardada: en un upsert sobre una que
+        // ya existía, con su id de siempre (no el id nuevo de arriba).
+        const guardadas = nuevas.map((fila) => {
           const existente = conflicto ? filas.find((f) => conflicto.every((c) => f[c] === fila[c])) : undefined;
-          if (existente) Object.assign(existente, fila, { id: existente.id });
-          else filas.push(fila);
-        }
+          if (existente) return Object.assign(existente, fila, { id: existente.id });
+          filas.push(fila);
+          return fila;
+        });
         this.escrituras.push({ metodo: 'POST', tabla: nombre, cuerpo });
-        return devolver(nuevas);
+        return devolver(guardadas);
       }
       case 'PATCH': {
         const cuerpo = request.postDataJSON() as Fila;

@@ -60,49 +60,40 @@ function quizAnswerToBoolean(answer: string | null | undefined): boolean | null 
  * siguen siendo la fuente de verdad real (de ahí sale Ataraxia vía
  * computeDisciplineScore, sin cambios) — esto solo espeja esas mismas
  * respuestas, ya convertidas a los tipos reales de la tabla, en
- * post_session_responses al sellar. Una fila por journal: upsert por
- * (`user_id`, `journal_entry_id`) (índice único de 2026-12-09-sellado-atomico.sql), así un
- * reintento del sello final ya no crea otra fila ni vuelve a disparar la barra
- * de Ataraxia (que escucha solo INSERT).
+ * post_session_responses al sellar. La fila la escribe seal_journal_final
+ * (una por journal, upsert por `user_id`, `journal_entry_id`): user_id y
+ * journal_entry_id los pone la base, no este objeto.
  */
-export async function savePostSessionResponse(
-  userId: string,
-  journalEntryId: string,
+export function buildPostSessionResponse(
   quiz: QuizState,
   emotions: string[],
   extraNotes: string,
   reflection: PostSessionExtra,
   ataraxiaScore: number | null,
-): Promise<void> {
-  const { error } = await supabase.from('post_session_responses').upsert(
-    {
-      user_id: userId,
-      journal_entry_id: journalEntryId,
-      bias_correct: quizAnswerToBoolean(quiz.bias_correct?.answer),
-      notes_bias: quiz.bias_correct?.note || null,
-      dol_swept: quizAnswerToBoolean(quiz.dol_liquidated?.answer),
-      notes_dol: quiz.dol_liquidated?.note || null,
-      price_reading: quiz.price_reading?.answer ? Number(quiz.price_reading.answer) : null,
-      notes_price: quiz.price_reading?.note || null,
-      narrative_followed: quizAnswerToBoolean(quiz.narrative_respected?.answer),
-      notes_narrative: quiz.narrative_respected?.note || null,
-      setup_compliant: quiz.setup_params?.answer ?? null,
-      notes_setup: quiz.setup_params?.note || null,
-      risk_respected: quiz.risk_respected?.answer ?? null,
-      notes_risk: quiz.risk_respected?.note || null,
-      psychology_rating: quiz.psychology?.answer ?? null,
-      notes_psychology: quiz.psychology?.note || null,
-      predominant_emotions: emotions,
-      additional_comments: extraNotes || null,
-      ataraxia_score: ataraxiaScore,
-      decision_making: reflection.decision_making,
-      process_consistency: reflection.process_consistency,
-      hardest_moment: reflection.hardest_moment,
-      mental_energy: reflection.mental_energy,
-      next_morning_plan: reflection.next_morning_plan,
-      next_move: reflection.next_move,
-    },
-    { onConflict: 'user_id,journal_entry_id' },
-  );
-  if (error) throw error;
+) {
+  return {
+    bias_correct: quizAnswerToBoolean(quiz.bias_correct?.answer),
+    notes_bias: quiz.bias_correct?.note || null,
+    dol_swept: quizAnswerToBoolean(quiz.dol_liquidated?.answer),
+    notes_dol: quiz.dol_liquidated?.note || null,
+    price_reading: quiz.price_reading?.answer ? Number(quiz.price_reading.answer) : null,
+    notes_price: quiz.price_reading?.note || null,
+    narrative_followed: quizAnswerToBoolean(quiz.narrative_respected?.answer),
+    notes_narrative: quiz.narrative_respected?.note || null,
+    setup_compliant: quiz.setup_params?.answer ?? null,
+    notes_setup: quiz.setup_params?.note || null,
+    risk_respected: quiz.risk_respected?.answer ?? null,
+    notes_risk: quiz.risk_respected?.note || null,
+    psychology_rating: quiz.psychology?.answer ?? null,
+    notes_psychology: quiz.psychology?.note || null,
+    predominant_emotions: emotions,
+    additional_comments: extraNotes || null,
+    ataraxia_score: ataraxiaScore,
+    decision_making: reflection.decision_making,
+    process_consistency: reflection.process_consistency,
+    hardest_moment: reflection.hardest_moment,
+    mental_energy: reflection.mental_energy,
+    next_morning_plan: reflection.next_morning_plan,
+    next_move: reflection.next_move,
+  };
 }

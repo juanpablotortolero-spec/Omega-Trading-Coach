@@ -8,7 +8,7 @@ Qué se comprueba, cómo y qué falta. Las reglas generales están en [CLAUDE.md
 |---|---|---|
 | `npm run typecheck` | Revisa los tipos de TypeScript (`tsc -b`). | Ninguno |
 | `npm run lint` | ESLint sobre `src/`. Meta: **0 errores**; los avisos viejos se corrigen cuando una tarea toca ese archivo. | Ninguno |
-| `npm test` | Tests de `src/lib/*.test.ts` con el test runner de Node (`node --test`). | Ninguno: no tocan Supabase ni la red |
+| `npm test` | Tests de `src/lib/*.test.ts` con el test runner de Node (`node --test`), incluidos los de propiedades (fast-check, con semilla fija). `FC_SEED=123 npm test` o `FC_SEED=random npm test` prueba otros casos generados. | Ninguno: no tocan Supabase ni la red |
 | `npm run build` | Tipos + build de Vite. | Ninguno |
 | `npm run size` | Después de `build`: falla si el JS inicial (suma), un archivo con `lazy()` o el CSS pasan su tope en gzip ([abajo](#tamaño-del-build-y-lighthouse)). | Ninguno |
 | `npm run format -- <archivo>` | Formatea con Prettier **solo los archivos que tocaste**. | Reescribe el archivo |
@@ -34,7 +34,7 @@ Unitarias de lógica pura de `src/lib/` (la que cambia lo que el usuario ya gan�
 | `fundingRules.test.ts` | Cuentas de fondeo: barra MLL→meta, ganancia hacia la meta, conteo por estado, Trading Days, variación de 7 días y validación del formulario, del saldo y del payout. |
 | `disciplineScore.test.ts` | Puntaje de disciplina (Ataraxia), bandas A/B/C, colores, línea de tiempo y racha de flujo. |
 
-También tienen tests `operationRules`, `storageRules`, `socialRules`, `calendar`, `pagination`, `postgrestFilters`, `virtusSqlCatalog` y la zona horaria de `tradeMetrics` (`tradeMetrics.timezone.test.ts`): 111 tests en 17 archivos al 12/12/2026.
+También tienen tests `operationRules`, `storageRules`, `socialRules`, `calendar`, `pagination`, `postgrestFilters`, `virtusSqlCatalog` y la zona horaria de `tradeMetrics` (`tradeMetrics.timezone.test.ts`). Al 20/12/2026: 143 tests en 24 archivos, 17 de ellos de propiedades ([abajo](#tests-de-propiedades-fast-check)).
 
 ## Cómo escribir un test
 
@@ -44,6 +44,23 @@ También tienen tests `operationRules`, `storageRules`, `socialRules`, `calendar
 - Solo funciones puras: nada que importe `supabaseClient` ni llame a la red. Si una función mezcla lógica y datos, separar la lógica antes de probarla.
 - TDD (CLAUDE.md §16): primero el test, verlo fallar, después el código. Un arreglo de bug empieza por un test que reproduce el bug.
 - Los tests están fuera de `tsconfig.app.json` (no entran al build); ESLint sí los revisa.
+
+## Tests de propiedades (fast-check)
+
+Desde el 20/12/2026 (issue #73). Un test de ejemplo prueba un caso que alguien pensó («50.000 con MLL 48.000 y saldo 49.000 da 50 %»). Un test de propiedades dice algo que tiene que cumplirse **para toda entrada** y [fast-check](https://fast-check.dev/) genera cientos de entradas al azar; si una falla, la reduce al caso más simple («Counterexample: …») y ese caso se copia como test de ejemplo. Sirve sobre todo para lo que no se le ocurre a quien escribe el código, y es difícil de «hacer pasar» escribiendo el código para los casos del test, porque no se sabe cuáles van a ser.
+
+| Archivo | Propiedades |
+|---|---|
+| `risk.propiedades.test.ts` | El % de drawdown es un entero de 0 a 100; si el saldo baja, nunca baja (da igual si perdió un long o un short); en ganancia es 0 y en el MLL es 100; con la cuenta mal cargada no da NaN. |
+| `virtus.propiedades.test.ts` | Con más puntos nunca se baja de rango; el rango es el más alto alcanzado; el avance va de 0 a 100. |
+| `disciplineScore.propiedades.test.ts` | El puntaje es null o de 0 a 100; marcar una operación como «rompió el plan» nunca lo sube; cada regla cae en aciertos o en fallos, no en los dos; sin fallos es 100 y sin aciertos 0; más puntaje nunca da peor banda. |
+| `tradeMetrics.propiedades.test.ts` | Toda fecha cae en la semana de un lunes 0 a 6 días antes y el lunes es su propia semana; el profit factor es null solo sin pérdidas y nunca negativo; operar k veces los contratos no cambia profit factor ni win rate; el win rate va de 0 a 100. |
+
+- **Cómo escribir una.** Archivo `src/lib/<modulo>.propiedades.test.ts`, `import * as fc from 'fast-check'` y `await fc.assert(fc.property(generadores, (entrada) => { … }))` dentro de un test `async` (en fast-check 5 `fc.assert` devuelve una promesa: sin `await`, un fallo se pierde). Los mensajes dicen qué entrada rompió qué regla.
+- **Patrones que sirven:** límites (nunca negativo, siempre de 0 a 100), monotonía (más pérdida nunca menos riesgo), idempotencia (hacerlo dos veces da lo mismo que una), consistencia (el mismo resultado por dos caminos) e ida y vuelta (guardar y leer devuelve lo mismo).
+- **Una propiedad sola no basta:** una función que siempre devuelve 0 también queda «entre 0 y 100». Cada módulo conserva sus tests de ejemplo.
+- **Siempre el mismo resultado.** `test/fastCheckSetup.mjs` fija la semilla y 300 casos por propiedad: un fallo no puede aparecer y desaparecer entre corridas. Para explorar, `FC_SEED=random npm test`.
+- **Se comprobó que prueban algo** (20/12/2026): rompiendo el código a propósito (sin el tope de 0–100 en el drawdown, el rango sin `reverse()`, la semana corrida un día y «rompió el plan» invertido) cada propiedad correspondiente falló.
 
 ## Edge Functions (Deno)
 
@@ -106,7 +123,7 @@ Prueban que cada usuario ve y cambia solo lo suyo, con las políticas RLS **real
 - **Hallazgos pendientes.** `tests.pendiente(condición_segura, mensaje)` marca un fallo conocido sin hacer fallar el CI (con `tests.falla_con(sql, código)` o `tests.funciona(sql)`), porque el arreglo es un `.sql` que se aplica a mano. Cuando se aplique y se refresque la foto del esquema, se cambia por `tests.afirmar` o `tests.debe_fallar`. Hoy no queda ninguno.
 - **Correrlo en local** (opcional; el CI lo corre en cada PR): necesita Postgres 15 o más nuevo, `psql` y Node. Con Docker: `docker run -d --name omega-pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17` y después, desde `trading-mind-coach/`, `PGHOST=localhost PGUSER=postgres PGPASSWORD=postgres bash supabase/tests/correr.sh`.
 - **Probar un `.sql` antes de aplicarlo.** `OMEGA_TESTS_EXTRA=supabase/sql/<archivo>.sql bash supabase/tests/correr.sh` lo aplica sobre la réplica antes de los tests: un arreglo de RLS tiene que convertir sus PENDIENTE en ok sin romper nada más.
-- **Qué cubre** (12/12/2026, 110 comprobaciones, sin PENDIENTE): toda tabla de `public` con RLS y nada visible para `anon` (`01`); journal, operaciones, compartir y feedback (`02`); cuentas de fondeo, payouts, enlaces y `apply_funding_account_pnl` (`03`); perfiles, amistades y Ágoras (`04`); capturas y archivos en Storage (`05`); Virtus, sellado y medallas (`06`).
+- **Qué cubre** (20/12/2026, 124 comprobaciones, sin PENDIENTE): toda tabla de `public` con RLS y nada visible para `anon` (`01`); journal, operaciones, compartir y feedback (`02`); cuentas de fondeo, payouts, enlaces y `apply_funding_account_pnl` (`03`); perfiles, amistades y Ágoras (`04`); capturas y archivos en Storage (`05`); Virtus, sellado y medallas (`06`); sellar la Fase 2 con `save_journal_operations` aplica el P&L a la cuenta una sola vez (`07`: guardar sin sellar no lo mueve, sellar dos veces no lo duplica, corregir una operación aplica solo la diferencia, cambiar de cuenta lo devuelve a la primera y una cuenta ajena se ignora). Este último no es de RLS sino de integración: la lógica del dinero vive en la base y se prueba en un Postgres real.
 - **Límite.** La foto del esquema es la del 12/12/2026: si alguien cambia políticas en el dashboard sin refrescarla, los tests prueban la versión vieja. Refrescarla con `supabase/diagnostico/exportar-esquema.sql`.
 
 ### Hallazgos del 11/12/2026 (arreglados con el SQL del PR #38, aplicado en producción el 12/12/2026)
@@ -124,7 +141,7 @@ Con la foto del 12/12/2026 los tests de estos hallazgos pasaron de PENDIENTE a c
 
 ## Migraciones desde cero (job «migraciones» del CI)
 
-Levanta el Postgres local de la CLI de Supabase (`supabase db start`, misma imagen que Supabase), que aplica todas las migraciones de `supabase/migrations/` en orden. Después corre [`exportar-esquema.sql`](../trading-mind-coach/supabase/diagnostico/exportar-esquema.sql) sobre esa base y [`compararEsquema.mjs`](../trading-mind-coach/supabase/tests/compararEsquema.mjs) la compara con la foto de producción: columnas, RLS, políticas (public y Storage), funciones, triggers, buckets y Realtime. Si algo falta o sobra, el job falla y lo lista. Tests de la comparación: `node --test supabase/tests/compararEsquema.test.mjs`.
+Levanta el Postgres local de la CLI de Supabase (`supabase db start`, misma imagen que Supabase), que aplica todas las migraciones de `supabase/migrations/` en orden. Después corre [`exportar-esquema.sql`](../trading-mind-coach/supabase/diagnostico/exportar-esquema.sql) sobre esa base y [`compararEsquema.mjs`](../trading-mind-coach/supabase/tests/compararEsquema.mjs) la compara con la foto de producción: columnas, RLS, políticas (public y Storage), funciones, triggers, triggers de evento, buckets y Realtime. Si algo falta o sobra, el job falla y lo lista. También compara los triggers de evento propios (`ensure_rls`, [ADR 0010](adr/0010-rls-automatico-en-todos-los-entornos.md)). Antes de levantar la base, [`migracionesRls.mjs`](../trading-mind-coach/supabase/tests/migracionesRls.mjs) revisa que cada tabla que una migración crea en `public` active RLS en una migración: `ensure_rls` la activaría igual, pero el olvido tiene que verse. Tests: `node --test supabase/tests/compararEsquema.test.mjs supabase/tests/migracionesRls.test.mjs`.
 
 ## Tests E2E con Playwright (paso 9)
 
@@ -135,9 +152,13 @@ Recorren la app en un Chromium real, como un usuario, **sin tocar Supabase**.
   - `login.spec.ts`: con Manual Operativo entra al Inicio; sin él va a la Bienvenida; con contraseña equivocada muestra el error; cerrar sesión vuelve al login.
   - `sesion-del-dia.spec.ts`: el journal de hoy está bloqueado sin check-in; check-in en 4 pasos, briefing aceptado, Fase 1 sellada, una operación NQ long con captura y Fase 2 sellada; comprueba lo que se guarda (journal, `save_journal_operations`).
   - `quiz-post-sesion.spec.ts`: con la ejecución ya sellada, las 16 pantallas del quiz, el análisis post-mercado y el sellado; comprueba `sealed_at`, las respuestas, `post_session_responses` y que `replace_virtus_events` incluya `MISSION_QUIZ_COMPLETED`.
+  - `cuentas-fondeo.spec.ts` (20/12/2026): un MLL por encima del saldo no se guarda; se crea una cuenta EVAL de 50K (0 % de drawdown); actualizar el saldo a 48.400 marca 80 % «en riesgo»; al recargar sigue igual (se lee de la base).
+  - `journal-fondeo.spec.ts` (20/12/2026): un long NQ +250 y un short ES −100 en la cuenta APEX 50K; al sellar, cada operación viaja con su P&L y su cuenta; Estadísticas muestra el mismo día (+$150.00, profit factor 2.50, 50 % de aciertos, 2 trades). Lo que la base hace después con el saldo lo prueba `supabase/tests/rls/07-sellado-pnl.sql`.
+- **Contrato con el agente.** Un E2E dice qué tiene que poder hacer el usuario, no cómo está hecho: si falla, no se cambia para que pase. Primero se decide con quien pidió el cambio si está mal el test o la app (al escribir los dos de arriba apareció un fallo real de accesibilidad en Conexiones). Por eso editar `e2e/` pide permiso en Claude Code (regla `ask` de `.claude/settings.json`) y `.github/CODEOWNERS` pide la aprobación del otro en el PR (obliga cuando el dueño active «Require review from Code Owners» en la protección de ramas).
+- **Que prueben algo.** Un test nuevo se rompe a propósito una vez: el 20/12/2026, sin guardar el saldo en la base falló `cuentas-fondeo` y sin mandar la cuenta de cada operación falló `journal-fondeo`.
 - **Correrlo en local:** `npx playwright install chromium` (una vez) y `npm run test:e2e`. No necesita `.env.local`.
 - **Escribir uno nuevo.** `baseConPlan()` y `entrar(page, db)` de `e2e/ayudas.ts` dejan al usuario dentro de la app; cargar datos con `db.tabla('nombre').push({...})` y responder RPC con `db.rpcs.nombre = (args) => …`. `db.sinRespuesta` lista lo que la app pidió y el falso no supo contestar. Buscar elementos por texto o rol, como los ve el usuario.
-- **Límite.** El falso no aplica RLS ni restricciones: eso lo cubren los tests del paso 8. Si una pantalla nueva usa otro filtro de PostgREST, hay que sumarlo en `cumpleFiltro`.
+- **Límite.** El falso no aplica RLS ni restricciones ni corre las funciones de la base (como `save_journal_operations`): eso lo cubren los tests del paso 8. Si una pantalla nueva usa otro filtro de PostgREST, hay que sumarlo en `cumpleFiltro`. Una RPC que otra pantalla necesita ver se simula en el test con lo mínimo (guardar filas), sin copiar la lógica de la base.
 
 ## Accesibilidad
 

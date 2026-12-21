@@ -8,6 +8,9 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
 
+const MENSAJE_SIN_IA =
+  'Omega no usa IA (CLAUDE.md §1): el Coach funciona con reglas y plantillas. Volver a agregarla lo decide el dueño.';
+
 export default tseslint.config(
   // Carpetas que no son código de la app del navegador.
   // supabase/functions corre en Deno y tiene otras reglas de imports.
@@ -43,6 +46,36 @@ export default tseslint.config(
       // CLAUDE.md permite `any` solo con justificación: se avisa, no se bloquea.
       '@typescript-eslint/no-explicit-any': 'warn',
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      // Omega ya no usa IA (CLAUDE.md §1, desde septiembre de 2026): el Coach
+      // funciona con reglas y plantillas. Antes era solo una regla escrita;
+      // así el CI la hace cumplir. Para volver a usar IA, el dueño lo decide
+      // y se quita esta regla en el mismo PR.
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            { name: 'ai', message: MENSAJE_SIN_IA },
+            { name: 'openai', message: MENSAJE_SIN_IA },
+          ],
+          patterns: [
+            {
+              group: ['@anthropic-ai/*', '@ai-sdk/*', '@google/genai', '@google/generative-ai'],
+              message: MENSAJE_SIN_IA,
+            },
+          ],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'Literal[value=/api\\.(anthropic|openai)\\.com/]',
+          message: MENSAJE_SIN_IA,
+        },
+        {
+          selector: 'TemplateElement[value.raw=/api\\.(anthropic|openai)\\.com/]',
+          message: MENSAJE_SIN_IA,
+        },
+      ],
     },
   },
   {

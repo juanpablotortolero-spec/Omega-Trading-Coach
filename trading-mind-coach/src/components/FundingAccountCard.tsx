@@ -106,6 +106,7 @@ function FundingAccountCard({
         <div className="funding-balance-edit">
           <input
             type="number"
+            aria-label="Nuevo balance"
             value={draftBalance}
             onChange={(event) => setDraftBalance(event.target.value)}
             autoFocus

@@ -543,3 +543,35 @@ export async function getJournalEntryById(entryId: string): Promise<(JournalEntr
     discipline_break_note: data.discipline_break_note,
   };
 }
+
+export type FinalSealPayload = {
+  virtusEvents: { label: string; points: number }[];
+  coreMissionKeys: string[];
+  setupMissionKeys: string[];
+  postSession: Record<string, unknown>;
+  missionsToComplete: string[];
+  missionsToAssign: { title: string; reward_xp: number }[];
+};
+
+/**
+ * Sello final (Fase 3) en una sola transacción: Virtus, misiones, post-sesión
+ * y sealed_at los escribe seal_journal_final. Si cualquier paso falla, la base
+ * deshace todo y el día sigue abierto para reintentar (TLA-ts, #75).
+ * Devuelve la fecha de sellado.
+ */
+export async function sealJournalFinal(journalEntryId: string, payload: FinalSealPayload): Promise<string> {
+  // Los tipos generados piden Json en los parámetros jsonb; estas listas son
+  // JSON válido, pero TypeScript no puede comprobar que un tipo con nombre
+  // (sin firma de índice) encaja en Json, de ahí el `as unknown as Json`.
+  const { data, error } = await supabase.rpc('seal_journal_final', {
+    p_journal_entry_id: journalEntryId,
+    p_virtus_events: payload.virtusEvents as unknown as Json,
+    p_core_mission_keys: payload.coreMissionKeys,
+    p_setup_mission_keys: payload.setupMissionKeys,
+    p_post_session: payload.postSession as Json,
+    p_missions_to_complete: payload.missionsToComplete,
+    p_missions_to_assign: payload.missionsToAssign as unknown as Json,
+  });
+  if (error) throw error;
+  return data;
+}

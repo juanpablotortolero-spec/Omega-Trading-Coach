@@ -16,25 +16,29 @@ En qué capa va el test:
 
 | Si el cambio es… | El primer test va en… |
 |---|---|
-| Una regla o un cálculo (P&L, drawdown, Virtus, misiones, validaciones) | `src/lib/<tema>.test.ts` (unitaria). Es lo normal: la lógica se saca del componente o de `api.ts` a `src/lib/`. |
+| Una regla o un cálculo (P&L, drawdown, Virtus, misiones, validaciones) | `src/lib/<tema>.test.ts` (unitaria). Es lo normal: la lógica se saca del componente o de `api.ts` a `src/lib/`. Si la regla tiene algo que se cumple siempre (límites, monotonía, idempotencia, fechas), además una propiedad en `src/lib/<tema>.propiedades.test.ts` ([TESTING](TESTING.md#tests-de-propiedades-fast-check)). |
 | Un `.sql` con tablas, políticas RLS o funciones | `supabase/tests/rls/*.sql` sobre el Postgres desechable. |
 | La Edge Function del calendario | `supabase/functions/economic-calendar/*.test.ts` (Deno). |
 | Un recorrido nuevo que no puede fallar (una pantalla clave, un paso del flujo de sesión) | `e2e/*.spec.ts` (Playwright), además de las unitarias de sus reglas. |
 
 Un bug se arregla igual: primero el test que lo reproduce y falla, después el arreglo.
 
+**Con ejemplos concretos.** Una tarea trae dos o tres casos «con esto → debe pasar esto», incluido el borde (la plantilla de funcionalidad los pide desde el 20/12/2026). Sin ellos, quien escribe el código y el test puede equivocarse en la misma dirección: si entiende «más de 100» como «100 o más», el código y el test coinciden y el test pasa, pero solo prueba lo que entendió.
+
+**Un E2E es el contrato.** Si un E2E falla después de un cambio, no se edita para que pase: primero se decide si está mal el test o la app ([TESTING](TESTING.md#tests-e2e-con-playwright-paso-9)).
+
 ## Qué hay hoy (12 de diciembre de 2026)
 
 | Capa | Estado | Qué hay |
 |---|---|---|
-| Unitarias (`src/lib/`) | **Hecho** | 111 tests en 17 archivos (`npm test`): Virtus, medallas, misiones, plantillas y recaps del Coach, puntaje de disciplina, métricas de trades, riesgo, fondeo, operaciones, Storage, Social, calendario, paginación y filtros. Sin tests todavía: `journalExport`, `economicCalendar` (lado del navegador), `presence`, `desktopNotifications` y la lógica que sigue dentro de `api.ts` y de las páginas (paso 5). |
+| Unitarias (`src/lib/`) | **Hecho** | 143 tests en 24 archivos al 20/12/2026 (`npm test`), 17 de ellos de propiedades con fast-check (disciplina, Virtus, drawdown, semanas y métricas). Antes, 111 en 17: Virtus, medallas, misiones, plantillas y recaps del Coach, puntaje de disciplina, métricas de trades, riesgo, fondeo, operaciones, Storage, Social, calendario, paginación y filtros. Sin tests todavía: `journalExport`, `economicCalendar` (lado del navegador), `presence`, `desktopNotifications` y la lógica que sigue dentro de `api.ts` y de las páginas (paso 5). |
 | Tipos y lint | **Hecho** | `typecheck` y `lint` (0 errores) en CI. |
 | Dependencias | **Hecho (paso 1)** | `npm audit --omit=dev --audit-level=high` en CI. |
 | Cobertura | **Medida una vez (paso 2)** | [Informe del 8/12](TESTING.md#cobertura-medida-una-vez-8-de-diciembre-de-2026). Sin meta de porcentaje. |
-| Base de datos y RLS | **Hecho (paso 8)** | 110 comprobaciones sobre un Postgres desechable armado con la foto del esquema, en CI (PR #37). Encontraron 6 fallos reales, arreglados con el SQL del PR #38 (aplicado el 12/12/2026). Con la foto del 12/12 (PR #41) no queda ninguna «PENDIENTE»: si un fallo vuelve, el CI falla. |
+| Base de datos y RLS | **Hecho (paso 8)** | 124 comprobaciones al 20/12/2026 (las 14 nuevas prueban que sellar aplica el P&L a la cuenta una sola vez). Antes, 110 comprobaciones sobre un Postgres desechable armado con la foto del esquema, en CI (PR #37). Encontraron 6 fallos reales, arreglados con el SQL del PR #38 (aplicado el 12/12/2026). Con la foto del 12/12 (PR #41) no queda ninguna «PENDIENTE»: si un fallo vuelve, el CI falla. |
 | Edge Functions (Deno) | **Hecho (paso 7)** | 9 tests de la caché de `economic-calendar` con un feed falso, y `deno check` de la función, en CI. |
 | Componentes React | **No prioritario** | Se cubren mejor sacando la lógica a `src/lib/` (ver «Código limpio» en CLAUDE.md). |
-| E2E en navegador | **Hecho (paso 9)** | 6 tests de Playwright en CI contra un Supabase falso: login (4), sesión del día de punta a punta y quiz post-sesión con sellado ([TESTING](TESTING.md#tests-e2e-con-playwright-paso-9)). |
+| E2E en navegador | **Hecho (paso 9)** | 8 recorridos de Playwright en CI contra un Supabase falso: login (4), sesión del día de punta a punta, quiz post-sesión con sellado y, desde el 20/12/2026, crear una cuenta de fondeo y moverle el saldo, y operaciones en una cuenta con el mismo P&L en Estadísticas ([TESTING](TESTING.md#tests-e2e-con-playwright-paso-9)). |
 | Accesibilidad | **Hecho** | axe revisa el login y 12 pantallas en los E2E, un test exige contraste AA a los colores de texto de la paleta y otro el foco visible y el comportamiento de los modales con teclado (17/12/2026, [TESTING](TESTING.md#accesibilidad)). |
 | Rendimiento | **Medido (paso 6)** | Tope de tamaño del build en CI (`npm run size`). JS de entrada 146,5 kB gzip. Lighthouse de Login 91-97 (11/12). Falta medir las pantallas con sesión. |
 | Carga y concurrencia | **Medido una vez** | `carga/apertura.js` (k6), solo contra Staging. 17/12/2026: 50 usuarios simultáneos, p95 281 ms, 0 % de fallos, con una cuenta sin datos ([TESTING](TESTING.md#prueba-de-carga-k6)). Falta una corrida con datos realistas. |
