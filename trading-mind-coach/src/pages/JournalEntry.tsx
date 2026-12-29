@@ -66,6 +66,7 @@ import {
   saveStoredNewsUtcOffset,
   type EconomicEvent,
 } from '../lib/economicCalendar';
+import { clearJournalDraft, loadJournalDraft, saveJournalDraft } from '../lib/journalDraft';
 import { isPersistableOperation } from '../lib/operationRules';
 import {
   computeDisciplineScore,
@@ -107,62 +108,6 @@ function todayIso() {
 }
 
 const NEWS_FILTER_STORAGE_KEY = 'pat_news_filter';
-
-// ---------------------------------------------------------------------------
-// Auto-guardado de borrador — red de seguridad contra la pérdida de estado de
-// React cuando el navegador descarta/suspende esta pestaña en segundo plano
-// (no hay ningún listener de visibilitychange/focus en el código que fuerce
-// un reload; es el propio navegador liberando memoria). Se persiste bajo una
-// clave por fecha para no mezclar el borrador de un día con el de otro, y
-// solo mientras la entrada no esté sellada del todo (una vez sellada, ya es
-// inmutable y siempre se puede releer de Supabase — no hay nada que proteger).
-// ---------------------------------------------------------------------------
-type JournalDraft = {
-  entry: JournalEntryFull;
-  operations: OperationItem[];
-  selectedFundingAccountIds: string[];
-};
-
-function journalDraftKey(date: string): string {
-  return `omega_journal_draft_${date}`;
-}
-
-function loadJournalDraft(date: string): JournalDraft | null {
-  try {
-    const raw = localStorage.getItem(journalDraftKey(date));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || !parsed.entry) return null;
-    return {
-      entry: parsed.entry as JournalEntryFull,
-      operations: Array.isArray(parsed.operations) ? (parsed.operations as OperationItem[]) : [],
-      selectedFundingAccountIds: Array.isArray(parsed.selectedFundingAccountIds)
-        ? (parsed.selectedFundingAccountIds as string[])
-        : [],
-    };
-  } catch {
-    // Borrador corrupto o localStorage no disponible (modo privado, cuota
-    // llena) — se ignora y se sigue con lo que ya se cargó de Supabase.
-    return null;
-  }
-}
-
-function saveJournalDraft(date: string, draft: JournalDraft): void {
-  try {
-    localStorage.setItem(journalDraftKey(date), JSON.stringify(draft));
-  } catch {
-    // El auto-guardado es una capa extra, no debe romper el formulario si
-    // localStorage falla (modo privado, cuota llena, etc.).
-  }
-}
-
-function clearJournalDraft(date: string): void {
-  try {
-    localStorage.removeItem(journalDraftKey(date));
-  } catch {
-    // Nada que hacer si localStorage no está disponible.
-  }
-}
 
 function loadStoredNewsFilter(): { hiddenImpacts: string[]; hiddenCurrencies: string[] } {
   try {
@@ -212,7 +157,15 @@ function JournalEntry() {
   );
   const [newsUtcOffset, setNewsUtcOffset] = useState<number>(() => loadStoredNewsUtcOffset());
 
-  const [loading, setLoading] = useState(true);
+  // Qué usuario y día están cargados de verdad en `entry`. El formulario y el
+  // auto-guardado dependen de esto y no de un simple «terminó de cargar»: si la
+  // carga falla, o mientras se cambia de día o de usuario, `entry` está vacío o
+  // es de otro, y guardarlo pisaría el borrador bueno.
+  const loadKey = user ? `${user.id}_${targetDate}` : null;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const loading = loadKey === null || loadedKey !== loadKey;
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -241,7 +194,8 @@ function JournalEntry() {
 
     async function load() {
       if (!user) return;
-      setLoading(true);
+      setLoadedKey(null);
+      setLoadFailed(false);
       setSavedAt(null);
       setError(null);
 
@@ -342,7 +296,7 @@ function JournalEntry() {
         // cada guardado posterior.
         let entryToUse = resolvedEntry;
         if (!resolvedEntry.custom_fields.sealed_at) {
-          const draft = loadJournalDraft(targetDate);
+          const draft = loadJournalDraft(user.id, targetDate, resolvedEntry.id);
           if (draft) {
             entryToUse = {
               ...resolvedEntry,
@@ -360,13 +314,14 @@ function JournalEntry() {
           }
         }
 
+        if (cancelled) return;
         setOperations(opsToUse);
         setSelectedFundingAccountIds(fundingIdsToUse);
         setEntry(entryToUse);
+        setLoadedKey(`${user.id}_${targetDate}`);
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'No se pudo cargar el journal.');
-      } finally {
-        if (!cancelled) setLoading(false);
+        console.error('No se pudo cargar el journal', err);
+        if (!cancelled) setLoadFailed(true);
       }
     }
 
@@ -375,17 +330,16 @@ function JournalEntry() {
     return () => {
       cancelled = true;
     };
-  }, [user, targetDate]);
+  }, [user, targetDate, loadAttempt]);
 
   // Auto-guardado continuo del borrador — corre en cada cambio de lo que el
-  // trader ya escribió/seleccionó. `loading` evita pisar un borrador real con
-  // el estado vacío/por-defecto que existe un instante antes de que la carga
-  // de arriba termine de reconciliarlo; `sealed_at` evita seguir escribiendo
-  // sobre una entrada ya inmutable (no hay nada más que proteger ahí).
+  // trader ya escribió/seleccionó. Con `loading`, lo que hay en `entry` no es de
+  // este usuario y día; con `sealed_at`, la entrada ya es inmutable y no hay
+  // nada más que proteger.
   useEffect(() => {
-    if (loading || entry.custom_fields.sealed_at) return;
-    saveJournalDraft(targetDate, { entry, operations, selectedFundingAccountIds });
-  }, [entry, operations, selectedFundingAccountIds, targetDate, loading]);
+    if (!user || loading || entry.custom_fields.sealed_at) return;
+    saveJournalDraft(user.id, targetDate, { entry, operations, selectedFundingAccountIds });
+  }, [entry, operations, selectedFundingAccountIds, user, targetDate, loading]);
 
   useEffect(() => {
     let cancelled = false;
@@ -713,7 +667,7 @@ function JournalEntry() {
       const storedEntry = await getJournalEntryByDate(user.id, entry.entry_date);
       if (storedEntry?.custom_fields.sealed_at) {
         setEntry(storedEntry);
-        clearJournalDraft(entry.entry_date);
+        clearJournalDraft(user.id, entry.entry_date);
         bump();
         setError('Este día ya está sellado (en otra pestaña, otro dispositivo o un intento anterior).');
         return;
@@ -803,7 +757,7 @@ function JournalEntry() {
       // con éxito en Supabase. Si algo de eso hubiera fallado, habríamos
       // caído al catch de abajo sin llegar a esta línea, y el borrador sigue
       // intacto para reintentar.
-      clearJournalDraft(entryToSave.entry_date);
+      clearJournalDraft(user.id, entryToSave.entry_date);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar el journal.');
     } finally {
@@ -887,6 +841,22 @@ function JournalEntry() {
     postSessionReflectionQuestions.every((question) => entry.custom_fields.post_session_extra[question.key] !== null);
   const phase3Valid = postSessionQuizComplete && Boolean(entry.post_market_analysis && entry.post_market_analysis.trim());
 
+  if (loadFailed) {
+    return (
+      <section className="panel plan-section je-section">
+        <p className="auth-message error" role="alert">
+          No se pudo cargar el journal de este día. Revisa tu conexión y vuelve a intentarlo: lo que ya habías escrito no
+          se borró.
+        </p>
+        <div className="journal-submit-row">
+          <button type="button" className="primary-btn btn-sm" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
+            Reintentar
+          </button>
+        </div>
+      </section>
+    );
+  }
+
   if (loading) {
     return <div className="skeleton skeleton-table" />;
   }
@@ -901,6 +871,14 @@ function JournalEntry() {
   if (targetDate === todayIso() && !phase1Sealed && !briefingAckToday) {
     return <NewSessionGateScreen />;
   }
+
+  // Va junto al botón de la fase abierta: al final de la página solo se dibuja
+  // con la Fase 2 sellada, y los errores de las fases 1 y 2 no se veían.
+  const errorMessage = error && (
+    <p className="auth-message error" role="alert">
+      {error}
+    </p>
+  );
 
   return (
     <>
@@ -1308,6 +1286,7 @@ function JournalEntry() {
           </section>
         </div>
 
+        {!phase1Sealed && errorMessage}
         {!phase1Sealed ? (
           <div className="journal-submit-row">
             <button
@@ -1672,6 +1651,7 @@ function JournalEntry() {
         )}
         </fieldset>
 
+        {!phase2Sealed && errorMessage}
         {!phase2Sealed ? (
           <div className="journal-submit-row">
             <button
@@ -1797,7 +1777,7 @@ function JournalEntry() {
           </p>
         )}
 
-        {error && <p className="auth-message error">{error}</p>}
+        {errorMessage}
 
         <div className="journal-submit-row">
           <button

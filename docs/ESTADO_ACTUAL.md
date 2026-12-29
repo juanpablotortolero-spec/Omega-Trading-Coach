@@ -10,12 +10,38 @@
 
 - **Ramas.** `main` es Production (Vercel). `desarrollo` es la rama de integración: cada trabajo va en su propia rama desde `desarrollo` y vuelve por PR; `desarrollo` pasa a `main` por PR ([flujo](FLUJO_DE_RAMAS.md)).
 - **Base de datos.** Pasando a dos proyectos de Supabase (Staging y Producción) con migraciones de la CLI en `trading-mind-coach/supabase/migrations/` ([OPERACIONES §1 y §9](OPERACIONES.md)). Staging (`hrvgmdsmymrpdizsnwan`) tiene el esquema de producción desde el 12/12/2026; los Previews lo usan cuando estén las variables de Vercel. Hasta el 11/12/2026 los cambios se escribían en `supabase/sql/` y se aplicaban a mano. **[P]** No hay registro aquí de qué scripts de `supabase/sql/` ya están aplicados: anotarlo en cada bloque desde ahora.
-- **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (152 tests de `src/lib/` con `node --test`, 17 de propiedades) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
+- **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (151 tests de `src/lib/` con `node --test`, 17 de propiedades) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** Ninguno de operaciones: el despliegue de Edge Functions ya está en [OPERACIONES §4](OPERACIONES.md).
 - **Pendientes.** Desde el 18/12/2026 la lista de lo que falta vive en los [issues de GitHub](https://github.com/juanpablotortolero-spec/Omega-Trading-Coach/issues) (etiquetas `bug`, `funcionalidad` y `mantenimiento`; reglas en CLAUDE.md §10, «Issues: la lista de pendientes»). Este archivo sigue siendo el estado: qué se hizo, qué se comprobó y qué se decidió.
 - **Prácticas profesionales pendientes, en orden** (acordadas con Ricardo el 12/12/2026; los backups con restauración probada quedan fuera por ahora). Hecho: Staging y migraciones (PR #47), runbook de incidentes y Dependabot (PR #49), accesibilidad (PRs #50, #51 y #52), ADR ([`adr/`](adr/README.md)). Sigue:
   1. Prueba de carga medida (50 usuarios, p95 281 ms, 0 % fallos; falta repetirla con datos realistas); los SLO, después de Sentry (los mide Sentry). Feature flags: pospuestos hasta abrir Omega al público (decisión de Ricardo, 17/12/2026), cuando haya usuarios a quienes probarles algo; la opción preferida entonces es una tabla `feature_flags` en Supabase.
   2. Sentry y PostHog, con el monitoreo de disponibilidad (uptime) de Sentry. Al final de la lista por decisión de Ricardo (17/12/2026): eligió no montar UptimeRobot ni un cron de GitHub Actions y esperar a Sentry.
+
+## Borrador y errores del Journal (29 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-9y49vm` desde `desarrollo`, PR contra `desarrollo`, issue #83)
+
+- **[C] Decisión.** Ricardo aprobó (29/12) arreglar los puntos 1, 2 y 5 de la auditoría completa del 21/12 y crear issues para el resto.
+- **[C] Cambios.** `src/lib/journalDraft.ts` (nuevo, sale de `JournalEntry.tsx`): el borrador se guarda por usuario y día. `JournalEntry.tsx`: el formulario y el auto-guardado esperan a que ese usuario y ese día estén cargados de verdad; si la carga falla se muestra el error con «Reintentar»; el error de sellar sale junto al botón de la fase abierta.
+- **[C] Otro fallo corregido.** Al pasar de un día a otro sin recargar, el borrador del primero se copiaba en el segundo.
+- **[C] Comprobado.** Los 5 E2E de `journal-borrador.spec.ts` y los 6 tests de `journalDraft.test.ts` fallaron primero y pasan con el cambio. Typecheck, lint (0 errores, 11 avisos previos), 151 tests, build, tamaño y 33 E2E pasan.
+- **Decisión de diseño.** Cerrar sesión no borra el borrador, para que nadie pierda trabajo; queda en el navegador, aunque la app ya no lo muestra a otro usuario.
+- **Riesgo.** Los borradores guardados antes de este cambio no dicen de quién son: se recuperan solo si el día ya tiene la Fase 1 sellada; si no, se descartan. Publicar en `main` fuera del horario de sesión.
+- **[P] No ejecutado.** Prueba en el Preview con una cuenta de Staging.
+
+## Límite de comprobaciones, capturas marcadas y esfuerzo (29 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-urmyqi` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Decisión.** Ricardo aprobó (29/12) llevar a CLAUDE.md tres recomendaciones del artículo de Anthropic [«Getting the most out of Opus 5.6»](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/).
+- **[C] Cambios.** Solo documentación. CLAUDE.md §13: cuánto comprobar, con excepción para lo riesgoso. §9: cambios visuales del dueño con una captura marcada. §14: esfuerzo medio para empezar, bajo para lo que se revisa de un vistazo y alto para lo riesgoso (esto último ya estaba).
+- **[P] No ejecutado.** Typecheck, lint y tests: el PR no toca la app, y el CI no corre en PRs que solo cambian documentación (`paths-ignore`).
+- **[P] Pendiente.** El hook `Stop` vuelve a correr typecheck, lint y tests aunque Claude acabe de correrlos, porque solo recuerda sus propias corridas. No se cambió el hook.
+- **Riesgo.** Si con menos comprobaciones se escapan errores, revisar la lista de excepciones de §13.
+
+## Vite 6.4.6 y PRs de Dependabot (29 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-rj6fsc` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Decisión.** Ricardo aprobó mergear los PRs #66 (acciones de GitHub) y #81 (seis menores), cerrar #68 (`@types/node` 26, usamos Node 24) y #69 (`react-dom` 19 con `react` 18: `npm ci` falla) y subir Vite.
+- **[C] Por qué Vite.** Vite 5.4.21 tiene un fallo crítico ([GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)): si el servidor de desarrollo está abierto a la red, permite ejecutar código en la computadora. `npm run dev` lo abre con `--host 0.0.0.0`. No hay parche para la 5; se eligió la 6.4.6, la primera corregida, por ser el salto más corto.
+- **[C] Cambios.** `vite` `^5.4.10` → `^6.4.6` en `package.json` y el lock. Sin cambios en `vite.config.ts` ni en el código.
+- **[C] Comprobado.** Typecheck, lint (0 errores, 11 avisos previos), 145 tests, build, tope de tamaño (JS inicial 125,7 kB de 130) y los 28 E2E pasan; el servidor de desarrollo arranca y sirve la app. `npm audit` pasa de 3 avisos (1 crítico) a 1 moderado (`semver`).
+- **[P] Pendiente.** Después de traer este cambio, cada uno corre `npm ci` y reinicia `npm run dev`: hasta entonces su computadora sigue con la versión vulnerable. `economic-calendar` sigue con `supabase-js` 2.112.3 y la app usa 2.120.1 (su comentario dice que van iguales). Pasar a React 19 es una tarea propia.
 
 ## RLS automático en todos los entornos (20 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-r5e2bk` desde `desarrollo`, PR contra `desarrollo`, issue #77)
 
@@ -458,6 +484,7 @@
 - **[P] No ejecutado.** Nada contra producción. Falta: aplicar el primer `.sql`, mergear, publicar en `main`, aplicar el segundo `.sql` y rotar la llave (OPERACIONES §7).
 - **[P] Riesgo.** El segundo `.sql` antes de publicar el código en `main` rompe la búsqueda de amigos por correo. Rotar la llave con el navegador todavía en la `anon` heredada deja la app sin conexión.
 - **Siguiente paso.** Ricardo aplica el primer `.sql` y prueba el Preview.
+
 ## Versionar el esquema de producción (8 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-6lz1p6` desde `desarrollo` (`6f6d273`), PR contra `desarrollo`)
 
 - **[C] Objetivo.** Paso 1 de la auditoría del backend: que el esquema real (RLS, RPC, índices, buckets) se pueda revisar en el repo. Hasta hoy solo existía en producción (hallazgo C2).

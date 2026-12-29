@@ -112,7 +112,7 @@ Pantallas con sesión (Dashboard, Journal, Estadísticas): las mide Ricardo con 
 
 - CI: `npm audit --omit=dev --audit-level=high` (solo dependencias que llegan al navegador; falla con «high» o «critical»).
 - 8/12/2026: `react-router` 7.18.2 tenía avisos «high» (uno aplica a una SPA: ReDoS en `matchPath`). Se subió a 7.18.7 con `npm audit fix` (solo `package-lock.json`). También `source-map-js` (desarrollo).
-- **[P]** Queda `esbuild` (moderado, solo afecta al servidor de desarrollo `npm run dev`): se arregla subiendo Vite a una versión mayor, que es un cambio aparte.
+- 29/12/2026: Vite 5.4.21 → 6.4.6 por un aviso crítico del servidor de desarrollo (GHSA-p4f5-76q4-ffq7); con él se va también el de `esbuild`. **[P]** Queda `semver` (moderado, solo herramientas de desarrollo).
 
 ## Tests de RLS sobre un Postgres desechable (paso 8)
 
@@ -154,6 +154,7 @@ Recorren la app en un Chromium real, como un usuario, **sin tocar Supabase**.
   - `quiz-post-sesion.spec.ts`: con la ejecución ya sellada, las 16 pantallas del quiz, el análisis post-mercado y el sellado; comprueba `sealed_at`, las respuestas, `post_session_responses` y que `replace_virtus_events` incluya `MISSION_QUIZ_COMPLETED`.
   - `cuentas-fondeo.spec.ts` (20/12/2026): un MLL por encima del saldo no se guarda; se crea una cuenta EVAL de 50K (0 % de drawdown); actualizar el saldo a 48.400 marca 80 % «en riesgo»; al recargar sigue igual (se lee de la base).
   - `journal-fondeo.spec.ts` (20/12/2026): un long NQ +250 y un short ES −100 en la cuenta APEX 50K; al sellar, cada operación viaja con su P&L y su cuenta; Estadísticas muestra el mismo día (+$150.00, profit factor 2.50, 50 % de aciertos, 2 trades). Lo que la base hace después con el saldo lo prueba `supabase/tests/rls/07-sellado-pnl.sql`.
+  - `journal-borrador.spec.ts` (29/12/2026): si falla la carga se avisa y el borrador sigue al reintentar; si falla el sello de la Fase 1 o la 2 se ve el error; dos usuarios en el mismo navegador ven cada uno su borrador; pasar de un día a otro no copia el borrador.
 - **Contrato con el agente.** Un E2E dice qué tiene que poder hacer el usuario, no cómo está hecho: si falla, no se cambia para que pase. Primero se decide con quien pidió el cambio si está mal el test o la app (al escribir los dos de arriba apareció un fallo real de accesibilidad en Conexiones). Por eso editar `e2e/` pide permiso en Claude Code (regla `ask` de `.claude/settings.json`) y `.github/CODEOWNERS` pide la aprobación del otro en el PR (obliga cuando el dueño active «Require review from Code Owners» en la protección de ramas).
 - **Que prueben algo.** Un test nuevo se rompe a propósito una vez: el 20/12/2026, sin guardar el saldo en la base falló `cuentas-fondeo` y sin mandar la cuenta de cada operación falló `journal-fondeo`.
 - **Correrlo en local:** `npx playwright install chromium` (una vez) y `npm run test:e2e`. No necesita `.env.local`.
