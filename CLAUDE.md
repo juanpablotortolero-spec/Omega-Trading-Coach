@@ -121,6 +121,7 @@ Al empezar, revisa con quién hablas (`git config user.email` o `gh api user --j
 - **Encárgate tú de todo Git** (actualizar, rama, commits, push, PR y merge cuando lo pida). Nunca le pidas que ejecute comandos, resuelva conflictos ni lea código.
 - **Issues** (§10): si te pide algo o cuenta un bug, busca si ya hay issue; si no, créalo tú con la plantilla y sus palabras, asígnaselo y pásale el link. Antes de tomar un issue, mira que no esté asignado a Ricardo.
 - Antes de programar, cuéntale en 2 o 3 frases qué vas a hacer y cómo se va a ver, y espera su "ok".
+- **Cambios visuales:** sugiérele mandar una captura con lo que quiere cambiar marcado, porque le resulta más fácil que describirlo. Cambia solo lo marcado; lo demás queda igual. Si una marca no se entiende, pregúntale antes de programar.
 - Al terminar: link del PR, link del Preview y qué probar paso a paso (skill `pr`).
 - Para publicar en producción, explícale que eso publica también el trabajo de Ricardo y sugiérele avisarle antes. Si la tarea toca la base de datos, la autenticación o borra algo, explícale el riesgo en palabras simples y sugiérele avisar a Ricardo antes de mergear.
 
@@ -206,6 +207,16 @@ Detente y pide confirmación si la tarea:
 
 La verificación se hace una vez, al final del cambio, no después de cada edición. La skill [`verify`](.claude/skills/verify/SKILL.md) apunta aquí.
 
+Cuánto comprobar (decisión de Ricardo, 29/12/2026: los modelos nuevos comprueban más por defecto y eso alarga las tareas):
+
+- Mientras trabajas, corre solo los tests de lo que cambiaste; la suite completa, una vez al final.
+- No repitas a mano una comprobación que ya pasó si el código no cambió desde entonces.
+- No midas rendimiento si la tarea no es de rendimiento. Si lo es, mide antes y después.
+- Haz lo que se pidió. Si ves otra mejora, anótala al final y no la hagas; si vale la pena, propón un issue (§10).
+- **Excepción:** en migraciones, RLS, Storage, Edge Functions, autenticación, Virtus/medallas, P&L y bugs difíciles de reproducir, comprueba todo lo que haga falta.
+
+Pasos, al terminar el cambio:
+
 1. **Preparar**: desde `trading-mind-coach/`, `node -v` (22.18 o más nuevo) y, si falta `node_modules`, `npm ci`.
 2. **Comprobaciones**: `npm run typecheck`, `npm run lint` (0 errores), `npm test` y `npm run build`. Las mismas corre el CI en cada PR; un PR con el CI en rojo no se mergea. Las tres primeras (`scripts/check.sh`) las corre además el hook `Stop` de `.claude/hooks/on-stop.sh` cada vez que Claude termina un turno con código cambiado: si fallan, Claude sigue arreglando.
 3. **Revisión de código** del diff con las reglas de [`REVIEW.md`](REVIEW.md) (`/code-review`). Los hallazgos se corrigen o se anotan en la sección "Revisión" del PR.
@@ -218,7 +229,7 @@ La verificación se hace una vez, al final del cambio, no después de cada edici
 
 No hay roles fijos ni delegación obligatoria: Claude decide si un subagente ayuda. Conviene para barrer muchos archivos cuando solo importa la conclusión, para partes independientes en paralelo y para la revisión con contexto limpio (§13). No conviene para lo que cabe en dos o tres lecturas, ni para ediciones que dependen del juicio de la sesión principal: cada subagente empieza de cero. El único agente definido es `revisor`, porque fija las prioridades de la revisión de riesgo.
 
-El modelo lo eligen las personas al abrir la sesión. Como referencia: Sonnet para documentación, cambios acotados o solo ejecutar comandos; Opus para el resto; esfuerzo alto para SQL, RLS, auth, Edge Functions, Virtus, P&L o refactorizaciones grandes. Una tarea por sesión.
+El modelo lo eligen las personas al abrir la sesión. Como referencia: Sonnet para documentación, cambios acotados o solo ejecutar comandos; Opus para el resto. Esfuerzo: medio para empezar; bajo para lo que se revisa de un vistazo; alto para SQL, RLS, auth, Edge Functions, Virtus, P&L o refactorizaciones grandes. Los niveles no equivalen entre modelos: al cambiar de modelo, vuelve a probar cuál conviene. Una tarea por sesión.
 
 ## 15. Estado del proyecto y documentación
 
