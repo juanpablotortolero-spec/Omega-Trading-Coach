@@ -25,6 +25,14 @@
 - **[P] Pendiente.** El hook `Stop` vuelve a correr typecheck, lint y tests aunque Claude acabe de correrlos, porque solo recuerda sus propias corridas. No se cambió el hook.
 - **Riesgo.** Si con menos comprobaciones se escapan errores, revisar la lista de excepciones de §13.
 
+## Vite 6.4.6 y PRs de Dependabot (29 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-rj6fsc` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Decisión.** Ricardo aprobó mergear los PRs #66 (acciones de GitHub) y #81 (seis menores), cerrar #68 (`@types/node` 26, usamos Node 24) y #69 (`react-dom` 19 con `react` 18: `npm ci` falla) y subir Vite.
+- **[C] Por qué Vite.** Vite 5.4.21 tiene un fallo crítico ([GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)): si el servidor de desarrollo está abierto a la red, permite ejecutar código en la computadora. `npm run dev` lo abre con `--host 0.0.0.0`. No hay parche para la 5; se eligió la 6.4.6, la primera corregida, por ser el salto más corto.
+- **[C] Cambios.** `vite` `^5.4.10` → `^6.4.6` en `package.json` y el lock. Sin cambios en `vite.config.ts` ni en el código.
+- **[C] Comprobado.** Typecheck, lint (0 errores, 11 avisos previos), 145 tests, build, tope de tamaño (JS inicial 125,7 kB de 130) y los 28 E2E pasan; el servidor de desarrollo arranca y sirve la app. `npm audit` pasa de 3 avisos (1 crítico) a 1 moderado (`semver`).
+- **[P] Pendiente.** Después de traer este cambio, cada uno corre `npm ci` y reinicia `npm run dev`: hasta entonces su computadora sigue con la versión vulnerable. `economic-calendar` sigue con `supabase-js` 2.112.3 y la app usa 2.120.1 (su comentario dice que van iguales). Pasar a React 19 es una tarea propia.
+
 ## RLS automático en todos los entornos (20 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-r5e2bk` desde `desarrollo`, PR contra `desarrollo`, issue #77)
 
 - **[C] Decisión.** Ricardo eligió (20/12, en el hilo) la opción recomendada ([ADR 0010](adr/0010-rls-automatico-en-todos-los-entornos.md)): llevar `rls_auto_enable` + `ensure_rls` a producción y al CI con una migración, en vez de quitarlos de Staging.

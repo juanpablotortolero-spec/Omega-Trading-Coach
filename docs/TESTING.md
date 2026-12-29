@@ -112,7 +112,7 @@ Pantallas con sesión (Dashboard, Journal, Estadísticas): las mide Ricardo con 
 
 - CI: `npm audit --omit=dev --audit-level=high` (solo dependencias que llegan al navegador; falla con «high» o «critical»).
 - 8/12/2026: `react-router` 7.18.2 tenía avisos «high» (uno aplica a una SPA: ReDoS en `matchPath`). Se subió a 7.18.7 con `npm audit fix` (solo `package-lock.json`). También `source-map-js` (desarrollo).
-- **[P]** Queda `esbuild` (moderado, solo afecta al servidor de desarrollo `npm run dev`): se arregla subiendo Vite a una versión mayor, que es un cambio aparte.
+- 29/12/2026: Vite 5.4.21 → 6.4.6 por un aviso crítico del servidor de desarrollo (GHSA-p4f5-76q4-ffq7); con él se va también el de `esbuild`. **[P]** Queda `semver` (moderado, solo herramientas de desarrollo).
 
 ## Tests de RLS sobre un Postgres desechable (paso 8)
 
