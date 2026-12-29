@@ -6,8 +6,8 @@ import { useRefresh } from '../contexts/RefreshContext';
 import {
   getMyProfile,
   getTodaySessionVirtusDelta,
-  getVirtusPeak,
   getVirtusTotal,
+  raiseVirtusPeak,
   updateDisplayName,
 } from '../lib/api';
 import { localIsoDate } from '../lib/calendar';
@@ -45,7 +45,7 @@ function Perfil() {
         getVirtusTotal(),
         getTodaySessionVirtusDelta(user.id, todayIso()),
       ]);
-      const peak = await getVirtusPeak(user.id, total);
+      const peak = await raiseVirtusPeak(user.id, profile.virtusPeak, total);
       setDisplayName(profile.displayName);
       setNameInput(profile.displayName ?? '');
       setVirtusTotal(total);

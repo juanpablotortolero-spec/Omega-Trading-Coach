@@ -2,9 +2,14 @@
 // gráfico de disciplina.
 // Se reexporta desde ../api.ts, así que el resto de la app sigue importando de ahí.
 
+import {
+  DISCIPLINE_INPUT_COLUMNS,
+  disciplineInputsByDate,
+  type DisciplineDailyInput,
+  type DisciplineInputRow,
+} from '../disciplineInputRules';
 import { fetchAllPages } from '../pagination';
 import { supabase } from '../supabaseClient';
-import { normalizeQuizState, type QuizState } from './journal';
 import type { Direction, ExecutionWindow, OperationOutcome, OperationQuality } from './operations';
 
 // ---------------------------------------------------------------------------
@@ -43,10 +48,10 @@ export async function getOperationsInRange(
 
 export async function getMacroNewsFlagsByDate(userId: string): Promise<Record<string, boolean>> {
   // Por páginas: con más de 1.000 días de journal la consulta se cortaba.
-  const rows = await fetchAllPages<{ entry_date: string; custom_fields: unknown }>((from, to) =>
+  const rows = await fetchAllPages<{ entry_date: string; had_macro_news: unknown }>((from, to) =>
     supabase
       .from('journal_entries')
-      .select('entry_date, custom_fields')
+      .select('entry_date, had_macro_news:custom_fields->had_macro_news')
       .eq('user_id', userId)
       .order('entry_date')
       .range(from, to),
@@ -54,9 +59,8 @@ export async function getMacroNewsFlagsByDate(userId: string): Promise<Record<st
 
   const map: Record<string, boolean> = {};
   rows.forEach((row) => {
-    const flag = (row.custom_fields as { had_macro_news?: unknown } | null)?.had_macro_news;
-    if (typeof flag === 'boolean') {
-      map[row.entry_date] = flag;
+    if (typeof row.had_macro_news === 'boolean') {
+      map[row.entry_date] = row.had_macro_news;
     }
   });
   return map;
@@ -80,39 +84,42 @@ export async function getAllOperations(userId: string): Promise<OperationRecord[
   );
 }
 
-export type DisciplineDailyInput = {
-  directriz: string | null;
-  quiz: QuizState;
-  psychologyEmotions: string[];
-};
+/** Lo único que el puntaje de disciplina lee de cada operación. */
+export type DisciplineOperationRecord = Pick<OperationRecord, 'entry_date' | 'model' | 'session' | 'broke_plan'>;
 
-// Bulk fetch for the Arete (discipline) index history — reuses the same
-// journal_entries columns already fetched per-day elsewhere, just across all
-// dates at once so Estadísticas/Dashboard can compute trends without N+1s.
-export async function getDisciplineInputsByDate(userId: string): Promise<Record<string, DisciplineDailyInput>> {
-  // Por páginas: con más de 1.000 días de journal la consulta se cortaba.
-  const rows = await fetchAllPages<{ entry_date: string; directriz: string | null; custom_fields: unknown }>(
-    (from, to) =>
-      supabase
-        .from('journal_entries')
-        .select('entry_date, directriz, custom_fields')
-        .eq('user_id', userId)
-        .order('entry_date')
-        .range(from, to),
+/**
+ * Todas las operaciones, pero solo con las columnas del puntaje de disciplina.
+ * La usan las pantallas que no muestran las operaciones (Dashboard, Journal):
+ * para P&L, dirección o símbolo, getAllOperations.
+ */
+export async function getDisciplineOperations(userId: string): Promise<DisciplineOperationRecord[]> {
+  return fetchAllPages<DisciplineOperationRecord>((from, to) =>
+    supabase
+      .from('operations')
+      .select('entry_date, model, session, broke_plan')
+      .eq('user_id', userId)
+      .order('entry_date', { ascending: true })
+      // Mismo desempate que getAllOperations, por las páginas.
+      .order('id', { ascending: true })
+      .range(from, to)
+      .overrideTypes<DisciplineOperationRecord[], { merge: false }>(),
   );
+}
 
-  const map: Record<string, DisciplineDailyInput> = {};
-  rows.forEach((row) => {
-    const customFields = row.custom_fields as
-      | { quiz?: unknown; psychology_emotions?: unknown }
-      | null;
-    map[row.entry_date] = {
-      directriz: row.directriz,
-      quiz: normalizeQuizState(customFields?.quiz),
-      psychologyEmotions: Array.isArray(customFields?.psychology_emotions)
-        ? (customFields.psychology_emotions as string[])
-        : [],
-    };
+export type { DisciplineDailyInput };
+
+// Bulk fetch for the Arete (discipline) index history — across all dates at
+// once so Estadísticas/Dashboard can compute trends without N+1s. Trae solo las
+// respuestas que puntúan (ver disciplineInputRules.ts); con `range`, solo esos días.
+export async function getDisciplineInputsByDate(
+  userId: string,
+  range?: { start: string; end: string },
+): Promise<Record<string, DisciplineDailyInput>> {
+  // Por páginas: con más de 1.000 días de journal la consulta se cortaba.
+  const rows = await fetchAllPages<DisciplineInputRow>((from, to) => {
+    let query = supabase.from('journal_entries').select(DISCIPLINE_INPUT_COLUMNS).eq('user_id', userId);
+    if (range) query = query.gte('entry_date', range.start).lte('entry_date', range.end);
+    return query.order('entry_date').range(from, to).overrideTypes<DisciplineInputRow[], { merge: false }>();
   });
-  return map;
+  return disciplineInputsByDate(rows);
 }

@@ -1,8 +1,8 @@
 // Prueba de carga de Omega con k6 (https://k6.io): simula traders que abren
 // el Dashboard a la vez, como en la apertura de Nueva York. Cada usuario
 // virtual hace las mismas consultas que la app al cargar el Dashboard
-// (capturadas el 17/12/2026 con el Supabase falso de los E2E, ya sin las
-// consultas simultáneas repetidas que junta shareInFlight; ver
+// (capturadas el 17/12/2026 con el Supabase falso de los E2E y actualizadas el
+// 29/12/2026 con las consultas más livianas del Dashboard; ver
 // docs/TESTING.md, «Prueba de carga»), espera unos segundos y repite.
 //
 // SOLO contra Staging: nunca con la URL de producción, porque la carga cae
@@ -102,12 +102,11 @@ function consultasDelDashboard(uid) {
   const u = `user_id=eq.${uid}`;
   return [
     ['GET', `trading_plan?select=*&${u}`],
-    ['GET', `trading_plan?select=*&${u}`],
     [
       'GET',
       `operations?select=pnl,entry_date&${u}&entry_date=gte.${isoLocal(sumarDias(hoy, -7))}&order=id.asc&offset=0&limit=1000`,
     ],
-    ['GET', `ai_missions?select=*&${u}`],
+    ['GET', `ai_missions?select=*&${u}&expired_at=is.null`],
     ['GET', `pre_session_responses?select=*&${u}&order=created_at.desc&limit=1`],
     ['GET', `omega_briefings?select=acknowledged_at&${u}&briefing_date=eq.${h}`],
     ['GET', `core_mission_completions?select=mission_key&${u}`],
@@ -135,7 +134,11 @@ function consultasDelDashboard(uid) {
       `journal_entries?select=entry_date,followed_scenario&${u}&entry_date=gte.${isoLocal(lunes)}&entry_date=lte.${isoLocal(domingo)}`,
     ],
     ['GET', `journal_entries?select=id&${u}&entry_date=eq.${h}`],
-    ['GET', `journal_entries?select=entry_date,directriz,custom_fields&${u}&order=entry_date.asc&offset=0&limit=1000`],
+    // Mismas columnas que DISCIPLINE_INPUT_COLUMNS (src/lib/disciplineInputRules.ts).
+    [
+      'GET',
+      `journal_entries?select=entry_date,directriz,bias_correct:custom_fields->quiz->bias_correct->>answer,narrative_respected:custom_fields->quiz->narrative_respected->>answer,setup_params:custom_fields->quiz->setup_params->>answer,risk_respected:custom_fields->quiz->risk_respected->>answer,psychology_emotions:custom_fields->psychology_emotions&${u}&order=entry_date.asc&offset=0&limit=1000`,
+    ],
     [
       'GET',
       `operations?select=id,entry_date,symbol,direction,model,quality,session,pnl,outcome,broke_plan&${u}&entry_date=gte.${inicioMes}&entry_date=lte.${finMes}&order=entry_date.asc`,
@@ -143,10 +146,9 @@ function consultasDelDashboard(uid) {
     ['GET', `operations?select=broke_plan&${u}&entry_date=gte.${isoLocal(lunes)}&entry_date=lte.${isoLocal(domingo)}`],
     [
       'GET',
-      `operations?select=id,entry_date,symbol,direction,model,quality,session,pnl,outcome,broke_plan&${u}&order=entry_date.asc,id.asc&offset=0&limit=1000`,
+      `operations?select=entry_date,model,session,broke_plan&${u}&order=entry_date.asc,id.asc&offset=0&limit=1000`,
     ],
-    ['GET', `profiles?select=display_name&id=eq.${uid}`],
-    ['GET', `profiles?select=peak_virtus_total&id=eq.${uid}`],
+    ['GET', `profiles?select=display_name,peak_virtus_total&id=eq.${uid}`],
     ['POST', 'rpc/get_my_virtus_total'],
   ];
 }

@@ -99,8 +99,23 @@ Si un PR sube un tope a propósito, lo dice en su descripción y corrige esta ta
 | 11/12/2026 (un solo JS) | 3 | 91-97 | 1,5 s | 2,6-3,5 s | 10-60 ms | 0,008 |
 | 12/12/2026 antes de partir (mismo día y máquina) | 5 | 93-97 | 1,4-1,5 s | 2,6-3,1 s | 0-10 ms | 0,008 |
 | 12/12/2026 después de partir | 4 | 96-97 | 1,4-1,6 s | 2,4-2,8 s | 0-10 ms | 0,008 |
+| 29/12/2026 antes de las imágenes WebP (mediana) | 5 | 93 | 1,46 s | 3,23 s | 22 ms | 0,008 |
+| 29/12/2026 con WebP y logo precargado (mediana, misma máquina) | 5 | 99 | 1,46 s | 1,83 s | 9 ms | 0,008 |
 
-El elemento del LCP es el logo (`public/assets/omega-logo.png`, 320×320 y 208 kB, se ve a 84 px), que el navegador recién descubre cuando el JS pinta el Login, y la hoja de Google Fonts bloquea el primer pintado. **[P]** Lo siguiente para bajar el LCP es achicar ese PNG (o pasarlo a WebP) y precargarlo; ya no es el JS.
+El elemento del LCP es el logo. Era un PNG de 208 kB que el navegador recién descubría cuando el JS pintaba el Login; desde el 29/12/2026 es un WebP de 26 kB que `index.html` precarga. Las 23 imágenes de `public/assets/` pasaron de 3.761 kB a 616 kB: **las nuevas se suben en WebP**, al doble del tamaño en que se ven. **[P]** Lo que queda en el primer pintado es la hoja de Google Fonts, que lo bloquea.
+
+**Pantallas con sesión (29/12/2026)**, medidas con un Supabase local (`supabase start`) cargado con 200 traders y 18 meses de journals (392 días y 784 operaciones del usuario medido), 80 ms de latencia y 10 Mbps, mediana de 7 aperturas:
+
+| Pantalla | Contenido visible | Datos de Supabase (sin comprimir) | Consultas |
+|---|---|---|---|
+| Dashboard | 1.365 → 948 ms | 1.173 → 254 kB | 35 → 32 |
+| Estadísticas | 924 → 878 ms | 1.876 → 351 kB | 16 → 15 |
+| Journal | 1.110 → 997 ms | 1.194 → 248 kB | 31 → 29 |
+| Omega Coach | 672 → 685 ms (igual) | 256 → 61 kB | 22 → 20 |
+
+- El peso bajó por pedir solo las columnas que se usan (`disciplineInputRules.ts`, `getDisciplineOperations`); el tiempo del Dashboard, por dejar de pedir en fila lo que se puede pedir a la vez.
+- `EXPLAIN ANALYZE` con RLS: todas las consultas del Dashboard usan índice y tardan menos de 5 ms. **No hace falta ningún índice nuevo.** Sacar las respuestas del jsonb cuesta unos 3 ms más de base (de 1,2 a 4,2 ms) a cambio de 740 kB menos de red.
+- React Profiler con la CPU 4 veces más lenta: escribir en el Journal cuesta 3 ms por letra. Los renders no son un cuello de botella; no agregar `memo` por las dudas.
 
 Pantallas con sesión (Dashboard, Journal, Estadísticas): las mide Ricardo con una cuenta de prueba, porque necesitan iniciar sesión.
 
@@ -174,7 +189,7 @@ Plan en 3 PRs (decisión de Ricardo, 17/12/2026): (1) axe en los E2E, (2) colore
 
 ## Prueba de carga (k6)
 
-`trading-mind-coach/carga/apertura.js` simula traders que abren el Dashboard a la vez, como en la apertura de Nueva York. Cada usuario virtual hace las consultas que la app hace al cargar el Dashboard (29 en la corrida del 17/12/2026; 26 desde que se juntan las repetidas) (`http.batch`, en paralelo como el navegador), espera 5-10 s y repite. Sube en escalones: 10, 25 y 50 usuarios en 6 minutos.
+`trading-mind-coach/carga/apertura.js` simula traders que abren el Dashboard a la vez, como en la apertura de Nueva York. Cada usuario virtual hace las consultas que la app hace al cargar el Dashboard (29 en la corrida del 17/12/2026, 26 desde que se juntan las repetidas y 24 desde el 29/12/2026) (`http.batch`, en paralelo como el navegador), espera 5-10 s y repite. Sube en escalones: 10, 25 y 50 usuarios en 6 minutos.
 
 - **Solo contra Staging.** El script falla si la URL es la de producción. Staging es un proyecto del plan gratis: la prueba gasta su cuota, no la de producción.
 - **Metas** (si se pasan, k6 termina con error): menos de 1 % de consultas fallidas y p95 menor a 1,5 s (el 95 % de las consultas responde en menos de 1,5 s).
@@ -192,9 +207,11 @@ Plan en 3 PRs (decisión de Ricardo, 17/12/2026): (1) axe en los E2E, (2) colore
   | Fecha | Perfil | Usuarios máx. | Consultas | p95 | p90 | Máx. | Fallos | Notas |
   |---|---|---|---|---|---|---|---|---|
   | 17/12/2026 | apertura (6 min) | 50 | 28.131 (77/s) | 281 ms | 261 ms | 1,72 s | 0 % | Ricardo desde Chile, cuenta de prueba **sin datos** (respuestas vacías). El mínimo de 166 ms es casi todo la ida y vuelta por red. |
+  | 29/12/2026 | 25 y 50 en 50 s, antes | 50 | 7.749 (130/s) | 9,4 ms | 6,8 ms | 76 ms | 0 % | Supabase local en la misma máquina, cuenta con 18 meses de datos. 1,27 MB por apertura. |
+  | 29/12/2026 | 25 y 50 en 50 s, después | 50 | 6.961 (118/s) | 9,0 ms | 7,0 ms | 74 ms | 0 % | Lo mismo con las consultas nuevas: 0,34 MB por apertura (-73 %). |
 
   Lectura: con 50 traders abriendo el Dashboard cada 5-10 s, Staging (plan gratis) respondió sin errores y sin degradarse. Como la cuenta no tenía datos, esto mide la capacidad de Supabase para atender pedidos, no el costo de consultas pesadas: un trader con meses de operaciones devuelve hasta 1.000 filas en las consultas de `operations` y `journal_entries`. Siguiente corrida útil: con una cuenta de prueba cargada con datos parecidos a los reales, o con más usuarios (100) para buscar el límite.
-- **Consultas repetidas (17/12/2026).** La primera captura contaba también pedidos de la página anterior. Contadas bien (`e2e/consultas-dashboard.spec.ts`, que empieza a contar desde una página en blanco), al abrir el Dashboard la app hacía 29 consultas: `trading_plan` 3 veces y `omega_briefings` 2 (las 2 de `weekly_missions` son consultas distintas). Con `shareInFlight` (`src/lib/shareInFlight.ts`), los pedidos simultáneos iguales se juntan en uno: 27 consultas, `trading_plan` 2 (la puerta de AppAutenticada va antes y por separado) y `omega_briefings` 1. El test falla si vuelven a repetirse.
+- **Consultas repetidas (17/12/2026).** La primera captura contaba también pedidos de la página anterior. Contadas bien (`e2e/consultas-dashboard.spec.ts`, que empieza a contar desde una página en blanco), al abrir el Dashboard la app hacía 29 consultas: `trading_plan` 3 veces y `omega_briefings` 2 (las 2 de `weekly_missions` son consultas distintas). Con `shareInFlight` (`src/lib/shareInFlight.ts`), los pedidos simultáneos iguales se juntan en uno: 27 consultas, `trading_plan` 2 (la puerta de AppAutenticada va antes y por separado) y `omega_briefings` 1. Desde el 29/12/2026 `trading_plan` es 1: el resultado se reutiliza 10 s (`PLAN_REUSE_MS`, #62). El test falla si vuelven a repetirse.
 
 ## Pendiente [P]
 

@@ -1,6 +1,6 @@
 import {
-  getAllOperations,
   getDisciplineInputsByDate,
+  getDisciplineOperations,
   getMissionCompletionEventsInRange,
   getOperationsInRange,
   getTradingPlan,
@@ -57,7 +57,7 @@ export async function buildWeeklyRecap(userId: string, referenceDate: Date = new
   const [killSwitch, missionEvents, disciplineInputs, ops, plan] = await Promise.all([
     getWeeklyKillSwitchStatus(userId, referenceDate),
     getMissionCompletionEventsInRange(userId, weekStart, weekEnd),
-    getDisciplineInputsByDate(userId),
+    getDisciplineInputsByDate(userId, { start: weekStart, end: weekEnd }),
     getOperationsInRange(userId, weekStart, weekEnd),
     getTradingPlan(userId),
   ]);
@@ -89,7 +89,7 @@ export async function buildMonthlyClose(
     getOperationsInRange(userId, monthStart, monthEnd),
     getMissionCompletionEventsInRange(userId, monthStart, monthEnd),
     getTradingPlan(userId),
-    getDisciplineInputsByDate(userId),
+    getDisciplineInputsByDate(userId, { start: monthStart, end: monthEnd }),
   ]);
 
   const timeline = computeDisciplineTimeline(
@@ -117,7 +117,7 @@ export async function getLatestPriorDisciplineDay(
 ): Promise<DailyDisciplineScore | null> {
   const [disciplineInputs, allOps, plan] = await Promise.all([
     getDisciplineInputsByDate(userId),
-    getAllOperations(userId),
+    getDisciplineOperations(userId),
     getTradingPlan(userId),
   ]);
   return latestPriorDisciplineDay(disciplineInputs, allOps, plan?.max_trades_per_session ?? null, beforeDate);

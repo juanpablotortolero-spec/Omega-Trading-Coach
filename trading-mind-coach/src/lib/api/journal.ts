@@ -308,7 +308,7 @@ function readCustomFields(raw: Json | null): JournalCustomFields {
   };
 }
 
-// Exportado solo para statistics.ts, que lee el mismo quiz guardado en journal_entries.
+// Exportado solo para dashboard.ts, que lee el mismo quiz guardado en journal_entries.
 export function normalizeQuizState(raw: unknown): QuizState {
   const empty = emptyQuizState();
   if (!raw || typeof raw !== 'object') return empty;

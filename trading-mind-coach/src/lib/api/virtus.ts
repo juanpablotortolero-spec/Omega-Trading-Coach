@@ -196,24 +196,19 @@ export function computeVirtusEventsV2(
  * Returns the highest Virtus total this user has ever reached, ratcheting the
  * stored peak upward if currentTotal is a new high. Lets the XP bar show a
  * benchmark of your best-ever position even after a penalty drops you below it.
+ * `storedPeak` viene de getMyProfile: así no hace falta otra consulta en serie.
  */
-export async function getVirtusPeak(userId: string, currentTotal: number): Promise<number> {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('peak_virtus_total')
-    .eq('id', userId)
-    .maybeSingle();
-
-  if (error) throw error;
-  const storedPeak = data?.peak_virtus_total ?? 0;
+export async function raiseVirtusPeak(userId: string, storedPeak: number, currentTotal: number): Promise<number> {
   if (currentTotal <= storedPeak) return storedPeak;
 
-  const { error: updateError } = await supabase
+  const { error } = await supabase
     .from('profiles')
     .update({ peak_virtus_total: currentTotal })
-    .eq('id', userId);
+    .eq('id', userId)
+    // El pico leído puede ser viejo (otra pestaña lo subió más): nunca bajarlo.
+    .lt('peak_virtus_total', currentTotal);
 
-  if (updateError) throw updateError;
+  if (error) throw error;
   return currentTotal;
 }
 

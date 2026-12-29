@@ -10,12 +10,23 @@
 
 - **Ramas.** `main` es Production (Vercel). `desarrollo` es la rama de integración: cada trabajo va en su propia rama desde `desarrollo` y vuelve por PR; `desarrollo` pasa a `main` por PR ([flujo](FLUJO_DE_RAMAS.md)).
 - **Base de datos.** Pasando a dos proyectos de Supabase (Staging y Producción) con migraciones de la CLI en `trading-mind-coach/supabase/migrations/` ([OPERACIONES §1 y §9](OPERACIONES.md)). Staging (`hrvgmdsmymrpdizsnwan`) tiene el esquema de producción desde el 12/12/2026; los Previews lo usan cuando estén las variables de Vercel. Hasta el 11/12/2026 los cambios se escribían en `supabase/sql/` y se aplicaban a mano. **[P]** No hay registro aquí de qué scripts de `supabase/sql/` ya están aplicados: anotarlo en cada bloque desde ahora.
-- **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (151 tests de `src/lib/` con `node --test`, 17 de propiedades) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
+- **Verificación.** `typecheck`, `lint` (ESLint 10, 0 errores y 11 avisos previos), `npm test` (161 tests de `src/lib/` con `node --test`, 17 de propiedades) y `build`, también en CI de GitHub Actions en cada PR a `desarrollo` y `main` ([TESTING](TESTING.md)). Operaciones de producción en [OPERACIONES](OPERACIONES.md).
 - **Pendientes conocidos.** Ninguno de operaciones: el despliegue de Edge Functions ya está en [OPERACIONES §4](OPERACIONES.md).
 - **Pendientes.** Desde el 18/12/2026 la lista de lo que falta vive en los [issues de GitHub](https://github.com/juanpablotortolero-spec/Omega-Trading-Coach/issues) (etiquetas `bug`, `funcionalidad` y `mantenimiento`; reglas en CLAUDE.md §10, «Issues: la lista de pendientes»). Este archivo sigue siendo el estado: qué se hizo, qué se comprobó y qué se decidió.
 - **Prácticas profesionales pendientes, en orden** (acordadas con Ricardo el 12/12/2026; los backups con restauración probada quedan fuera por ahora). Hecho: Staging y migraciones (PR #47), runbook de incidentes y Dependabot (PR #49), accesibilidad (PRs #50, #51 y #52), ADR ([`adr/`](adr/README.md)). Sigue:
   1. Prueba de carga medida (50 usuarios, p95 281 ms, 0 % fallos; falta repetirla con datos realistas); los SLO, después de Sentry (los mide Sentry). Feature flags: pospuestos hasta abrir Omega al público (decisión de Ricardo, 17/12/2026), cuando haya usuarios a quienes probarles algo; la opción preferida entonces es una tabla `feature_flags` en Supabase.
   2. Sentry y PostHog, con el monitoreo de disponibilidad (uptime) de Sentry. Al final de la lista por decisión de Ricardo (17/12/2026): eligió no montar UptimeRobot ni un cron de GitHub Actions y esperar a Sentry.
+
+## Rendimiento: imágenes, datos de más y consultas en fila (29 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-j10mix` desde `desarrollo`, PR contra `desarrollo`, issue #62)
+
+- **[C] Decisión.** Ricardo pidió revisar 8 puntos de rendimiento midiendo antes y después, y aprobó (29/12) que el E2E del Dashboard exija 1 consulta del Manual en vez de 2.
+- **[C] Cambios.** (1) Imágenes de PNG a WebP y logo precargado. (2) El Dashboard, Estadísticas, el Journal y el Coach piden solo las columnas que usan. (3) El Dashboard y el Journal piden a la vez lo que pedían en fila; el Manual se reutiliza 10 s; las misiones semanales solo se escriben si hay una nueva. (4) Buscar Ágoras (15 consultas → 1 con 15 resultados) y firmar capturas: una consulta en vez de una por resultado. Sin cambios en la base.
+- **[C] Medido** (Supabase local, 200 traders, 18 meses): LCP del Login 3,23 → 1,83 s; Dashboard visible 1.365 → 948 ms y 1.173 → 254 kB; k6 con 50 usuarios, 1,27 → 0,34 MB por apertura y 0 % de fallos. Tablas en [TESTING](TESTING.md#tamaño-del-build-y-lighthouse).
+- **[C] Comprobado.** El texto y los gráficos de 9 pantallas son iguales antes y después con los mismos datos. Typecheck, lint (0 errores, 11 avisos previos), 161 tests, build, tamaño y 33 E2E pasan.
+- **Descartado con números.** Índices nuevos (todas las consultas ya usan uno, menos de 5 ms) y memorizar componentes (3 ms por letra).
+- **Riesgo.** Un cambio del Manual hecho en otro dispositivo puede tardar hasta 10 s en verse. Con el puntaje de disciplina leyendo solo cuatro respuestas, una pregunta nueva que puntúe se agrega también en `disciplineInputRules.ts`.
+- **[P] No ejecutado.** Medición en Vercel y Staging (este entorno no llega) y prueba en el Preview.
+- **[P] Siguiente.** Contar misiones y días operados en la base (#93, necesita migración) y caché larga para `/assets/` en `vercel.json`.
 
 ## Borrador y errores del Journal (29 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-9y49vm` desde `desarrollo`, PR contra `desarrollo`, issue #83)
 

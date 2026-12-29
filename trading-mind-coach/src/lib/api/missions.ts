@@ -5,6 +5,7 @@
 import { getWeekBounds, summarizeOperationsByDate } from '../calendar';
 import type { CheckId } from '../disciplineScore';
 import { CHECK_COPY } from '../missionCatalog';
+import { pendingWeeklyMissions } from '../missionRules';
 import { supabase } from '../supabaseClient';
 import type { TodayStatus } from './dashboard';
 import type { JournalEntryFull } from './journal';
@@ -253,15 +254,17 @@ export const weeklyMissionDefinitions: WeeklyMissionDefinition[] = [
   },
 ];
 
+/** Otorga las semanales cumplidas que falten en `completedKeys`; devuelve las claves otorgadas. */
 export async function awardWeeklyMissions(
   userId: string,
   weekStart: string,
   status: WeeklyMissionsStatus,
-): Promise<void> {
-  const earned = weeklyMissionDefinitions.filter((mission) => mission.isDone(status));
-  if (earned.length === 0) return;
+  completedKeys: ReadonlySet<string>,
+): Promise<string[]> {
+  const pending = pendingWeeklyMissions(weeklyMissionDefinitions, status, completedKeys);
+  if (pending.length === 0) return [];
 
-  const rows = earned.map((mission) => ({
+  const rows = pending.map((mission) => ({
     user_id: userId,
     week_start: weekStart,
     mission_key: mission.key,
@@ -273,6 +276,7 @@ export async function awardWeeklyMissions(
     .upsert(rows, { onConflict: 'user_id,week_start,mission_key', ignoreDuplicates: true });
 
   if (error) throw error;
+  return pending.map((mission) => mission.key);
 }
 
 export async function getCompletedWeeklyMissionKeys(userId: string, weekStart: string): Promise<Set<string>> {
@@ -312,10 +316,9 @@ export type AiMission = {
 };
 
 /**
- * Trae TODAS las misiones (activas, completadas, expiradas) — el llamador
- * decide qué mostrar. Se filtra por `!expired_at` del lado del cliente para
- * el "Centro de Misiones Activas" — cubre el caso en que expireStaleMissions
- * todavía no corrió el barrido de expiración de las últimas 24h.
+ * Trae las misiones vigentes: activas y completadas. Las expiradas se dejan en
+ * la base porque ninguna pantalla las muestra y son la mayoría del historial
+ * (con 18 meses, 82 kB por cada apertura del Dashboard).
  */
 export async function getAiMissions(userId: string): Promise<AiMission[]> {
   const { data, error } = await supabase
@@ -324,6 +327,7 @@ export async function getAiMissions(userId: string): Promise<AiMission[]> {
       'id, title, description, reward_xp, completed, progress_pct, frequency, created_at, requires_reflection, reflection_answer, reflection_answered_at, expired_at, xp_awarded',
     )
     .eq('user_id', userId)
+    .is('expired_at', null)
     .order('created_at', { ascending: false });
 
   if (error) throw error;

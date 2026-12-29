@@ -127,8 +127,14 @@ async function fetchTradingPlan(userId: string): Promise<TradingPlan | null> {
   } as TradingPlan;
 }
 
-// Varios componentes lo piden a la vez al abrir la app: una sola consulta en vuelo (ver shareInFlight).
-export const getTradingPlan = shareInFlight(fetchTradingPlan);
+/**
+ * Alcanza para que la puerta de AppAutenticada, el Dashboard y las medallas
+ * compartan una sola consulta al abrir la app (#62), y es lo bastante corto
+ * para que un cambio hecho en otro dispositivo aparezca enseguida.
+ */
+const PLAN_REUSE_MS = 10_000;
+
+export const getTradingPlan = shareInFlight(fetchTradingPlan, { reuseMs: PLAN_REUSE_MS });
 
 /**
  * trading_plan has a UNIQUE(user_id) constraint (added alongside this feature) — one

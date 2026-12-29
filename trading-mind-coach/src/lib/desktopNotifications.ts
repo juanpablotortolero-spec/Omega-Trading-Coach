@@ -25,7 +25,7 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
 export function sendDesktopNotification(title: string, body: string, tag: string): void {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   try {
-    new Notification(title, { body, tag, icon: '/assets/omega-logo.png' });
+    new Notification(title, { body, tag, icon: '/assets/omega-logo.webp' });
   } catch {
     // Algunos navegadores lanzan si se llama desde un contexto no permitido
     // (ej. Safari sin gesto de usuario reciente en ciertas versiones) — no

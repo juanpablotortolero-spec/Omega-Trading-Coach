@@ -22,7 +22,7 @@ const MedalContext = createContext<MedalContextValue | undefined>(undefined);
  */
 export function MedalProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const { version } = useRefresh();
+  const { version, bump } = useRefresh();
   const [queue, setQueue] = useState<NewMedalUnlock[]>([]);
 
   useEffect(() => {
@@ -39,10 +39,15 @@ export function MedalProvider({ children }: { children: ReactNode }) {
       .then((newUnlocks) => {
         if (newUnlocks.length === 0) return;
         setQueue((current) => [...current, ...newUnlocks]);
+        // Una medalla suma Virtus: sin esto, el total ya pedido por la pantalla
+        // quedaría sin esos puntos. No entra en bucle: la próxima revisión no
+        // encuentra medallas nuevas.
+        bump();
       })
       .catch(() => {
         // Cosmético — si falla, simplemente no se notifica esta vez, nunca rompe el resto de la app.
       });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, version]);
 
   const dismissActiveUnlock = () => setQueue((current) => current.slice(1));

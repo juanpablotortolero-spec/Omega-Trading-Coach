@@ -108,3 +108,73 @@ test('la consulta vieja, al terminar, no borra la consulta nueva que la reemplaz
   assert.equal(await c, await b);
   assert.equal(n, 2);
 });
+
+// Con reuseMs el resultado sirve un rato más (issue #62): la puerta de la app
+// pide el Manual y el Dashboard lo vuelve a pedir un instante después.
+function relojFalso(inicio = 1_000) {
+  let ahora = inicio;
+  return { now: () => ahora, avanzar: (ms: number) => (ahora += ms) };
+}
+
+test('con reuseMs, un pedido dentro del plazo reutiliza el resultado y uno justo al cumplirse vuelve a llamar', async () => {
+  const reloj = relojFalso();
+  const { llamadas, fn } = contador(async (clave) => clave);
+  const compartida = shareInFlight(fn, { reuseMs: 5_000, now: reloj.now });
+  await compartida('ana');
+  reloj.avanzar(4_999);
+  assert.equal(await compartida('ana'), 'ana');
+  assert.deepEqual(llamadas, ['ana']);
+  reloj.avanzar(1);
+  await compartida('ana');
+  assert.deepEqual(llamadas, ['ana', 'ana']);
+});
+
+test('con reuseMs, el plazo cuenta desde que llega la respuesta y es por clave', async () => {
+  const reloj = relojFalso();
+  const { llamadas, fn } = contador(async (clave) => {
+    reloj.avanzar(20_000);
+    return clave;
+  });
+  const compartida = shareInFlight(fn, { reuseMs: 5_000, now: reloj.now });
+  await compartida('ana');
+  await compartida('ana');
+  await compartida('beto');
+  assert.deepEqual(llamadas, ['ana', 'beto']);
+});
+
+test('con reuseMs, forget() también suelta el resultado guardado', async () => {
+  const { llamadas, fn } = contador(async (clave) => clave);
+  const compartida = shareInFlight(fn, { reuseMs: 5_000 });
+  await compartida('ana');
+  compartida.forget();
+  await compartida('ana');
+  assert.deepEqual(llamadas, ['ana', 'ana']);
+});
+
+test('con reuseMs, una lectura que empezó antes de forget() y termina después no queda guardada', async () => {
+  const pendientes: ((valor: string) => void)[] = [];
+  const compartida = shareInFlight(() => new Promise<string>((resolve) => pendientes.push(resolve)), {
+    reuseMs: 5_000,
+  });
+  const vieja = compartida();
+  compartida.forget();
+  pendientes[0]('plan viejo');
+  assert.equal(await vieja, 'plan viejo');
+  const nueva = compartida();
+  assert.equal(pendientes.length, 2);
+  pendientes[1]('plan nuevo');
+  assert.equal(await nueva, 'plan nuevo');
+});
+
+test('con reuseMs, un error no queda guardado', async () => {
+  let fallar = true;
+  const { llamadas, fn } = contador(async () => {
+    if (fallar) throw new Error('sin red');
+    return 'ok';
+  });
+  const compartida = shareInFlight(fn, { reuseMs: 5_000 });
+  await assert.rejects(compartida('ana'));
+  fallar = false;
+  assert.equal(await compartida('ana'), 'ok');
+  assert.deepEqual(llamadas, ['ana', 'ana']);
+});
