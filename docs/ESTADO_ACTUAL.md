@@ -21,7 +21,7 @@
 
 - **[C] Decisión.** Ricardo aprobó (29/12) llevar a CLAUDE.md tres recomendaciones del artículo de Anthropic [«Getting the most out of Opus 5.6»](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/).
 - **[C] Cambios.** Solo documentación. CLAUDE.md §13: cuánto comprobar, con excepción para lo riesgoso. §9: cambios visuales del dueño con una captura marcada. §14: esfuerzo medio para empezar, bajo para lo que se revisa de un vistazo y alto para lo riesgoso (esto último ya estaba).
-- **[P] No ejecutado.** Typecheck, lint, tests y build en local: el PR no toca la app; los corre el CI.
+- **[P] No ejecutado.** Typecheck, lint y tests: el PR no toca la app, y el CI no corre en PRs que solo cambian documentación (`paths-ignore`).
 - **[P] Pendiente.** El hook `Stop` vuelve a correr typecheck, lint y tests aunque Claude acabe de correrlos, porque solo recuerda sus propias corridas. No se cambió el hook.
 - **Riesgo.** Si con menos comprobaciones se escapan errores, revisar la lista de excepciones de §13.
 
