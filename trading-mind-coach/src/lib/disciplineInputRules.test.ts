@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { disciplineInputsByDate, type DisciplineInputRow } from './disciplineInputRules.ts';
+import { DISCIPLINE_INPUT_COLUMNS, disciplineInputsByDate, type DisciplineInputRow } from './disciplineInputRules.ts';
 import { computeDisciplineScore } from './disciplineScore.ts';
 
 const fila = (cambios: Partial<DisciplineInputRow> = {}): DisciplineInputRow => ({
@@ -56,4 +56,15 @@ test('el puntaje sale igual que con el quiz completo: directriz y bias cumplidos
   assert.deepEqual(conPocas, computeDisciplineScore({ ...base, quiz: completo }));
   // 10 (journal) + 15 (bias) + 10 (emociones) de 50 posibles.
   assert.equal(conPocas.score, 70);
+});
+
+test('pide a la base las cuatro respuestas que puntúan, las emociones y nada más de custom_fields', () => {
+  assert.equal(
+    DISCIPLINE_INPUT_COLUMNS,
+    'entry_date, directriz, psychology_emotions:custom_fields->psychology_emotions, ' +
+      'bias_correct:custom_fields->quiz->bias_correct->>answer, ' +
+      'narrative_respected:custom_fields->quiz->narrative_respected->>answer, ' +
+      'setup_params:custom_fields->quiz->setup_params->>answer, ' +
+      'risk_respected:custom_fields->quiz->risk_respected->>answer',
+  );
 });

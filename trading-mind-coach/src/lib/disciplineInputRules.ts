@@ -1,5 +1,8 @@
 import type { QuizState } from './api';
 
+// Las preguntas que lee computeDisciplineScore. Si el puntaje usa otra, hay que agregarla aquí.
+const SCORED_QUESTIONS = ['bias_correct', 'narrative_respected', 'setup_params', 'risk_respected'] as const;
+
 /**
  * Datos de cada día para el puntaje de disciplina (Ataraxia), sacados de columnas sueltas.
  *
@@ -8,17 +11,12 @@ import type { QuizState } from './api';
  * Con 18 meses de historial eran 853 kB cada vez que se abría el Dashboard.
  * Ahora Postgres extrae solo esas respuestas del jsonb.
  */
-export const DISCIPLINE_INPUT_COLUMNS =
-  'entry_date, directriz, ' +
-  'bias_correct:custom_fields->quiz->bias_correct->>answer, ' +
-  'narrative_respected:custom_fields->quiz->narrative_respected->>answer, ' +
-  'setup_params:custom_fields->quiz->setup_params->>answer, ' +
-  'risk_respected:custom_fields->quiz->risk_respected->>answer, ' +
-  'psychology_emotions:custom_fields->psychology_emotions';
-
-// Las preguntas que lee computeDisciplineScore. Si el puntaje usa otra, hay que
-// agregarla aquí y en DISCIPLINE_INPUT_COLUMNS.
-const SCORED_QUESTIONS = ['bias_correct', 'narrative_respected', 'setup_params', 'risk_respected'] as const;
+export const DISCIPLINE_INPUT_COLUMNS = [
+  'entry_date',
+  'directriz',
+  'psychology_emotions:custom_fields->psychology_emotions',
+  ...SCORED_QUESTIONS.map((key) => `${key}:custom_fields->quiz->${key}->>answer`),
+].join(', ');
 
 export type DisciplineInputRow = {
   entry_date: string;

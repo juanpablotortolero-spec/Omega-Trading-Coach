@@ -141,13 +141,18 @@ export const getTradingPlan = shareInFlight(fetchTradingPlan, { reuseMs: PLAN_RE
  * plan per trader. Upsert so every autosave writes to the same row.
  */
 export async function upsertTradingPlan(userId: string, plan: TradingPlan): Promise<void> {
-  const { error } = await supabase
-    .from('trading_plan')
-    .upsert({ user_id: userId, ...plan }, { onConflict: 'user_id' });
-
-  if (error) throw error;
-  // Un pedido del plan hecho después de esto no debe recibir una lectura de antes (ver shareInFlight).
+  // Se olvida antes y después: quien lo pida durante el guardado consulta la base,
+  // y quien lo pida después no recibe una lectura de antes (ver shareInFlight).
+  // También si falla: con la red cortada, la base pudo guardar igual.
   getTradingPlan.forget();
+  try {
+    const { error } = await supabase
+      .from('trading_plan')
+      .upsert({ user_id: userId, ...plan }, { onConflict: 'user_id' });
+    if (error) throw error;
+  } finally {
+    getTradingPlan.forget();
+  }
 }
 
 export type GoalNote = { id: string; goalId: string; goalText: string; note: string; createdAt: string };

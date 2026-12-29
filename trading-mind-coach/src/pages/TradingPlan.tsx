@@ -128,6 +128,9 @@ function TradingPlan() {
     if (!user) return;
     let cancelled = false;
 
+    // Esta pantalla guarda el plan entero: si partiera de una copia de hace unos
+    // segundos, pisaría lo que otra pestaña acaba de guardar. Siempre lee la base.
+    getTradingPlan.forget();
     Promise.all([getTradingPlan(user.id), getJournalTemplate(user.id)]).then(([planData, templateData]) => {
       if (cancelled) return;
       if (planData) setPlan(planData);
