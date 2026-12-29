@@ -17,6 +17,14 @@
   1. Prueba de carga medida (50 usuarios, p95 281 ms, 0 % fallos; falta repetirla con datos realistas); los SLO, después de Sentry (los mide Sentry). Feature flags: pospuestos hasta abrir Omega al público (decisión de Ricardo, 17/12/2026), cuando haya usuarios a quienes probarles algo; la opción preferida entonces es una tabla `feature_flags` en Supabase.
   2. Sentry y PostHog, con el monitoreo de disponibilidad (uptime) de Sentry. Al final de la lista por decisión de Ricardo (17/12/2026): eligió no montar UptimeRobot ni un cron de GitHub Actions y esperar a Sentry.
 
+## Límite de comprobaciones, capturas marcadas y esfuerzo (29 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-urmyqi` desde `desarrollo`, PR contra `desarrollo`)
+
+- **[C] Decisión.** Ricardo aprobó (29/12) llevar a CLAUDE.md tres recomendaciones del artículo de Anthropic [«Getting the most out of Opus 5.6»](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/).
+- **[C] Cambios.** Solo documentación. CLAUDE.md §13: cuánto comprobar, con excepción para lo riesgoso. §9: cambios visuales del dueño con una captura marcada. §14: esfuerzo medio para empezar, bajo para lo que se revisa de un vistazo y alto para lo riesgoso (esto último ya estaba).
+- **[P] No ejecutado.** Typecheck, lint, tests y build en local: el PR no toca la app; los corre el CI.
+- **[P] Pendiente.** El hook `Stop` vuelve a correr typecheck, lint y tests aunque Claude acabe de correrlos, porque solo recuerda sus propias corridas. No se cambió el hook.
+- **Riesgo.** Si con menos comprobaciones se escapan errores, revisar la lista de excepciones de §13.
+
 ## RLS automático en todos los entornos (20 de diciembre de 2026, Ricardo con Claude Code, hilo de Proyectos, rama `claude/project-thread-r5e2bk` desde `desarrollo`, PR contra `desarrollo`, issue #77)
 
 - **[C] Decisión.** Ricardo eligió (20/12, en el hilo) la opción recomendada ([ADR 0010](adr/0010-rls-automatico-en-todos-los-entornos.md)): llevar `rls_auto_enable` + `ensure_rls` a producción y al CI con una migración, en vez de quitarlos de Staging.
