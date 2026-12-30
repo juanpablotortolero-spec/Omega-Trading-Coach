@@ -12,7 +12,8 @@ import RouteFallback from './RouteFallback';
 // necesita el Login; así no descarga api.ts, MainLayout, los contexts de
 // Buzón/Ataraxia ni el carrusel antes de ver la pantalla de entrada.
 const Bienvenida = lazy(() => import('../pages/Bienvenida'));
-const Dashboard = lazy(() => import('./Dashboard'));
+const cargarDashboard = () => import('./Dashboard');
+const Dashboard = lazy(cargarDashboard);
 const OmegaDashboard = lazy(() => import('../pages/OmegaDashboard'));
 const TradingPlan = lazy(() => import('../pages/TradingPlan'));
 const JournalEntry = lazy(() => import('../pages/JournalEntry'));
@@ -27,6 +28,9 @@ const Buzon = lazy(() => import('../pages/Buzon'));
 const Conexiones = lazy(() => import('../pages/Conexiones'));
 const Logros = lazy(() => import('../pages/Logros'));
 
+// `/` y `/login` terminan en el Dashboard (ver el `*` de las rutas).
+const RUTAS_AL_DASHBOARD = new Set(['/', '/login', '/dashboard']);
+
 type PlanStatus = 'loading' | 'missing' | 'ready';
 
 export default function AppAutenticada({ session }: { session: Session }) {
@@ -35,6 +39,9 @@ export default function AppAutenticada({ session }: { session: Session }) {
   useEffect(() => {
     let cancelled = false;
     setPlanStatus('loading');
+    // El archivo del Dashboard se baja mientras se consulta el plan, no después.
+    // Solo si es la pantalla que se abre. Si falla, lazy() lo vuelve a intentar.
+    if (RUTAS_AL_DASHBOARD.has(window.location.pathname)) cargarDashboard().catch(() => {});
     getTradingPlan(session.user.id).then((plan) => {
       if (cancelled) return;
       setPlanStatus(plan ? 'ready' : 'missing');

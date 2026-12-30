@@ -160,19 +160,20 @@ export async function searchAgoras(query: string): Promise<AgoraSearchResult[]> 
 
 export type AgoraJoinRequestStatus = 'pending' | 'accepted' | 'rejected';
 
-export async function getAgoraJoinRequestStatus(
-  agoraId: string,
+/** Estado de mis solicitudes a varias Ágoras, por id de Ágora, en una sola consulta (sin solicitud: no aparece). */
+export async function getAgoraJoinRequestStatuses(
+  agoraIds: string[],
   userId: string,
-): Promise<{ id: string; status: AgoraJoinRequestStatus } | null> {
+): Promise<Record<string, AgoraJoinRequestStatus>> {
+  if (agoraIds.length === 0) return {};
   const { data, error } = await supabase
     .from('agora_join_requests')
-    .select('id, status')
-    .eq('agora_id', agoraId)
+    .select('agora_id, status')
     .eq('user_id', userId)
-    .maybeSingle();
+    .in('agora_id', agoraIds);
 
   if (error) throw error;
-  return data as { id: string; status: AgoraJoinRequestStatus } | null;
+  return Object.fromEntries((data ?? []).map((row) => [row.agora_id, row.status as AgoraJoinRequestStatus]));
 }
 
 export async function requestAgoraAccess(agoraId: string, userId: string): Promise<void> {

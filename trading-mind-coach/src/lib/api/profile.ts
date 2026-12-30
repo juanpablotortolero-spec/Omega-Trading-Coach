@@ -13,10 +13,15 @@ export async function touchPresence(userId: string): Promise<void> {
   if (error) throw error;
 }
 
-export async function getMyProfile(userId: string): Promise<{ displayName: string | null }> {
-  const { data, error } = await supabase.from('profiles').select('display_name').eq('id', userId).maybeSingle();
+/** Nombre visible y pico histórico de Virtus guardado (para subirlo si hace falta: raiseVirtusPeak). */
+export async function getMyProfile(userId: string): Promise<{ displayName: string | null; virtusPeak: number }> {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('display_name, peak_virtus_total')
+    .eq('id', userId)
+    .maybeSingle();
   if (error) throw error;
-  return { displayName: data?.display_name ?? null };
+  return { displayName: data?.display_name ?? null, virtusPeak: data?.peak_virtus_total ?? 0 };
 }
 
 export async function updateDisplayName(userId: string, displayName: string): Promise<void> {

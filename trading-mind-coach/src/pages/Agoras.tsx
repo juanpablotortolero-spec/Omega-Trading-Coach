@@ -4,7 +4,7 @@ import AgorasInfoModal from '../components/AgorasInfoModal';
 import { useAuth } from '../contexts/AuthContext';
 import {
   createAgora,
-  getAgoraJoinRequestStatus,
+  getAgoraJoinRequestStatuses,
   getMyAgoras,
   requestAgoraAccess,
   searchAgoras,
@@ -66,17 +66,12 @@ function Agoras() {
         return;
       }
 
-      const statusEntries = await Promise.all(
-        results.map(async (agora) => [agora.id, await getAgoraJoinRequestStatus(agora.id, user.id)] as const),
+      const statuses = await getAgoraJoinRequestStatuses(
+        results.map((agora) => agora.id),
+        user.id,
       );
       setJoinResults(results);
-      setJoinStatusById((current) => {
-        const next = { ...current };
-        statusEntries.forEach(([agoraId, status]) => {
-          if (status) next[agoraId] = status.status;
-        });
-        return next;
-      });
+      setJoinStatusById((current) => ({ ...current, ...statuses }));
     } catch (err) {
       setJoinMsg(err instanceof Error ? err.message : 'Error al buscar.');
     } finally {

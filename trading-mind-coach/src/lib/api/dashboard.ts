@@ -4,8 +4,7 @@
 import { localIsoDate, statsRangeStart, type StatsRange } from '../calendar';
 import { fetchAllPages } from '../pagination';
 import { supabase } from '../supabaseClient';
-import { getJournalEntryByDate, postMarketQuizQuestions } from './journal';
-import { getOperations } from './operations';
+import { normalizeQuizState, postMarketQuizQuestions } from './journal';
 
 // ---------------------------------------------------------------------------
 // Inicio — Fase 3
@@ -20,8 +19,21 @@ export type TodayStatus = {
 };
 
 export async function getTodayStatus(userId: string, date: string): Promise<TodayStatus> {
-  const entry = await getJournalEntryByDate(userId, date);
-  if (!entry || !entry.id) {
+  // Solo lo que hace falta para el estado del día, y a la vez: antes se leía el
+  // journal completo, después sus operaciones, y se firmaban las capturas de todo.
+  const [{ data: entry, error: entryError }, { data: ops, error: opsError }] = await Promise.all([
+    supabase
+      .from('journal_entries')
+      .select('emotional_state, directriz, custom_fields')
+      .eq('user_id', userId)
+      .eq('entry_date', date)
+      .maybeSingle(),
+    supabase.from('operations').select('id').eq('user_id', userId).eq('entry_date', date),
+  ]);
+  if (entryError) throw entryError;
+  if (opsError) throw opsError;
+
+  if (!entry) {
     return {
       hasEntry: false,
       emotionalStateSet: false,
@@ -31,15 +43,13 @@ export async function getTodayStatus(userId: string, date: string): Promise<Toda
     };
   }
 
-  const ops = await getOperations(entry.id);
+  const quiz = normalizeQuizState((entry.custom_fields as { quiz?: unknown } | null)?.quiz);
   return {
     hasEntry: true,
     emotionalStateSet: entry.emotional_state !== null,
-    operationsCount: ops.length,
+    operationsCount: (ops ?? []).length,
     directrizSet: Boolean(entry.directriz && entry.directriz.trim().length > 0),
-    quizCompleted: postMarketQuizQuestions.every(
-      (question) => entry.custom_fields.quiz[question.key]?.answer !== null,
-    ),
+    quizCompleted: postMarketQuizQuestions.every((question) => quiz[question.key]?.answer !== null),
   };
 }
 

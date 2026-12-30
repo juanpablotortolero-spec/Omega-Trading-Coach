@@ -65,6 +65,17 @@ export async function refreshScreenshotUrls(items: ScreenshotItem[]): Promise<Sc
   return items.map((item) => ({ ...item, url: urlByPath.get(item.path) ?? item.url }));
 }
 
+/**
+ * Vuelve a firmar las capturas de varias operaciones con UN pedido. Antes cada
+ * operación hacía el suyo: un día de 5 operaciones eran 5 pedidos en vez de 1.
+ */
+export async function refreshScreenshotUrlsOf<T extends { screenshots: ScreenshotItem[] }>(items: T[]): Promise<T[]> {
+  const refreshed = await refreshScreenshotUrls(items.flatMap((item) => item.screenshots));
+  // refreshScreenshotUrls conserva orden y cantidad: se reparten por posición.
+  let next = 0;
+  return items.map((item) => ({ ...item, screenshots: refreshed.slice(next, (next += item.screenshots.length)) }));
+}
+
 export async function removeScreenshot(path: string): Promise<void> {
   const { error } = await supabase.storage.from(SCREENSHOTS_BUCKET).remove([path]);
   if (error) throw error;

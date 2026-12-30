@@ -24,9 +24,8 @@ test('al abrir el Dashboard no se repiten consultas simultáneas del Manual Oper
   // Esperar a que terminen las cargas en paralelo del Dashboard.
   await page.waitForLoadState('networkidle');
   const veces = (tabla: string) => pedidos.filter((p) => p === tabla).length;
-  // Dos, y no una, a propósito: la puerta de AppAutenticada necesita saber si
-  // hay plan antes de montar el resto, y el Dashboard lo vuelve a pedir después.
-  // Las medallas y el Dashboard lo piden a la vez: esos dos se juntan en uno.
-  expect(veces('trading_plan')).toBe(2);
+  // Una sola (#62): la puerta de AppAutenticada lo pide para saber si hay plan, y
+  // el Dashboard y las medallas reutilizan esa respuesta (PLAN_REUSE_MS).
+  expect(veces('trading_plan')).toBe(1);
   expect(veces('omega_briefings')).toBe(1);
 });

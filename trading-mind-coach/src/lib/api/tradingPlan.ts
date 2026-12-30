@@ -127,21 +127,32 @@ async function fetchTradingPlan(userId: string): Promise<TradingPlan | null> {
   } as TradingPlan;
 }
 
-// Varios componentes lo piden a la vez al abrir la app: una sola consulta en vuelo (ver shareInFlight).
-export const getTradingPlan = shareInFlight(fetchTradingPlan);
+/**
+ * Alcanza para que la puerta de AppAutenticada, el Dashboard y las medallas
+ * compartan una sola consulta al abrir la app (#62), y es lo bastante corto
+ * para que un cambio hecho en otro dispositivo aparezca enseguida.
+ */
+const PLAN_REUSE_MS = 10_000;
+
+export const getTradingPlan = shareInFlight(fetchTradingPlan, { reuseMs: PLAN_REUSE_MS });
 
 /**
  * trading_plan has a UNIQUE(user_id) constraint (added alongside this feature) — one
  * plan per trader. Upsert so every autosave writes to the same row.
  */
 export async function upsertTradingPlan(userId: string, plan: TradingPlan): Promise<void> {
-  const { error } = await supabase
-    .from('trading_plan')
-    .upsert({ user_id: userId, ...plan }, { onConflict: 'user_id' });
-
-  if (error) throw error;
-  // Un pedido del plan hecho después de esto no debe recibir una lectura de antes (ver shareInFlight).
+  // Se olvida antes y después: quien lo pida durante el guardado consulta la base,
+  // y quien lo pida después no recibe una lectura de antes (ver shareInFlight).
+  // También si falla: con la red cortada, la base pudo guardar igual.
   getTradingPlan.forget();
+  try {
+    const { error } = await supabase
+      .from('trading_plan')
+      .upsert({ user_id: userId, ...plan }, { onConflict: 'user_id' });
+    if (error) throw error;
+  } finally {
+    getTradingPlan.forget();
+  }
 }
 
 export type GoalNote = { id: string; goalId: string; goalText: string; note: string; createdAt: string };

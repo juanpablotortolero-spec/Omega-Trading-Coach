@@ -6,11 +6,11 @@ export type VirtusLevel = 'LOGOS' | 'ETHOS' | 'PRAXIS' | 'KAIROS' | 'OMEGA';
 const ASSET_BASE = '/assets/ranks/';
 
 const ASSET_FILE: Record<VirtusLevel, string> = {
-  LOGOS: 'logos.png',
-  ETHOS: 'ethos.png',
-  PRAXIS: 'praxis.png',
-  KAIROS: 'kairos.png',
-  OMEGA: 'omega.png',
+  LOGOS: 'logos.webp',
+  ETHOS: 'ethos.webp',
+  PRAXIS: 'praxis.webp',
+  KAIROS: 'kairos.webp',
+  OMEGA: 'omega.webp',
 };
 
 const svgProps = {
@@ -170,7 +170,7 @@ function LineArtIcon({ level, className }: { level: VirtusLevel; className?: str
 
 /**
  * Insignia de rango Virtus — intenta el PNG/WebP real de
- * `public/assets/ranks/<rango>.png` primero; si no existe todavía (o falla
+ * `public/assets/ranks/<rango>.webp` primero; si no existe todavía (o falla
  * la carga), cae en el line-art original de esta pantalla, que ya cumple la
  * misma función y nunca se ve roto. El brillo/resplandor NO vive acá — lo
  * ponen los contenedores (`.badge-mark`, `.icon-chip`, `.friend-emblem`) via

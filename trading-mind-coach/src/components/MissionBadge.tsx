@@ -9,13 +9,13 @@ type EffectiveTier = MissionBadgeTier | 'Vacío';
 const ASSET_BASE = '/assets/badges/';
 
 const ASSET_FILE: Record<MissionBadgeTier, string> = {
-  Bronce: 'bronze.png',
-  Plata: 'silver.png',
-  Oro: 'gold.png',
-  Platino: 'platinum.png',
-  Diamante: 'diamond.png',
-  Rubí: 'ruby.png',
-  Esmeralda: 'emerald.png',
+  Bronce: 'bronze.webp',
+  Plata: 'silver.webp',
+  Oro: 'gold.webp',
+  Platino: 'platinum.webp',
+  Diamante: 'diamond.webp',
+  Rubí: 'ruby.webp',
+  Esmeralda: 'emerald.webp',
 };
 
 /**
@@ -64,7 +64,7 @@ function ShieldFallbackIcon() {
 /**
  * El "pedestal" del emblema — contenedor puro de imagen, sin geometría
  * dibujada a mano. Renderiza el PNG/WebP real de
- * `public/assets/badges/<tier>.png` con el glow correspondiente. Mientras
+ * `public/assets/badges/<tier>.webp` con el glow correspondiente. Mientras
  * esos archivos no existan (o si el `<img>` falla por cualquier motivo),
  * cae a un escudo geométrico limpio que hereda el color/brillo del tier —
  * nunca un ícono roto del navegador ni un placeholder gris genérico.

@@ -75,27 +75,41 @@ function mapFundingAccountRow(row: FundingAccountRow, tradingDays: number): Fund
 }
 
 /**
+ * Cuentas sin contar los Trading Days (quedan en 0): para las pantallas que no
+ * los muestran. Contarlos baja un vínculo por cada día y cuenta del historial.
+ */
+export async function getFundingAccountsWithoutDays(userId: string): Promise<FundingAccount[]> {
+  const { data, error } = await supabase
+    .from('funding_accounts')
+    .select(FUNDING_ACCOUNT_COLUMNS)
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return (data ?? []).map((row) => mapFundingAccountRow(row, 0));
+}
+
+/**
  * Trading Days no es una columna — se cuenta en vivo desde
  * journal_funding_accounts + journal_entries (días de journal distintos
  * asociados a cada cuenta), para que nunca se desincronice de la realidad.
  */
 export async function getFundingAccounts(userId: string): Promise<FundingAccount[]> {
-  const [{ data, error }, { data: links, error: linksError }] = await Promise.all([
-    supabase.from('funding_accounts').select(FUNDING_ACCOUNT_COLUMNS).eq('user_id', userId).order('created_at', { ascending: false }),
+  const [accounts, { data: links, error: linksError }] = await Promise.all([
+    getFundingAccountsWithoutDays(userId),
     supabase
       .from('journal_funding_accounts')
       .select('funding_account_id, journal_entries(entry_date)')
       .eq('user_id', userId),
   ]);
 
-  if (error) throw error;
   if (linksError) throw linksError;
 
   const tradingDays = countTradingDaysByAccount(
     (links ?? []).map((link) => ({ accountId: link.funding_account_id, entryDate: link.journal_entries?.entry_date })),
   );
 
-  return (data ?? []).map((row) => mapFundingAccountRow(row, tradingDays.get(row.id) ?? 0));
+  return accounts.map((account) => ({ ...account, tradingDays: tradingDays.get(account.id) ?? 0 }));
 }
 
 export async function createFundingAccount(
@@ -247,7 +261,7 @@ export type FundingAccountTrend = FundingAccount & {
  * panel de Gestor de Riesgo del Tab Estado de Omega Coach.
  */
 export async function getFundingAccountsWithTrend(userId: string, windowDays = 7): Promise<FundingAccountTrend[]> {
-  const accounts = (await getFundingAccounts(userId)).filter((account) => account.status === 'active');
+  const accounts = (await getFundingAccountsWithoutDays(userId)).filter((account) => account.status === 'active');
   if (accounts.length === 0) return [];
 
   const since = new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000).toISOString();
