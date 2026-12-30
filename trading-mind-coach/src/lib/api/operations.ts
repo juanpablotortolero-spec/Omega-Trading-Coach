@@ -6,7 +6,7 @@ import type { Json } from '../database.types';
 import { buildOperationPayloads } from '../operationRules';
 import { supabase } from '../supabaseClient';
 import type { ScreenshotItem } from './journal';
-import { refreshScreenshotUrls } from './screenshots';
+import { refreshScreenshotUrlsOf } from './screenshots';
 
 export type Direction = 'long' | 'short';
 export type ExecutionWindow = 'london_open' | 'ny_am' | 'ny_pm' | 'outside_window';
@@ -87,8 +87,8 @@ export async function getOperations(journalEntryId: string): Promise<OperationIt
 
   if (error) throw error;
 
-  return Promise.all(
-    (data ?? []).map(async (row) => ({
+  return refreshScreenshotUrlsOf(
+    (data ?? []).map((row) => ({
       id: row.id,
       symbol: row.symbol,
       direction: row.direction as Direction,
@@ -103,9 +103,7 @@ export async function getOperations(journalEntryId: string): Promise<OperationIt
       outcome: row.outcome as OperationOutcome | null,
       lesson: row.lesson ?? '',
       brokePlan: row.broke_plan,
-      screenshots: await refreshScreenshotUrls(
-        Array.isArray(row.screenshots) ? (row.screenshots as ScreenshotItem[]) : [],
-      ),
+      screenshots: Array.isArray(row.screenshots) ? (row.screenshots as ScreenshotItem[]) : [],
       lotSize: row.lot_size?.toString() ?? '',
       entryTime: row.entry_time,
       exitTime: row.exit_time,

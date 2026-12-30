@@ -12,9 +12,9 @@ import {
   awardWeeklyMissions,
   coreDailyMissionDefinitions,
   getAiMissions,
-  getAllOperations,
   getCompletedWeeklyMissionKeys,
   getDisciplineInputsByDate,
+  getDisciplineOperations,
   getFriends,
   getMyAgoras,
   getMyProfile,
@@ -27,7 +27,7 @@ import {
   getTodayStatus,
   getTradingPlan,
   isMissionActive,
-  getVirtusPeak,
+  raiseVirtusPeak,
   getVirtusTotal,
   getWeekBounds,
   getWeeklyMissionsStatus,
@@ -158,6 +158,8 @@ function Dashboard() {
           delta,
           disciplineInputs,
           allOps,
+          savedWeeklyKeys,
+          initialTotal,
         ] = await Promise.all([
           getStreak(user!.id, todayIso, plan?.trades_crypto ?? false),
           getTodayStatus(user!.id, todayIso),
@@ -168,20 +170,21 @@ function Dashboard() {
           getMyAgoras(user!.id),
           getTodaySessionVirtusDelta(user!.id, todayIso),
           getDisciplineInputsByDate(user!.id),
-          getAllOperations(user!.id),
-        ]);
-
-        if (cancelled) return;
-
-        await awardWeeklyMissions(user!.id, weekStart, weekly);
-        const [completedKeys, total] = await Promise.all([
+          getDisciplineOperations(user!.id),
           getCompletedWeeklyMissionKeys(user!.id, weekStart),
           getVirtusTotal(),
         ]);
 
         if (cancelled) return;
 
-        const peak = await getVirtusPeak(user!.id, total);
+        // Casi siempre no hay nada que otorgar y el total ya pedido sirve; si se
+        // otorga una misión, suma Virtus y hay que volver a pedirlo.
+        const awardedKeys = await awardWeeklyMissions(user!.id, weekStart, weekly, savedWeeklyKeys);
+        const completedKeys = new Set([...savedWeeklyKeys, ...awardedKeys]);
+        const total = awardedKeys.length > 0 ? await getVirtusTotal() : initialTotal;
+        if (cancelled) return;
+
+        const peak = await raiseVirtusPeak(user!.id, profile.virtusPeak, total);
         if (cancelled) return;
 
         setStreak(streakVal);

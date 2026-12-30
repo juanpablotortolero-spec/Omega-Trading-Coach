@@ -11,10 +11,10 @@ import {
   emotionalStates,
   emptyJournalEntry,
   emptyTradingPlan,
-  getAllOperations,
   getDisciplineInputsByDate,
+  getDisciplineOperations,
   getFriends,
-  getFundingAccounts,
+  getFundingAccountsWithoutDays,
   getJournalEntryByDate,
   getJournalFundingAccountIds,
   getJournalTemplate,
@@ -34,6 +34,7 @@ import {
   postSessionReflectionQuestions,
   planDeterministicMissions,
   refreshScreenshotUrls,
+  refreshScreenshotUrlsOf,
   removeScreenshot,
   buildPostSessionResponse,
   saveJournalOperations,
@@ -202,7 +203,28 @@ function JournalEntry() {
       try {
         // Bloqueo: no se puede abrir un día distinto mientras el día anterior
         // más reciente siga sin sellar — se redirige a esa entrada en su lugar.
-        const sealStatus = await getRecentEntrySealStatus(user.id, targetDate);
+        // Los datos del día se piden a la vez (lo normal es que no haya bloqueo),
+        // pero la redirección se decide primero.
+        const sealCheck = getRecentEntrySealStatus(user.id, targetDate);
+        const dayData = Promise.all([
+          getJournalEntryByDate(user.id, targetDate),
+          getTradingPlan(user.id),
+          getFriends(user.id),
+          getJournalTemplate(user.id),
+          getMyAgoras(user.id),
+          getRecentShareFriendOrder(user.id),
+          getRecentShareAgoraOrder(user.id),
+          getVirtusTotal(),
+          getDisciplineInputsByDate(user.id),
+          getDisciplineOperations(user.id),
+          getFundingAccountsWithoutDays(user.id),
+          targetDate === todayIso() ? getWeeklyKillSwitchStatus(user.id, new Date()) : Promise.resolve(null),
+          targetDate === todayIso() ? getTodayBriefingAckStatus(user.id, targetDate) : Promise.resolve(null),
+        ]);
+        // Si hay redirección, nadie espera estos datos: que un fallo suyo no quede sin atender.
+        dayData.catch(() => {});
+
+        const sealStatus = await sealCheck;
         if (cancelled) return;
         if (sealStatus && !sealStatus.sealed && sealStatus.entryDate !== targetDate) {
           navigate(`/journal/nuevo?date=${sealStatus.entryDate}&blocked=${targetDate}`, { replace: true });
@@ -223,21 +245,7 @@ function JournalEntry() {
           fundingAccountsList,
           killSwitch,
           briefingAck,
-        ] = await Promise.all([
-          getJournalEntryByDate(user.id, targetDate),
-          getTradingPlan(user.id),
-          getFriends(user.id),
-          getJournalTemplate(user.id),
-          getMyAgoras(user.id),
-          getRecentShareFriendOrder(user.id),
-          getRecentShareAgoraOrder(user.id),
-          getVirtusTotal(),
-          getDisciplineInputsByDate(user.id),
-          getAllOperations(user.id),
-          getFundingAccounts(user.id),
-          targetDate === todayIso() ? getWeeklyKillSwitchStatus(user.id, new Date()) : Promise.resolve(null),
-          targetDate === todayIso() ? getTodayBriefingAckStatus(user.id, targetDate) : Promise.resolve(null),
-        ]);
+        ] = await dayData;
 
         if (cancelled) return;
         setKillSwitchStatus(killSwitch);
@@ -307,9 +315,7 @@ function JournalEntry() {
             };
             // Las URLs firmadas guardadas en el borrador local también vencen.
             entryToUse = { ...entryToUse, screenshots: await refreshScreenshotUrls(entryToUse.screenshots) };
-            opsToUse = await Promise.all(
-              draft.operations.map(async (op) => ({ ...op, screenshots: await refreshScreenshotUrls(op.screenshots) })),
-            );
+            opsToUse = await refreshScreenshotUrlsOf(draft.operations);
             fundingIdsToUse = draft.selectedFundingAccountIds;
           }
         }
@@ -403,7 +409,7 @@ function JournalEntry() {
       // vuelven a firmar antes de exportar por si el journal lleva horas abierto.
       const [freshShots, freshOperations] = await Promise.all([
         refreshScreenshotUrls(entry.screenshots),
-        Promise.all(operations.map(async (op) => ({ ...op, screenshots: await refreshScreenshotUrls(op.screenshots) }))),
+        refreshScreenshotUrlsOf(operations),
       ]);
       await downloadJournalEntry({ ...entry, screenshots: freshShots }, freshOperations, template, disciplineResult);
     } catch (err) {

@@ -9,6 +9,9 @@
       name="description"
       content="Omega — elite operational and psychological trading dashboard."
     />
+    <!-- El logo es lo más grande de la entrada (LCP), pero React lo pinta recién
+         al arrancar: con el preload el navegador lo baja junto con el JavaScript. -->
+    <link rel="preload" as="image" type="image/webp" href="/assets/omega-logo.webp" fetchpriority="high" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
